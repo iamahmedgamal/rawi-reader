@@ -49,7 +49,7 @@ object Ocr {
                 bmp.eraseColor(Color.WHITE)
                 p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                 api.setImage(bmp)
-                val t = api.utf8Text.orEmpty()
+                val t = api.getUTF8Text().orEmpty()
                 api.clear(); bmp.recycle()
                 return t
             }
