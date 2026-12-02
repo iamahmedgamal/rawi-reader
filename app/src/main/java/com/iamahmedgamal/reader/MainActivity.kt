@@ -134,6 +134,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     fun App() {
         var dialog by remember { mutableStateOf<String?>(null) }
+        var rep by remember { mutableStateOf<String?>(null) }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) importUri(uri, null)
         }
@@ -145,7 +146,13 @@ class MainActivity : ComponentActivity() {
             dismissButton = { if (updateProgress < 0) TextButton({ update = null }) { Text(stringResource(R.string.update_later)) } }) }
         errorMsg?.let { m -> AlertDialog(onDismissRequest = { errorMsg = null }, confirmButton = { TextButton({ errorMsg = null }) { Text("OK") } }, text = { Text(m) }) }
         if (screen == "reader") { ReaderScreen(); return }
-        Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.library)) }) }) { pad ->
+        if (rep != null) AlertDialog(onDismissRequest = { rep = null },
+            title = { Text(stringResource(R.string.replacements_title)) },
+            text = { OutlinedTextField(rep!!, { rep = it }, Modifier.fillMaxWidth().heightIn(min = 160.dp), placeholder = { Text(stringResource(R.string.replacements_hint)) }) },
+            confirmButton = { TextButton({ com.iamahmedgamal.reader.data.Replacements.save(this@MainActivity, rep!!); rep = null }) { Text(stringResource(R.string.save)) } },
+            dismissButton = { TextButton({ rep = null }) { Text(stringResource(R.string.cancel)) } })
+        Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.library)) },
+            actions = { IconButton({ rep = com.iamahmedgamal.reader.data.Replacements.load(this@MainActivity) }) { Icon(Icons.Default.Edit, stringResource(R.string.replacements_title)) } }) }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
                 if (ocr.total > 0) Text(stringResource(R.string.ocr_progress, ocr.done, ocr.total), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium)
                 if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(R.string.importing), Modifier.padding(16.dp)) }

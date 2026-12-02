@@ -77,6 +77,24 @@ object Ocr {
         override fun close() { api.recycle() }
     }
 
+    /** Drops running headers and footers: a first or last line (digits ignored) that repeats on 3+ pages of the chapter. */
+    fun dropRepeatedEdges(pages: List<String>): List<String> {
+        fun key(l: String) = l.filter { it.isLetter() }
+        val counts = HashMap<String, Int>()
+        val edges = pages.map { pg ->
+            val ls = pg.lines().filter { it.isNotBlank() }
+            (ls.take(2) + ls.takeLast(2)).map { key(it) }.filter { it.length >= 3 }.distinct()
+        }
+        edges.forEach { e -> e.forEach { counts[it] = (counts[it] ?: 0) + 1 } }
+        val repeated = counts.filter { it.value >= 3 }.keys
+        if (repeated.isEmpty()) return pages
+        return pages.map { pg ->
+            val ls = pg.lines().filter { it.isNotBlank() }
+            val drop = (ls.take(2) + ls.takeLast(2)).filter { key(it) in repeated }.toSet()
+            ls.filter { it !in drop }.joinToString("\n")
+        }
+    }
+
     /** Turn raw OCR output for a page range into clean reading text. */
     fun clean(raw: String): String {
         val noMarks = raw.replace("«", "").replace("»", "").replace("\u200F", "").replace("\u200E", "")

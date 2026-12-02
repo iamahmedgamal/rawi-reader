@@ -199,7 +199,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val missing = r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED
         if (Reader.state.value.voiceMissing != missing) Reader.state.value = Reader.state.value.copy(voiceMissing = missing)
         save(); publish()
-        engine.speak(s, TextToSpeech.QUEUE_FLUSH, null, "$gen:$sIdx")
+        engine.speak(com.iamahmedgamal.reader.data.Replacements.apply(this, s), TextToSpeech.QUEUE_FLUSH, null, "$gen:$sIdx")
     }
 
     private fun onUtteranceDone(id: String) {

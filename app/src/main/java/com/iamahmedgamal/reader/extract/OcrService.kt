@@ -56,12 +56,13 @@ class OcrService : Service() {
                         while (next < total) {
                             val end = minOf(next + Ocr.PAGES_PER_CHAPTER, total)
                             val sb = StringBuilder()
+                            val raw = ArrayList<String>()
                             for (p in next until end) {
-                                val t = Ocr.clean(engine.page(r, p))
-                                if (t.isNotBlank()) sb.append(t).append("\n")
+                                raw.add(engine.page(r, p))
                                 Ocr.progress.value = OcrProgress(id, p + 1, total)
                                 getSystemService(NotificationManager::class.java).notify(2, note(p + 1, total))
                             }
+                            for (t in Ocr.dropRepeatedEdges(raw).map { Ocr.clean(it) }) if (t.isNotBlank()) sb.append(t).append("\n")
                             val ch = next / Ocr.PAGES_PER_CHAPTER
                             // a page range with no text (blank/cover) still needs a speakable placeholder so playback moves on
                             store.updateChapter(id, ch, sb.toString().ifBlank { "." })

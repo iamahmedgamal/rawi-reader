@@ -36,4 +36,7 @@
     <string name="update_later">Later</string>
     <string name="update_failed">Update failed: %1$s</string>
     <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="replacements_title">Spoken replacements</string>
+    <string name="replacements_hint">one rule per line:  written=>spoken</string>
+    <string name="save">Save</string>
 </resources>

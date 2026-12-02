@@ -36,4 +36,7 @@
     <string name="update_later">بعدين</string>
     <string name="update_failed">فشل التحديث: %1$s</string>
     <string name="update_downloading">جاري التنزيل… %1$d%%</string>
+    <string name="replacements_title">استبدالات النطق</string>
+    <string name="replacements_hint">قاعدة في كل سطر:  المكتوب=>المنطوق</string>
+    <string name="save">حفظ</string>
 </resources>
