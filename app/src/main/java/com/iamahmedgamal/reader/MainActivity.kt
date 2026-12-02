@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -208,8 +209,14 @@ class MainActivity : ComponentActivity() {
                     val mins = ((st.timerEndsAt - System.currentTimeMillis()) / 60000).coerceAtLeast(0) + 1
                     Text(stringResource(R.string.minutes, mins.toInt()), style = MaterialTheme.typography.labelMedium)
                 }
-                Text("${stringResource(R.string.speed)}: ${"%.1f".format(st.rate)}x")
-                Slider(st.rate, { Reader.send(this@MainActivity, Reader.ACTION_RATE) { putExtra("rate", (Math.round(it * 10) / 10f)) } }, valueRange = 0.5f..2.5f)
+                Text("${stringResource(R.string.speed)}: ${"%.2f".format(st.rate).trimEnd('0').trimEnd('.')}x", style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (r in listOf(0.7f, 0.8f, 0.9f, 1.0f, 1.1f, 1.2f, 1.3f, 1.4f, 1.5f, 1.75f, 2.0f)) {
+                        FilterChip(selected = Math.abs(st.rate - r) < 0.01f,
+                            onClick = { Reader.send(this@MainActivity, Reader.ACTION_RATE) { putExtra("rate", r) } },
+                            label = { Text("${"%.2f".format(r).trimEnd('0').trimEnd('.')}x") })
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ Reader.send(this@MainActivity, Reader.ACTION_PREV) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, stringResource(R.string.previous), Modifier.size(36.dp)) }
                     FilledIconButton({ Reader.send(this@MainActivity, Reader.ACTION_TOGGLE) }, Modifier.size(72.dp)) {
