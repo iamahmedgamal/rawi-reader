@@ -64,6 +64,6 @@ object Text {
     }
 
     fun clean(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFC)
-        .replace('\u00A0', ' ').replace("\u200F", "").replace("\u200E", "")
+        .replace('\u00A0', ' ').replace(Regex("[\u200E\u200F\u202A-\u202E\u2066-\u2069]"), "")
         .replace(Regex("[ \\t]+"), " ")
 }

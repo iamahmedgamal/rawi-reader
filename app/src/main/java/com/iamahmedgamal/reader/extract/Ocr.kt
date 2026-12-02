@@ -18,10 +18,12 @@ object Ocr {
     /** Copies the bundled Arabic model out of assets (Tesseract needs a real directory). Returns the parent of tessdata/. */
     fun dataDir(ctx: Context): String {
         val root = File(ctx.filesDir, "ocr")
-        val f = File(root, "tessdata/ara.traineddata")
-        if (!f.exists()) {
-            f.parentFile!!.mkdirs()
-            ctx.assets.open("tessdata/ara.traineddata").use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+        for (lang in listOf("ara", "eng")) {
+            val f = File(root, "tessdata/$lang.traineddata")
+            if (!f.exists()) {
+                f.parentFile!!.mkdirs()
+                ctx.assets.open("tessdata/$lang.traineddata").use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+            }
         }
         return root.absolutePath
     }
@@ -35,7 +37,7 @@ object Ocr {
 
     class Engine(ctx: Context) : AutoCloseable {
         private val api = TessBaseAPI().also {
-            check(it.init(dataDir(ctx), "ara")) { "OCR model failed to load" }
+            check(it.init(dataDir(ctx), "ara+eng")) { "OCR model failed to load" }
             it.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
         }
 
