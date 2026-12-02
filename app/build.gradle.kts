@@ -49,5 +49,6 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     // All free / Apache-2.0
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    implementation("com.github.adaptech-cz:Tesseract4Android:4.7.0")
     implementation("net.dankito.readability4j:readability4j:1.0.8")
 }

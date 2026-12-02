@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
         store = Store(this)
         importer = Importer(this, store)
         docs = store.list()
+        if (store.pendingOcr().isNotEmpty()) com.iamahmedgamal.reader.extract.OcrService.start(this)
         if (Build.VERSION.SDK_INT >= 33) {
             registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -122,9 +123,11 @@ class MainActivity : ComponentActivity() {
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) importUri(uri, null)
         }
+        val ocr by com.iamahmedgamal.reader.extract.Ocr.progress.collectAsStateWithLifecycle()
         if (screen == "reader") { ReaderScreen(); return }
         Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.library)) }) }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
+                if (ocr.total > 0) Text(stringResource(R.string.ocr_progress, ocr.done, ocr.total), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium)
                 if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(R.string.importing), Modifier.padding(16.dp)) }
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton({ dialog = "link" }) { Icon(Icons.Default.Link, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.paste_link)) }
@@ -191,6 +194,7 @@ class MainActivity : ComponentActivity() {
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(progress = { (st.sentIdx + 1f) / st.sentCount }, Modifier.fillMaxWidth())
                 }
+                if (st.playing && st.sentCount == 0) Text(stringResource(R.string.ocr_waiting), Modifier.padding(top = 12.dp))
                 if (st.voiceMissing) {
                     Spacer(Modifier.height(12.dp))
                     Text(stringResource(R.string.no_voice), color = MaterialTheme.colorScheme.error)

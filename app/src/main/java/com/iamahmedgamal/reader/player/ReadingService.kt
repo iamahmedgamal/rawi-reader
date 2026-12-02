@@ -52,6 +52,14 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private var resumeAfterFocus = false
     private var pendingPlay = false
     private var gen = 0
+    private var waitingForOcr = false
+    private val ocrPoll = object : Runnable {
+        override fun run() {
+            if (!playing || !waitingForOcr) return
+            loadChapter(chIdx, 0)
+            if (!waitingForOcr) speakCurrent() else main.postDelayed(this, 3000)
+        }
+    }
     private var rate = 1f
     private var timerEnd = 0L
     private val timerRunnable = Runnable { pauseNow(); timerEnd = 0; publish() }
@@ -130,7 +138,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun loadChapter(idx: Int, sentence: Int) {
         val d = doc ?: return
         chIdx = idx
-        sentences = Text.sentences(d.chapters[idx].text)
+        var text = d.chapters[idx].text
+        if (text.isBlank()) { // scanned book: this part may have been OCR'd since we loaded the document
+            store.load(d.id)?.let { fresh -> doc = fresh; text = fresh.chapters.getOrNull(idx)?.text.orEmpty() }
+        }
+        waitingForOcr = text.isBlank()
+        sentences = Text.sentences(text)
         sIdx = sentence.coerceIn(0, (sentences.size - 1).coerceAtLeast(0))
         save(); publish()
     }
@@ -178,6 +191,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun interrupt() { gen++; tts?.stop() }
 
     private fun speakCurrent() {
+        if (waitingForOcr) { publish(); main.removeCallbacks(ocrPoll); main.postDelayed(ocrPoll, 3000); return }
         val s = sentences.getOrNull(sIdx) ?: run { advanceChapter(); return }
         val engine = tts ?: return
         val loc = if (Text.arabicRatio(s) > 0.3) Locale("ar") else Locale.ENGLISH

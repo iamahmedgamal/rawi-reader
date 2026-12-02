@@ -1,0 +1,83 @@
+package com.iamahmedgamal.reader.extract
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.pdf.PdfRenderer
+import android.os.IBinder
+import android.os.ParcelFileDescriptor
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import com.iamahmedgamal.reader.R
+import com.iamahmedgamal.reader.data.Store
+import com.iamahmedgamal.reader.player.Reader
+import kotlin.concurrent.thread
+
+/** Reads scanned PDFs page by page in the background, 8 pages per chapter, saving after every chapter. */
+class OcrService : Service() {
+    @Volatile private var running = false
+    private var wake: PowerManager.WakeLock? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel("ocr", getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
+        ServiceCompat.startForeground(this, 2, note(0, 0), if (android.os.Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0)
+        if (!running) {
+            running = true
+            wake = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "reader:ocr")
+            wake?.acquire(8 * 60 * 60 * 1000L)
+            thread(name = "ocr") { try { work() } finally { running = false; wake?.release(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } }
+        }
+        return START_STICKY
+    }
+
+    private fun note(done: Int, total: Int): Notification =
+        NotificationCompat.Builder(this, "ocr").setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(if (total > 0) getString(R.string.ocr_progress, done, total) else getString(R.string.importing))
+            .setProgress(total, done, total == 0).setOngoing(true).setOnlyAlertOnce(true).build()
+
+    private fun work() {
+        val store = Store(this)
+        Ocr.Engine(this).use { engine ->
+            for (id in store.pendingOcr()) {
+                val pdf = store.sourcePdf(id)
+                if (!pdf.exists()) { store.setOcrNext(id, null); continue }
+                ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+                    PdfRenderer(fd).use { r ->
+                        val total = r.pageCount
+                        var next = store.ocrNext(id) ?: 0
+                        while (next < total) {
+                            val end = minOf(next + Ocr.PAGES_PER_CHAPTER, total)
+                            val sb = StringBuilder()
+                            for (p in next until end) {
+                                val t = Ocr.clean(engine.page(r, p))
+                                if (t.isNotBlank()) sb.append(t).append("\n")
+                                Ocr.progress.value = OcrProgress(id, p + 1, total)
+                                getSystemService(NotificationManager::class.java).notify(2, note(p + 1, total))
+                            }
+                            val ch = next / Ocr.PAGES_PER_CHAPTER
+                            // a page range with no text (blank/cover) still needs a speakable placeholder so playback moves on
+                            store.updateChapter(id, ch, sb.toString().ifBlank { "." })
+                            next = end
+                            store.setOcrNext(id, if (next >= total) null else next)
+                        }
+                    }
+                }
+                store.sourcePdf(id).delete()
+            }
+        }
+        Ocr.progress.value = OcrProgress()
+    }
+
+    companion object {
+        fun start(ctx: android.content.Context) =
+            androidx.core.content.ContextCompat.startForegroundService(ctx, Intent(ctx, OcrService::class.java))
+    }
+}

@@ -16,8 +16,7 @@ class Store(private val ctx: Context) {
     private val dir = File(ctx.filesDir, "docs").also { it.mkdirs() }
     private val prefs = ctx.getSharedPreferences("progress", Context.MODE_PRIVATE)
 
-    fun add(title: String, chapters: List<Chapter>): Doc {
-        val id = UUID.randomUUID().toString().take(12)
+    fun add(title: String, chapters: List<Chapter>, id: String = UUID.randomUUID().toString().take(12)): Doc {
         val doc = Doc(id, title, chapters)
         val arr = JSONArray()
         chapters.forEach { arr.put(JSONObject().put("t", it.title).put("x", it.text)) }
@@ -27,6 +26,22 @@ class Store(private val ctx: Context) {
         )
         return doc
     }
+
+    /** Scanned books: chapters start empty and are filled by OCR in the background. */
+    @Synchronized fun updateChapter(id: String, idx: Int, text: String) {
+        val f = File(dir, "$id.json")
+        val j = JSONObject(f.readText())
+        j.getJSONArray("chapters").getJSONObject(idx).put("x", text)
+        f.writeText(j.toString())
+    }
+
+    fun ocrNext(id: String): Int? = prefs.getInt("ocr_$id", -1).takeIf { it >= 0 }
+    fun setOcrNext(id: String, page: Int?) {
+        prefs.edit().apply { if (page == null) remove("ocr_$id") else putInt("ocr_$id", page) }.apply()
+    }
+    fun pendingOcr(): List<String> = prefs.all.keys.filter { it.startsWith("ocr_") }.map { it.removePrefix("ocr_") }.filter { File(dir, "$it.json").exists() }
+
+    fun sourcePdf(id: String) = File(ctx.filesDir, "src").also { it.mkdirs() }.let { File(it, "$id.pdf") }
 
     fun list(): List<DocMeta> = (dir.listFiles { f -> f.extension == "meta" } ?: emptyArray()).mapNotNull {
         runCatching {
@@ -45,7 +60,8 @@ class Store(private val ctx: Context) {
 
     fun delete(id: String) {
         File(dir, "$id.json").delete(); File(dir, "$id.meta").delete()
-        prefs.edit().remove("p_$id").apply()
+        prefs.edit().remove("p_$id").remove("ocr_$id").apply()
+        sourcePdf(id).delete()
     }
 
     fun progress(id: String): Progress {

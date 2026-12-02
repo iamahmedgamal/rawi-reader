@@ -66,20 +66,35 @@ class Importer(private val ctx: Context, private val store: Store) {
         }.getOrNull() ?: (uri.lastPathSegment ?: "Document")
 
     private fun fromPdf(uri: Uri, title: String): Doc {
-        val pdf = open(uri).use { PDDocument.load(it) }
+        // Keep a private copy: share-intent URIs expire, and background OCR can outlive the activity.
+        val id = java.util.UUID.randomUUID().toString().take(12)
+        val copy = store.sourcePdf(id)
+        open(uri).use { i -> copy.outputStream().use { o -> i.copyTo(o) } }
+        val pdf = try { PDDocument.load(copy) } catch (e: Exception) { copy.delete(); throw ImportException("cannot open this PDF") }
         pdf.use { d ->
-            val stripper = PDFTextStripper().apply { sortByPosition = true }
-            val raw = StringBuilder()
             val pages = d.numberOfPages
+            val stripper = PDFTextStripper().apply { sortByPosition = true }
+            val sample = minOf(pages, 5)
+            stripper.startPage = 1; stripper.endPage = sample
+            if (Ocr.looksScanned(stripper.getText(d), sample)) {
+                // Scanned book: create empty chapters now, fill them by OCR in the background.
+                val chapters = (0 until (pages + Ocr.PAGES_PER_CHAPTER - 1) / Ocr.PAGES_PER_CHAPTER).map { c ->
+                    val from = c * Ocr.PAGES_PER_CHAPTER + 1
+                    Chapter(ctx.getString(com.iamahmedgamal.reader.R.string.pages_range, from, minOf(from + Ocr.PAGES_PER_CHAPTER - 1, pages)), "")
+                }
+                val doc = store.add(title, chapters, id)
+                store.setOcrNext(id, 0)
+                OcrService.start(ctx)
+                return doc
+            }
+            copy.delete()
+            val raw = StringBuilder()
             for (p in 1..pages) {
                 stripper.startPage = p; stripper.endPage = p
                 raw.append(stripper.getText(d)).append("\n\n")
             }
-            val all = raw.toString()
-            if (all.isBlank()) throw ImportException("this PDF has no text layer (scanned images need OCR, not supported yet)")
-            val fixed = ArabicFix.fix(Text.clean(all))
-            val joined = joinWrappedLines(fixed)
-            return store.add(title, Text.chapterize(joined, title))
+            val fixed = ArabicFix.fix(Text.clean(raw.toString()))
+            return store.add(title, Text.chapterize(joinWrappedLines(fixed), title), id)
         }
     }
 
