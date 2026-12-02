@@ -30,7 +30,7 @@ object Text {
         return out.filter { p -> p.any { it.isLetterOrDigit() } }
     }
 
-    private val headingRx = Regex("^(chapter|part|section|الفصل|فصل|الباب|باب|الجزء|جزء|المقدمة|مقدمة)\\b.{0,60}$", RegexOption.IGNORE_CASE)
+    val headingRx = Regex("^(chapter|part|section|الفصل|فصل|الباب|باب|الجزء|جزء|المقدمة|مقدمة)\\b.{0,60}$", RegexOption.IGNORE_CASE)
 
     /** Split plain text into chapters: explicit headings first, else ~4000-char chunks on paragraph breaks. */
     fun chapterize(fullText: String, fallbackTitle: String, target: Int = 4000): List<Chapter> {

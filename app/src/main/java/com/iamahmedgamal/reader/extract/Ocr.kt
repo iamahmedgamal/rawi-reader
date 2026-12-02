@@ -65,6 +65,11 @@ object Ocr {
             // drop page-number-only lines and stray symbols
             l.isNotEmpty() && !(l.length <= 4 && l.all { it.isDigit() || it in "٠١٢٣٤٥٦٧٨٩-–— " }) && l.any { it.isLetter() }
         }
-        return ArabicFix.normalize(lines.joinToString(" ").replace(Regex("\\s+"), " "))
+        var joined = lines.joinToString(" ").replace("\uFFFD", " ")
+        // Illustrations, headers and stamps make Tesseract invent short Latin junk inside Arabic pages. Drop it when the page is Arabic.
+        if (Text.arabicRatio(joined) > 0.75) {
+            joined = joined.split(" ").filter { tok -> tok.none { it in 'A'..'Z' || it in 'a'..'z' } && tok !in setOf("*", "+", "'", "|", "~", "_", "=") }.joinToString(" ")
+        }
+        return ArabicFix.normalize(joined.replace(Regex("\\s+"), " ").trim())
     }
 }

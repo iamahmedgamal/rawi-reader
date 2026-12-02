@@ -104,6 +104,7 @@ class Importer(private val ctx: Context, private val store: Store) {
         for (line in s.lines()) {
             val t = line.trim()
             if (t.isEmpty()) { sb.append("\n\n"); continue }
+            if (Text.headingRx.matches(t)) { if (sb.isNotEmpty() && !sb.endsWith("\n")) sb.append("\n"); sb.append(t).append("\n"); continue }
             if (sb.isNotEmpty() && !sb.endsWith("\n")) sb.append(' ')
             sb.append(t)
             if (Regex("[.!?؟:…]$").containsMatchIn(t) && t.length < 60) sb.append("\n")
