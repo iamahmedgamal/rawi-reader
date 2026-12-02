@@ -35,7 +35,7 @@ object Ocr {
     fun looksScanned(extractedSample: String, pagesSampled: Int) =
         extractedSample.count { !it.isWhitespace() } < 40 * pagesSampled.coerceAtLeast(1)
 
-    class Engine(ctx: Context) : AutoCloseable {
+    class Engine(private val ctx: Context) : AutoCloseable {
         private val api = TessBaseAPI().also {
             check(it.init(dataDir(ctx), "ara+eng")) { "OCR model failed to load" }
             it.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
@@ -49,10 +49,29 @@ object Ocr {
                 bmp.eraseColor(Color.WHITE)
                 p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                 api.setImage(bmp)
-                val t = api.getUTF8Text().orEmpty()
+                val plain = api.getUTF8Text().orEmpty()
+                val t = try { repaired() ?: plain } catch (e: Throwable) { plain }
                 api.clear(); bmp.recycle()
                 return t
             }
+        }
+
+        /** Rebuilds the page text word by word, repairing low-confidence Arabic words. */
+        private fun repaired(): String? {
+            val it = api.resultIterator ?: return null
+            val sb = StringBuilder()
+            val W = TessBaseAPI.PageIteratorLevel.RIL_WORD
+            val L = TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE
+            it.begin()
+            var first = true
+            do {
+                val w = it.getUTF8Text(W) ?: continue
+                if (!first) sb.append(if (it.isAtBeginningOf(L)) '\n' else ' ')
+                first = false
+                sb.append(OcrRepair.word(ctx, w.trim(), it.confidence(W)))
+            } while (it.next(W))
+            it.delete()
+            return sb.toString()
         }
 
         override fun close() { api.recycle() }
