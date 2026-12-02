@@ -130,6 +130,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun App() {
         var dialog by remember { mutableStateOf<String?>(null) }
