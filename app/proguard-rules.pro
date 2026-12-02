@@ -5,3 +5,6 @@
 -keep class org.jsoup.** { *; }
 -keep class org.bouncycastle.** { *; }
 -dontwarn **
+-keep class kotlin.** { *; }
+-keep class kotlinx.** { *; }
+-dontwarn kotlin.**
