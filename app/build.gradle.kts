@@ -13,6 +13,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Phone builds ship arm64 only (much smaller). The emulator test build keeps x86_64.
+        if (project.hasProperty("arm64")) ndk { abiFilters += "arm64-v8a" }
     }
     signingConfigs {
         // Fixed throwaway key so test builds always install over each other. The Play upload key is separate and never committed.
