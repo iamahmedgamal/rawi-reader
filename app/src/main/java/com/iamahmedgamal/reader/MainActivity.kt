@@ -43,6 +43,8 @@ class MainActivity : ComponentActivity() {
     private var busy by mutableStateOf(false)
     private var errorMsg by mutableStateOf<String?>(null)
     private var screen by mutableStateOf("library")
+    private var update by mutableStateOf<com.iamahmedgamal.reader.data.Updater.Info?>(null)
+    private var updateProgress by mutableStateOf(-1)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,6 +57,7 @@ class MainActivity : ComponentActivity() {
             registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         handle(intent)
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { update = com.iamahmedgamal.reader.data.Updater.check(this@MainActivity) }
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(
                 primary = androidx.compose.ui.graphics.Color(0xFFB4532A),
@@ -118,6 +121,15 @@ class MainActivity : ComponentActivity() {
     // ---------------------------------------------------------------- UI
 
     @OptIn(ExperimentalMaterial3Api::class)
+    private fun startUpdate(u: com.iamahmedgamal.reader.data.Updater.Info) {
+        updateProgress = 0
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.iamahmedgamal.reader.data.Updater.download(this@MainActivity, u) { updateProgress = it } }
+                .onSuccess { f -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { updateProgress = -1; update = null; com.iamahmedgamal.reader.data.Updater.install(this@MainActivity, f) } }
+                .onFailure { updateProgress = -1; update = null; errorMsg = getString(R.string.update_failed, it.message ?: "?") }
+        }
+    }
+
     @Composable
     fun App() {
         var dialog by remember { mutableStateOf<String?>(null) }
@@ -125,6 +137,11 @@ class MainActivity : ComponentActivity() {
             if (uri != null) importUri(uri, null)
         }
         val ocr by com.iamahmedgamal.reader.extract.Ocr.progress.collectAsStateWithLifecycle()
+        update?.let { u -> AlertDialog(onDismissRequest = { if (updateProgress < 0) update = null },
+            title = { Text(stringResource(R.string.update_title)) },
+            text = { Text(if (updateProgress >= 0) stringResource(R.string.update_downloading, updateProgress) else stringResource(R.string.update_body, u.versionName) + if (u.notes.isNotBlank()) "\n\n" + u.notes else "") },
+            confirmButton = { if (updateProgress < 0) TextButton({ startUpdate(u) }) { Text(stringResource(R.string.update_now)) } },
+            dismissButton = { if (updateProgress < 0) TextButton({ update = null }) { Text(stringResource(R.string.update_later)) } }) }
         errorMsg?.let { m -> AlertDialog(onDismissRequest = { errorMsg = null }, confirmButton = { TextButton({ errorMsg = null }) { Text("OK") } }, text = { Text(m) }) }
         if (screen == "reader") { ReaderScreen(); return }
         Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.library)) }) }) { pad ->

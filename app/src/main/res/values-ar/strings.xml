@@ -30,4 +30,10 @@
 <string name="pages_range">صفحات %1$d-%2$d</string>
     <string name="ocr_progress">قراءة الصفحات: %1$d من %2$d</string>
     <string name="ocr_waiting">جاري تجهيز الجزء ده من الكتاب…</string>
+    <string name="update_title">تحديث جديد</string>
+    <string name="update_body">فيه نسخة أحدث (%1$s). تحدّث دلوقتي؟</string>
+    <string name="update_now">تحديث</string>
+    <string name="update_later">بعدين</string>
+    <string name="update_failed">فشل التحديث: %1$s</string>
+    <string name="update_downloading">جاري التنزيل… %1$d%%</string>
 </resources>
