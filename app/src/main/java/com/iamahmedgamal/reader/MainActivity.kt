@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -41,6 +40,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var importer: Importer
     private var docs by mutableStateOf(emptyList<DocMeta>())
     private var busy by mutableStateOf(false)
+    private var errorMsg by mutableStateOf<String?>(null)
     private var screen by mutableStateOf("library")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -110,7 +110,7 @@ class MainActivity : ComponentActivity() {
             busy = false
             docs = store.list()
             result.onSuccess { Reader.open(this@MainActivity, it.id, play = false); screen = "reader" }
-                .onFailure { Toast.makeText(this@MainActivity, getString(R.string.import_failed, it.message ?: "?"), Toast.LENGTH_LONG).show() }
+                .onFailure { errorMsg = getString(R.string.import_failed, it.message ?: "?") }
         }
     }
 
@@ -124,6 +124,7 @@ class MainActivity : ComponentActivity() {
             if (uri != null) importUri(uri, null)
         }
         val ocr by com.iamahmedgamal.reader.extract.Ocr.progress.collectAsStateWithLifecycle()
+        errorMsg?.let { m -> AlertDialog(onDismissRequest = { errorMsg = null }, confirmButton = { TextButton({ errorMsg = null }) { Text("OK") } }, text = { Text(m) }) }
         if (screen == "reader") { ReaderScreen(); return }
         Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.library)) }) }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
