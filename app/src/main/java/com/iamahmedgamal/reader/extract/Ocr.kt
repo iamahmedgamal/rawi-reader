@@ -14,6 +14,7 @@ data class OcrProgress(val docId: String? = null, val done: Int = 0, val total: 
 object Ocr {
     val progress = MutableStateFlow(OcrProgress())
     const val PAGES_PER_CHAPTER = 8
+    private val pageLine = Regex("^[-–—\\s]*(صفحة|ص|Page|page)?\\s*[\\d٠-٩]+(\\s*(من|of|/)\\s*[\\d٠-٩]+)?[-–—\\s]*$")
 
     /** Copies the bundled Arabic model out of assets (Tesseract needs a real directory). Returns the parent of tessdata/. */
     fun dataDir(ctx: Context): String {
@@ -100,7 +101,7 @@ object Ocr {
         val noMarks = raw.replace("«", "").replace("»", "").replace("\u200F", "").replace("\u200E", "")
         val lines = noMarks.lines().map { it.trim() }.filter { l ->
             // drop page-number-only lines and stray symbols
-            l.isNotEmpty() && !(l.length <= 4 && l.all { it.isDigit() || it in "٠١٢٣٤٥٦٧٨٩-–— " }) && l.any { it.isLetter() }
+            l.isNotEmpty() && !(l.length <= 4 && l.all { it.isDigit() || it in "٠١٢٣٤٥٦٧٨٩-–— " }) && !pageLine.matches(l) && l.any { it.isLetter() }
         }
         var joined = lines.joinToString(" ").replace("\uFFFD", " ")
         // Illustrations, headers and stamps make Tesseract invent short Latin junk inside Arabic pages. Drop it when the page is Arabic.
