@@ -5,15 +5,22 @@ plugins {
 
 android {
     namespace = "com.iamahmedgamal.reader"
-    compileSdk = 34
+    compileSdk = 35
     defaultConfig {
         applicationId = "com.iamahmedgamal.reader"
         minSdk = 24
-        targetSdk = 34
+        targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
     }
+    signingConfigs {
+        // Fixed throwaway key so test builds always install over each other. The Play upload key is separate and never committed.
+        create("test") {
+            storeFile = file("keys/test.jks"); storePassword = "testpass123"; keyAlias = "test"; keyPassword = "testpass123"
+        }
+    }
     buildTypes {
+        debug { signingConfig = signingConfigs.getByName("test") }
         release {
             isMinifyEnabled = false
         }

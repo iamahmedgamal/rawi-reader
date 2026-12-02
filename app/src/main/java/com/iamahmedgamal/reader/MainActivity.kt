@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,6 +45,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         store = Store(this)
         importer = Importer(this, store)
         docs = store.list()
@@ -52,7 +54,15 @@ class MainActivity : ComponentActivity() {
         }
         handle(intent)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF0F766E))) {
+            MaterialTheme(colorScheme = lightColorScheme(
+                primary = androidx.compose.ui.graphics.Color(0xFFB4532A),
+                onPrimary = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
+                primaryContainer = androidx.compose.ui.graphics.Color(0xFFF3DCCB),
+                background = androidx.compose.ui.graphics.Color(0xFFFAF6EF),
+                surface = androidx.compose.ui.graphics.Color(0xFFFAF6EF),
+                onSurface = androidx.compose.ui.graphics.Color(0xFF1F1B16),
+                secondaryContainer = androidx.compose.ui.graphics.Color(0xFFEDE4D3),
+            )) {
                 Surface(Modifier.fillMaxSize()) { App() }
             }
         }
@@ -187,7 +197,7 @@ class MainActivity : ComponentActivity() {
                     TextButton({ startActivity(Intent("com.android.settings.TTS_SETTINGS")) }) { Text(stringResource(R.string.open_tts)) }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(st.sentence, fontSize = 22.sp, lineHeight = 34.sp, textAlign = TextAlign.Center)
+                    Text(st.sentence, fontSize = 22.sp, lineHeight = 36.sp, textAlign = TextAlign.Center, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
                 }
                 if (st.timerEndsAt > 0) {
                     val mins = ((st.timerEndsAt - System.currentTimeMillis()) / 60000).coerceAtLeast(0) + 1
