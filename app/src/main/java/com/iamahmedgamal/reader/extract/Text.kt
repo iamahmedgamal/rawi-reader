@@ -52,15 +52,15 @@ object Text {
 
     private fun chunk(text: String, title: String, target: Int): List<Chapter> {
         val paras = text.split(Regex("\\n\\s*\\n|\\n")).map { it.trim() }.filter { it.isNotEmpty() }
-        val res = ArrayList<Chapter>()
+        val parts = ArrayList<String>()
         val sb = StringBuilder()
         for (p in paras) {
-            if (sb.length + p.length > target && sb.isNotEmpty()) { res.add(sb.toString().trim()); sb.clear() }
+            if (sb.length + p.length > target && sb.isNotEmpty()) { parts.add(sb.toString().trim()); sb.clear() }
             sb.append(p).append("\n")
         }
-        if (sb.isNotBlank()) res.add(sb.toString().trim())
-        if (res.size == 1) return listOf(Chapter(title, res[0]))
-        return res.mapIndexed { i, t -> Chapter("$title (${i + 1})", t) }
+        if (sb.isNotBlank()) parts.add(sb.toString().trim())
+        if (parts.size <= 1) return listOf(Chapter(title, parts.firstOrNull() ?: text.trim()))
+        return parts.mapIndexed { i, t -> Chapter("$title (${i + 1})", t) }
     }
 
     fun clean(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFC)
