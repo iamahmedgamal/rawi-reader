@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">Reader</string>
+    <string name="library">Library</string>
+    <string name="empty">Nothing here yet. Share a link, text or file to this app, or use the buttons below.</string>
+    <string name="paste_link">Paste link</string>
+    <string name="pick_file">Pick file</string>
+    <string name="paste_text">Paste text</string>
+    <string name="link_hint">Article link</string>
+    <string name="text_hint">Paste text here</string>
+    <string name="title_hint">Title (optional)</string>
+    <string name="import_action">Import</string>
+    <string name="cancel">Cancel</string>
+    <string name="importing">Importing…</string>
+    <string name="import_failed">Could not import: %1$s</string>
+    <string name="chapters">Chapters</string>
+    <string name="speed">Speed</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="timer_off">Off</string>
+    <string name="minutes">%1$d min</string>
+    <string name="chapter_of">Chapter %1$d of %2$d</string>
+    <string name="delete">Delete</string>
+    <string name="fix_arabic">Fix Arabic text order</string>
+    <string name="no_voice">No voice installed for this language. Install one in Text-to-speech settings.</string>
+    <string name="open_tts">Open voice settings</string>
+    <string name="back">Back</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+</resources>

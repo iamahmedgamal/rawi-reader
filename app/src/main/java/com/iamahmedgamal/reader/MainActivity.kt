@@ -1,0 +1,222 @@
+package com.iamahmedgamal.reader
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.iamahmedgamal.reader.data.DocMeta
+import com.iamahmedgamal.reader.data.Store
+import com.iamahmedgamal.reader.extract.Importer
+import com.iamahmedgamal.reader.player.Reader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+    private lateinit var store: Store
+    private lateinit var importer: Importer
+    private var docs by mutableStateOf(emptyList<DocMeta>())
+    private var busy by mutableStateOf(false)
+    private var screen by mutableStateOf("library")
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        store = Store(this)
+        importer = Importer(this, store)
+        docs = store.list()
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        handle(intent)
+        setContent {
+            MaterialTheme(colorScheme = lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF0F766E))) {
+                Surface(Modifier.fillMaxSize()) { App() }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
+
+    private fun handle(i: Intent) {
+        when (i.action) {
+            Intent.ACTION_SEND -> {
+                val stream: Uri? = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
+                val text = i.getStringExtra(Intent.EXTRA_TEXT)
+                when {
+                    stream != null -> importUri(stream, i.type)
+                    text != null -> importSharedText(text, i.getStringExtra(Intent.EXTRA_SUBJECT))
+                }
+            }
+            Intent.ACTION_VIEW -> i.data?.let { importUri(it, i.type) }
+        }
+        i.action = null
+    }
+
+    private fun importSharedText(text: String, subject: String?) {
+        val url = Regex("https?://\\S+").find(text)?.value
+        // A shared link usually comes with a headline; if the text is mostly a URL, treat it as an article.
+        if (url != null && text.length - url.length < 200) run(url_ = url) else run(text_ = text, title = subject)
+    }
+
+    private fun importUri(uri: Uri, mime: String?) = run(uri_ = uri, mime = mime)
+
+    private fun run(url_: String? = null, text_: String? = null, uri_: Uri? = null, mime: String? = null, title: String? = null) {
+        busy = true
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    when {
+                        url_ != null -> importer.fromUrl(url_)
+                        uri_ != null -> importer.fromUri(uri_, mime)
+                        else -> importer.fromText(text_ ?: "", title)
+                    }
+                }
+            }
+            busy = false
+            docs = store.list()
+            result.onSuccess { Reader.open(this@MainActivity, it.id, play = false); screen = "reader" }
+                .onFailure { Toast.makeText(this@MainActivity, getString(R.string.import_failed, it.message ?: "?"), Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    // ---------------------------------------------------------------- UI
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    fun App() {
+        var dialog by remember { mutableStateOf<String?>(null) }
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) importUri(uri, null)
+        }
+        if (screen == "reader") { ReaderScreen(); return }
+        Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.library)) }) }) { pad ->
+            Column(Modifier.padding(pad).fillMaxSize()) {
+                if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(R.string.importing), Modifier.padding(16.dp)) }
+                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton({ dialog = "link" }) { Icon(Icons.Default.Link, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.paste_link)) }
+                    FilledTonalButton({ picker.launch(arrayOf("application/pdf", "application/epub+zip",
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain")) }) {
+                        Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.pick_file)) }
+                    FilledTonalButton({ dialog = "text" }) { Icon(Icons.Default.ContentPaste, null) }
+                }
+                if (docs.isEmpty()) Text(stringResource(R.string.empty), Modifier.padding(24.dp), textAlign = TextAlign.Center)
+                LazyColumn {
+                    items(docs, key = { it.id }) { d ->
+                        val p = store.progress(d.id)
+                        ListItem(
+                            headlineContent = { Text(d.title, maxLines = 2) },
+                            supportingContent = { Text(stringResource(R.string.chapter_of, p.chapter + 1, d.chapterCount)) },
+                            trailingContent = { IconButton({ store.delete(d.id); docs = store.list() }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } },
+                            modifier = Modifier.clickable { Reader.open(this@MainActivity, d.id, play = true); screen = "reader" }
+                        )
+                        HorizontalDivider()
+                    }
+                }
+            }
+        }
+        when (dialog) {
+            "link" -> InputDialog(stringResource(R.string.link_hint), false, { dialog = null }) { v, _ -> dialog = null; run(url_ = v.trim()) }
+            "text" -> InputDialog(stringResource(R.string.text_hint), true, { dialog = null }) { v, t -> dialog = null; run(text_ = v, title = t) }
+        }
+    }
+
+    @Composable
+    fun InputDialog(hint: String, withTitle: Boolean, dismiss: () -> Unit, ok: (String, String) -> Unit) {
+        var v by remember { mutableStateOf("") }
+        var t by remember { mutableStateOf("") }
+        AlertDialog(onDismissRequest = dismiss,
+            confirmButton = { TextButton({ ok(v, t) }, enabled = v.isNotBlank()) { Text(stringResource(R.string.import_action)) } },
+            dismissButton = { TextButton(dismiss) { Text(stringResource(R.string.cancel)) } },
+            text = {
+                Column {
+                    if (withTitle) OutlinedTextField(t, { t = it }, label = { Text(stringResource(R.string.title_hint)) }, singleLine = true)
+                    OutlinedTextField(v, { v = it }, label = { Text(hint) }, minLines = if (withTitle) 6 else 1)
+                }
+            })
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    fun ReaderScreen() {
+        val st by Reader.state.collectAsStateWithLifecycle()
+        var chapters by remember { mutableStateOf(false) }
+        var timer by remember { mutableStateOf(false) }
+        androidx.activity.compose.BackHandler { screen = "library"; docs = store.list() }
+        Scaffold(topBar = {
+            TopAppBar(
+                title = { Text(st.title, maxLines = 1) },
+                navigationIcon = { IconButton({ screen = "library"; docs = store.list() }) { Icon(Icons.Default.ArrowBack, stringResource(R.string.back)) } },
+                actions = {
+                    IconButton({ chapters = true }) { Icon(Icons.Default.List, stringResource(R.string.chapters)) }
+                    IconButton({ timer = true }) { Icon(Icons.Default.Bedtime, stringResource(R.string.sleep_timer)) }
+                })
+        }) { pad ->
+            Column(Modifier.padding(pad).fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(st.chapterTitle, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                if (st.sentCount > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(progress = { (st.sentIdx + 1f) / st.sentCount }, Modifier.fillMaxWidth())
+                }
+                if (st.voiceMissing) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(R.string.no_voice), color = MaterialTheme.colorScheme.error)
+                    TextButton({ startActivity(Intent("com.android.settings.TTS_SETTINGS")) }) { Text(stringResource(R.string.open_tts)) }
+                }
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(st.sentence, fontSize = 22.sp, lineHeight = 34.sp, textAlign = TextAlign.Center)
+                }
+                if (st.timerEndsAt > 0) {
+                    val mins = ((st.timerEndsAt - System.currentTimeMillis()) / 60000).coerceAtLeast(0) + 1
+                    Text(stringResource(R.string.minutes, mins.toInt()), style = MaterialTheme.typography.labelMedium)
+                }
+                Text("${stringResource(R.string.speed)}: ${"%.1f".format(st.rate)}x")
+                Slider(st.rate, { Reader.send(this@MainActivity, Reader.ACTION_RATE) { putExtra("rate", (Math.round(it * 10) / 10f)) } }, valueRange = 0.5f..2.5f)
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ Reader.send(this@MainActivity, Reader.ACTION_PREV) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, stringResource(R.string.previous), Modifier.size(36.dp)) }
+                    FilledIconButton({ Reader.send(this@MainActivity, Reader.ACTION_TOGGLE) }, Modifier.size(72.dp)) {
+                        Icon(if (st.playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, Modifier.size(44.dp)) }
+                    IconButton({ Reader.send(this@MainActivity, Reader.ACTION_NEXT) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, stringResource(R.string.next), Modifier.size(36.dp)) }
+                }
+            }
+        }
+        if (chapters) AlertDialog(onDismissRequest = { chapters = false }, confirmButton = {},
+            title = { Text(stringResource(R.string.chapters)) },
+            text = { LazyColumn { items(st.chapterTitles.indices.toList()) { i ->
+                ListItem(headlineContent = { Text(st.chapterTitles[i], maxLines = 2) },
+                    colors = ListItemDefaults.colors(containerColor = if (i == st.chapterIdx) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent),
+                    modifier = Modifier.clickable { chapters = false; Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", i) } })
+            } } })
+        if (timer) AlertDialog(onDismissRequest = { timer = false }, confirmButton = {},
+            title = { Text(stringResource(R.string.sleep_timer)) },
+            text = { Column {
+                listOf(0, 15, 30, 45, 60, 90).forEach { m ->
+                    TextButton({ timer = false; Reader.send(this@MainActivity, Reader.ACTION_TIMER) { putExtra("min", m) } }) {
+                        Text(if (m == 0) stringResource(R.string.timer_off) else stringResource(R.string.minutes, m)) }
+                }
+            } })
+    }
+}

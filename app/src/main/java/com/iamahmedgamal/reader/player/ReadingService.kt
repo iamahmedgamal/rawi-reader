@@ -1,0 +1,341 @@
+package com.iamahmedgamal.reader.player
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.support.v4.media.MediaMetadataCompat
+import android.support.v4.media.session.MediaSessionCompat
+import android.support.v4.media.session.PlaybackStateCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.media.app.NotificationCompat.MediaStyle
+import com.iamahmedgamal.reader.MainActivity
+import com.iamahmedgamal.reader.R
+import com.iamahmedgamal.reader.data.Doc
+import com.iamahmedgamal.reader.data.Store
+import com.iamahmedgamal.reader.extract.Text
+import java.util.Locale
+
+/**
+ * Foreground media service: owns the TTS engine, audio focus, the media session (lock screen,
+ * headset buttons) and the saved position. Position is saved at the start of every sentence,
+ * so a phone call, a swipe-away or a reboot resumes at exactly that sentence.
+ */
+class ReadingService : Service(), TextToSpeech.OnInitListener {
+    private val main = Handler(Looper.getMainLooper())
+    private lateinit var store: Store
+    private lateinit var session: MediaSessionCompat
+    private lateinit var audio: AudioManager
+    private var wake: PowerManager.WakeLock? = null
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var focusReq: AudioFocusRequest? = null
+
+    private var doc: Doc? = null
+    private var chIdx = 0
+    private var sIdx = 0
+    private var sentences: List<String> = emptyList()
+    private var playing = false
+    private var resumeAfterFocus = false
+    private var pendingPlay = false
+    private var gen = 0
+    private var rate = 1f
+    private var timerEnd = 0L
+    private val timerRunnable = Runnable { pauseNow(); timerEnd = 0; publish() }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        store = Store(this)
+        audio = getSystemService(AUDIO_SERVICE) as AudioManager
+        rate = store.rate
+        session = MediaSessionCompat(this, "reader").apply {
+            setCallback(object : MediaSessionCompat.Callback() {
+                override fun onPlay() = playNow()
+                override fun onPause() = pauseNow()
+                override fun onSkipToNext() = nextSentenceBlock()
+                override fun onSkipToPrevious() = prevSentenceBlock()
+                override fun onStop() = stopAll()
+            })
+            isActive = true
+        }
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "reader:tts").apply { setReferenceCounted(false) }
+        channel()
+        startFg()
+        tts = TextToSpeech(this, this)
+    }
+
+    override fun onInit(status: Int) {
+        if (status != TextToSpeech.SUCCESS) return
+        tts?.setAudioAttributes(
+            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+        )
+        tts?.setSpeechRate(rate)
+        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(id: String) {}
+            override fun onDone(id: String) { main.post { onUtteranceDone(id) } }
+            @Deprecated("deprecated") override fun onError(id: String) { main.post { onUtteranceDone(id) } }
+        })
+        ttsReady = true
+        if (pendingPlay) { pendingPlay = false; playNow() }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startFg()
+        when (intent?.action) {
+            Reader.ACTION_OPEN -> openDoc(intent.getStringExtra("id") ?: return START_NOT_STICKY, intent.getBooleanExtra("play", true))
+            Reader.ACTION_PLAY -> playNow()
+            Reader.ACTION_PAUSE -> pauseNow()
+            Reader.ACTION_TOGGLE -> if (playing) pauseNow() else playNow()
+            Reader.ACTION_NEXT -> nextSentenceBlock()
+            Reader.ACTION_PREV -> prevSentenceBlock()
+            Reader.ACTION_CHAPTER -> goChapter(intent.getIntExtra("idx", 0))
+            Reader.ACTION_RATE -> setRate(intent.getFloatExtra("rate", 1f))
+            Reader.ACTION_TIMER -> setTimer(intent.getIntExtra("min", 0))
+            Reader.ACTION_STOP -> stopAll()
+        }
+        return START_STICKY
+    }
+
+    // ---- document / position -------------------------------------------------
+
+    private fun openDoc(id: String, play: Boolean) {
+        if (doc?.id == id) { if (play) playNow(); return }
+        pauseNow()
+        val d = store.load(id) ?: return
+        doc = d
+        store.lastDocId = id
+        val p = store.progress(id)
+        chIdx = p.chapter.coerceIn(0, d.chapters.size - 1)
+        loadChapter(chIdx, p.sentence)
+        if (play) playNow()
+    }
+
+    private fun loadChapter(idx: Int, sentence: Int) {
+        val d = doc ?: return
+        chIdx = idx
+        sentences = Text.sentences(d.chapters[idx].text)
+        sIdx = sentence.coerceIn(0, (sentences.size - 1).coerceAtLeast(0))
+        save(); publish()
+    }
+
+    private fun goChapter(idx: Int) {
+        val d = doc ?: return
+        if (idx !in d.chapters.indices) return
+        val was = playing
+        interrupt()
+        loadChapter(idx, 0)
+        if (was) speakCurrent()
+    }
+
+    private fun save() { doc?.let { store.saveProgress(it.id, chIdx, sIdx) } }
+
+    // ---- playback ------------------------------------------------------------
+
+    private fun playNow() {
+        if (doc == null) { openLast(); return }
+        if (!ttsReady) { pendingPlay = true; return }
+        if (!requestFocus()) return
+        playing = true
+        wake?.acquire(6 * 60 * 60 * 1000L)
+        speakCurrent()
+        publish()
+    }
+
+    private fun openLast() { store.lastDocId?.let { openDoc(it, true) } }
+
+    private fun pauseNow() {
+        playing = false; resumeAfterFocus = false
+        interrupt()
+        abandonFocus()
+        if (wake?.isHeld == true) wake?.release()
+        publish()
+    }
+
+    private fun stopAll() {
+        pauseNow()
+        main.removeCallbacks(timerRunnable); timerEnd = 0
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun interrupt() { gen++; tts?.stop() }
+
+    private fun speakCurrent() {
+        val s = sentences.getOrNull(sIdx) ?: run { advanceChapter(); return }
+        val engine = tts ?: return
+        val loc = if (Text.arabicRatio(s) > 0.3) Locale("ar") else Locale.ENGLISH
+        val r = engine.setLanguage(loc)
+        val missing = r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED
+        if (Reader.state.value.voiceMissing != missing) Reader.state.value = Reader.state.value.copy(voiceMissing = missing)
+        save(); publish()
+        engine.speak(s, TextToSpeech.QUEUE_FLUSH, null, "$gen:$sIdx")
+    }
+
+    private fun onUtteranceDone(id: String) {
+        val g = id.substringBefore(':').toIntOrNull() ?: return
+        if (g != gen || !playing) return
+        sIdx++
+        if (sIdx >= sentences.size) advanceChapter() else speakCurrent()
+    }
+
+    private fun advanceChapter() {
+        val d = doc ?: return
+        if (chIdx + 1 < d.chapters.size) { loadChapter(chIdx + 1, 0); if (playing) speakCurrent() }
+        else { pauseNow(); loadChapter(0, 0) }
+    }
+
+    /** Headset/lock-screen next/prev jump by sentence block of ~1 sentence; swipe actions move chapters. */
+    private fun nextSentenceBlock() {
+        val was = playing; interrupt()
+        if (sIdx + 1 < sentences.size) { sIdx++; save(); publish() }
+        else { doc?.let { if (chIdx + 1 < it.chapters.size) loadChapter(chIdx + 1, 0) } }
+        if (was) speakCurrent()
+    }
+
+    private fun prevSentenceBlock() {
+        val was = playing; interrupt()
+        if (sIdx > 0) { sIdx--; save(); publish() }
+        else if (chIdx > 0) { loadChapter(chIdx - 1, 0) }
+        if (was) speakCurrent()
+    }
+
+    private fun setRate(r: Float) {
+        rate = r.coerceIn(0.5f, 2.5f); store.rate = rate
+        tts?.setSpeechRate(rate)
+        if (playing) { interrupt(); speakCurrent() } else publish()
+    }
+
+    private fun setTimer(min: Int) {
+        main.removeCallbacks(timerRunnable)
+        timerEnd = if (min > 0) System.currentTimeMillis() + min * 60_000L else 0L
+        if (min > 0) main.postDelayed(timerRunnable, min * 60_000L)
+        publish()
+    }
+
+    // ---- audio focus: resume after calls ------------------------------------
+
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                if (playing) { resumeAfterFocus = true; playing = false; interrupt(); publish() }
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                if (resumeAfterFocus) { resumeAfterFocus = false; playing = true; speakCurrent(); publish() }
+            }
+            AudioManager.AUDIOFOCUS_LOSS -> pauseNow()
+        }
+    }
+
+    private fun requestFocus(): Boolean {
+        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+            )
+            .setOnAudioFocusChangeListener(focusListener, main).build()
+        focusReq = req
+        return audio.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    }
+
+    private fun abandonFocus() { focusReq?.let { audio.abandonAudioFocusRequest(it) }; focusReq = null }
+
+    // ---- state, session, notification ---------------------------------------
+
+    private fun publish() {
+        val d = doc
+        Reader.state.value = PlayState(
+            docId = d?.id, title = d?.title.orEmpty(), chapterIdx = chIdx,
+            chapterTitle = d?.chapters?.getOrNull(chIdx)?.title.orEmpty(),
+            chapterTitles = d?.chapters?.map { it.title } ?: emptyList(),
+            sentIdx = sIdx, sentCount = sentences.size, sentence = sentences.getOrNull(sIdx).orEmpty(),
+            playing = playing, timerEndsAt = timerEnd, rate = rate,
+            voiceMissing = Reader.state.value.voiceMissing,
+        )
+        session.setMetadata(
+            MediaMetadataCompat.Builder()
+                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, d?.chapters?.getOrNull(chIdx)?.title.orEmpty())
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, d?.title.orEmpty()).build()
+        )
+        session.setPlaybackState(
+            PlaybackStateCompat.Builder()
+                .setActions(
+                    PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_PLAY_PAUSE or
+                        PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or PlaybackStateCompat.ACTION_STOP
+                )
+                .setState(
+                    if (playing) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
+                    sIdx.toLong(), if (playing) rate else 0f
+                ).build()
+        )
+        getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification())
+    }
+
+    private fun act(action: String, icon: Int, title: String): NotificationCompat.Action {
+        val pi = PendingIntent.getService(
+            this, action.hashCode(), Intent(this, ReadingService::class.java).setAction(action),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        return NotificationCompat.Action(icon, title, pi)
+    }
+
+    private fun notification(): Notification {
+        val d = doc
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        return NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
+            .setContentTitle(d?.chapters?.getOrNull(chIdx)?.title ?: getString(R.string.app_name))
+            .setContentText(d?.title.orEmpty())
+            .setContentIntent(open)
+            .setOngoing(playing)
+            .setOnlyAlertOnce(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .addAction(act(Reader.ACTION_PREV, android.R.drawable.ic_media_previous, getString(R.string.previous)))
+            .addAction(
+                if (playing) act(Reader.ACTION_PAUSE, android.R.drawable.ic_media_pause, getString(R.string.pause))
+                else act(Reader.ACTION_PLAY, android.R.drawable.ic_media_play, getString(R.string.play))
+            )
+            .addAction(act(Reader.ACTION_NEXT, android.R.drawable.ic_media_next, getString(R.string.next)))
+            .setStyle(MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2))
+            .build()
+    }
+
+    private fun channel() {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
+    }
+
+    private fun startFg() {
+        ServiceCompat.startForeground(
+            this, NOTIF_ID, notification(),
+            if (android.os.Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
+        )
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) { /* keep reading when the app is swiped away */ }
+
+    override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
+        tts?.shutdown(); session.release()
+        if (wake?.isHeld == true) wake?.release()
+        super.onDestroy()
+    }
+
+    companion object { const val CHANNEL = "playback"; const val NOTIF_ID = 1 }
+}

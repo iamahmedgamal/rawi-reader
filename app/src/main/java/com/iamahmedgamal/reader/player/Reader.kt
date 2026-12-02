@@ -1,0 +1,46 @@
+package com.iamahmedgamal.reader.player
+
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+
+data class PlayState(
+    val docId: String? = null,
+    val title: String = "",
+    val chapterIdx: Int = 0,
+    val chapterTitle: String = "",
+    val chapterTitles: List<String> = emptyList(),
+    val sentIdx: Int = 0,
+    val sentCount: Int = 0,
+    val sentence: String = "",
+    val playing: Boolean = false,
+    val timerEndsAt: Long = 0L,
+    val rate: Float = 1f,
+    val voiceMissing: Boolean = false,
+)
+
+/** Shared state the UI observes. The service owns playback and writes here. */
+object Reader {
+    val state = MutableStateFlow(PlayState())
+
+    const val ACTION_OPEN = "reader.OPEN"
+    const val ACTION_PLAY = "reader.PLAY"
+    const val ACTION_PAUSE = "reader.PAUSE"
+    const val ACTION_TOGGLE = "reader.TOGGLE"
+    const val ACTION_NEXT = "reader.NEXT"
+    const val ACTION_PREV = "reader.PREV"
+    const val ACTION_CHAPTER = "reader.CHAPTER"
+    const val ACTION_RATE = "reader.RATE"
+    const val ACTION_TIMER = "reader.TIMER"
+    const val ACTION_STOP = "reader.STOP"
+    const val ACTION_REFIX = "reader.REFIX"
+
+    fun send(ctx: Context, action: String, build: Intent.() -> Unit = {}) {
+        val i = Intent(ctx, ReadingService::class.java).setAction(action).apply(build)
+        ContextCompat.startForegroundService(ctx, i)
+    }
+
+    fun open(ctx: Context, docId: String, play: Boolean = true) =
+        send(ctx, ACTION_OPEN) { putExtra("id", docId); putExtra("play", play) }
+}

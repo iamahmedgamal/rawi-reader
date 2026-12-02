@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">القارئ</string>
+    <string name="library">المكتبة</string>
+    <string name="empty">لسه مفيش حاجة. شارك لينك أو نص أو ملف للتطبيق، أو استخدم الأزرار تحت.</string>
+    <string name="paste_link">لصق لينك</string>
+    <string name="pick_file">اختيار ملف</string>
+    <string name="paste_text">لصق نص</string>
+    <string name="link_hint">لينك المقال</string>
+    <string name="text_hint">الصق النص هنا</string>
+    <string name="title_hint">العنوان (اختياري)</string>
+    <string name="import_action">استيراد</string>
+    <string name="cancel">إلغاء</string>
+    <string name="importing">جاري الاستيراد…</string>
+    <string name="import_failed">تعذر الاستيراد: %1$s</string>
+    <string name="chapters">الفصول</string>
+    <string name="speed">السرعة</string>
+    <string name="sleep_timer">مؤقت النوم</string>
+    <string name="timer_off">إيقاف</string>
+    <string name="minutes">%1$d دقيقة</string>
+    <string name="chapter_of">الفصل %1$d من %2$d</string>
+    <string name="delete">حذف</string>
+    <string name="fix_arabic">تصحيح ترتيب النص العربي</string>
+    <string name="no_voice">مفيش صوت مثبت للغة دي. ثبّت واحد من إعدادات تحويل النص إلى كلام.</string>
+    <string name="open_tts">فتح إعدادات الصوت</string>
+    <string name="back">رجوع</string>
+    <string name="play">تشغيل</string>
+    <string name="pause">إيقاف مؤقت</string>
+    <string name="next">التالي</string>
+    <string name="previous">السابق</string>
+</resources>
