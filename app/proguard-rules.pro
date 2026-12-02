@@ -1,0 +1,7 @@
+-keep class com.iamahmedgamal.reader.** { *; }
+-keep class com.tom_roush.** { *; }
+-keep class com.googlecode.tesseract.** { *; }
+-keep class net.dankito.readability4j.** { *; }
+-keep class org.jsoup.** { *; }
+-keep class org.bouncycastle.** { *; }
+-dontwarn **
