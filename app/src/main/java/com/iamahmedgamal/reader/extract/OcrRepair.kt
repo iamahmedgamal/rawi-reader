@@ -37,6 +37,12 @@ object OcrRepair {
         if (!arWord.matches(w) || w.length < 3) return w
         val d = dict(ctx)
         if (w in d) return w
+        // Alif maqsura (ى) printed where ya (ي) belongs: mid-word it never occurs; at the end only fix when the ya form is a known word
+        if (w.contains('\u0649')) {
+            val mid = w.dropLast(1).replace('\u0649', '\u064A') + w.last()
+            val fixed = if (mid.endsWith('\u0649') && mid !in d && mid.dropLast(1) + '\u064A' in d) mid.dropLast(1) + '\u064A' else mid
+            if (fixed != w) return fixed
+        }
         // "ء" printed where the Arabic comma belongs
         if (w.endsWith("ء") && w.length > 3 && w.dropLast(1) in d) return w.dropLast(1) + "،"
         if (conf >= CONF_LIMIT || w.length < 4) return w

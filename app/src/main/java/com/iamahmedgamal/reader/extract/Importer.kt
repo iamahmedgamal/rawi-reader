@@ -74,9 +74,14 @@ class Importer(private val ctx: Context, private val store: Store) {
         pdf.use { d ->
             val pages = d.numberOfPages
             val stripper = PDFTextStripper().apply { sortByPosition = true }
-            val sample = minOf(pages, 5)
-            stripper.startPage = 1; stripper.endPage = sample
-            if (Ocr.looksScanned(stripper.getText(d), sample)) {
+            // Sample 5 pages spread over the book (a text title page in front of a scanned body is common).
+            val picks = (0 until minOf(pages, 5)).map { it * pages / minOf(pages, 5) + 1 }.distinct()
+            val scannedPages = picks.count { pg ->
+                stripper.startPage = pg; stripper.endPage = pg
+                Ocr.looksScanned(stripper.getText(d), 1)
+            }
+            // Any scanned page sends the book to the page-by-page path, which reads the text layer where a page has one and OCR where it has none.
+            if (scannedPages > 0) {
                 // Scanned book: create empty chapters now, fill them by OCR in the background.
                 val chapters = (0 until (pages + Ocr.PAGES_PER_CHAPTER - 1) / Ocr.PAGES_PER_CHAPTER).map { c ->
                     val from = c * Ocr.PAGES_PER_CHAPTER + 1

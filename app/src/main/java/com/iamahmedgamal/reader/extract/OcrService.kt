@@ -49,6 +49,8 @@ class OcrService : Service() {
             for (id in store.pendingOcr()) {
                 val pdf = store.sourcePdf(id)
                 if (!pdf.exists()) { store.setOcrNext(id, null); continue }
+                val layer = try { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(this); com.tom_roush.pdfbox.pdmodel.PDDocument.load(pdf) } catch (e: Throwable) { null }
+                val stripper = com.tom_roush.pdfbox.text.PDFTextStripper().apply { sortByPosition = true }
                 ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
                     PdfRenderer(fd).use { r ->
                         val total = r.pageCount
@@ -58,7 +60,9 @@ class OcrService : Service() {
                             val sb = StringBuilder()
                             val raw = ArrayList<String>()
                             for (p in next until end) {
-                                raw.add(engine.page(r, p))
+                                // per-page decision: use the PDF's own text where the page has it, OCR only where it does not
+                                val own = try { layer?.let { stripper.startPage = p + 1; stripper.endPage = p + 1; stripper.getText(it) } } catch (e: Throwable) { null }
+                                raw.add(if (own != null && !Ocr.looksScanned(own, 1)) ArabicFix.fix(Text.clean(own)) else engine.page(r, p))
                                 Ocr.progress.value = OcrProgress(id, p + 1, total)
                                 getSystemService(NotificationManager::class.java).notify(2, note(p + 1, total))
                             }
@@ -71,6 +75,7 @@ class OcrService : Service() {
                         }
                     }
                 }
+                try { layer?.close() } catch (e: Throwable) {}
                 store.sourcePdf(id).delete()
             }
         }

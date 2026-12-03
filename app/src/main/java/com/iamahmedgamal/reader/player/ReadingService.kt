@@ -188,7 +188,21 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         stopSelf()
     }
 
-    private fun interrupt() { gen++; tts?.stop() }
+    private var queuedIdx = -1
+
+    private fun interrupt() { gen++; queuedIdx = -1; tts?.stop() }
+
+    private fun localeFor(s: String) = if (Text.arabicRatio(s) > 0.3) Locale("ar") else Locale.ENGLISH
+
+    /** Hand the next sentence to the engine while the current one plays, so there is no gap between sentences. */
+    private fun queueAhead(from: Int) {
+        val engine = tts ?: return
+        val cur = sentences.getOrNull(from) ?: return
+        val nxt = sentences.getOrNull(from + 1) ?: return
+        if (localeFor(cur) != localeFor(nxt)) return
+        engine.speak(com.iamahmedgamal.reader.data.Replacements.apply(this, nxt), TextToSpeech.QUEUE_ADD, null, "$gen:${from + 1}")
+        queuedIdx = from + 1
+    }
 
     private fun speakCurrent() {
         if (waitingForOcr) { publish(); main.removeCallbacks(ocrPoll); main.postDelayed(ocrPoll, 3000); return }
@@ -200,13 +214,17 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (Reader.state.value.voiceMissing != missing) Reader.state.value = Reader.state.value.copy(voiceMissing = missing)
         save(); publish()
         engine.speak(com.iamahmedgamal.reader.data.Replacements.apply(this, s), TextToSpeech.QUEUE_FLUSH, null, "$gen:$sIdx")
+        queuedIdx = -1
+        queueAhead(sIdx)
     }
 
     private fun onUtteranceDone(id: String) {
         val g = id.substringBefore(':').toIntOrNull() ?: return
         if (g != gen || !playing) return
         sIdx++
-        if (sIdx >= sentences.size) advanceChapter() else speakCurrent()
+        if (sIdx >= sentences.size) advanceChapter()
+        else if (queuedIdx == sIdx) { save(); publish(); queuedIdx = -1; queueAhead(sIdx) } // already playing: it was queued behind the last one
+        else speakCurrent()
     }
 
     private fun advanceChapter() {
