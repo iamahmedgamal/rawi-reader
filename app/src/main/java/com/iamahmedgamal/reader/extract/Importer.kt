@@ -80,8 +80,8 @@ class Importer(private val ctx: Context, private val store: Store) {
                 stripper.startPage = pg; stripper.endPage = pg
                 Ocr.looksScanned(stripper.getText(d), 1)
             }
-            // Any scanned page sends the book to the page-by-page path, which reads the text layer where a page has one and OCR where it has none.
-            if (scannedPages > 0) {
+            // When most sampled pages are scans the book goes to the page-by-page path, which reads the text layer where a page has one and OCR where it has none.
+            if (scannedPages * 2 > picks.size) {
                 // Scanned book: create empty chapters now, fill them by OCR in the background.
                 val chapters = (0 until (pages + Ocr.PAGES_PER_CHAPTER - 1) / Ocr.PAGES_PER_CHAPTER).map { c ->
                     val from = c * Ocr.PAGES_PER_CHAPTER + 1
