@@ -192,6 +192,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private fun interrupt() { gen++; queuedIdx = -1; tts?.stop() }
 
+    private fun spoken(s: String) = if (Text.arabicRatio(s) > 0.3) com.iamahmedgamal.reader.extract.NumberWords.apply(s) else s
+
     private fun localeFor(s: String) = if (Text.arabicRatio(s) > 0.3) Locale("ar") else Locale.ENGLISH
 
     /** Hand the next sentence to the engine while the current one plays, so there is no gap between sentences. */
@@ -200,7 +202,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val cur = sentences.getOrNull(from) ?: return
         val nxt = sentences.getOrNull(from + 1) ?: return
         if (localeFor(cur) != localeFor(nxt)) return
-        engine.speak(com.iamahmedgamal.reader.data.Replacements.apply(this, nxt), TextToSpeech.QUEUE_ADD, null, "$gen:${from + 1}")
+        engine.speak(com.iamahmedgamal.reader.data.Replacements.apply(this, nxt).let { spoken(it) }, TextToSpeech.QUEUE_ADD, null, "$gen:${from + 1}")
         queuedIdx = from + 1
     }
 
@@ -213,7 +215,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val missing = r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED
         if (Reader.state.value.voiceMissing != missing) Reader.state.value = Reader.state.value.copy(voiceMissing = missing)
         save(); publish()
-        engine.speak(com.iamahmedgamal.reader.data.Replacements.apply(this, s), TextToSpeech.QUEUE_FLUSH, null, "$gen:$sIdx")
+        engine.speak(com.iamahmedgamal.reader.data.Replacements.apply(this, s).let { spoken(it) }, TextToSpeech.QUEUE_FLUSH, null, "$gen:$sIdx")
         queuedIdx = -1
         queueAhead(sIdx)
     }

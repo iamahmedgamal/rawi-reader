@@ -1,0 +1,59 @@
+package com.iamahmedgamal.reader.extract
+
+/** Spells digits as Arabic words before speaking, so every engine reads numbers the same way. Own code, no library. */
+object NumberWords {
+    private val ones = arrayOf("", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة", "عشرة",
+        "أحد عشر", "اثنا عشر", "ثلاثة عشر", "أربعة عشر", "خمسة عشر", "ستة عشر", "سبعة عشر", "ثمانية عشر", "تسعة عشر")
+    private val tens = arrayOf("", "", "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون", "تسعون")
+    private val hundreds = arrayOf("", "مائة", "مئتان", "ثلاثمائة", "أربعمائة", "خمسمائة", "ستمائة", "سبعمائة", "ثمانمائة", "تسعمائة")
+    // singular, dual, plural (3-10), accusative singular (11+)
+    private val scales = listOf(
+        arrayOf("ألف", "ألفان", "آلاف", "ألفا"),
+        arrayOf("مليون", "مليونان", "ملايين", "مليونا"),
+        arrayOf("مليار", "ملياران", "مليارات", "مليارا"))
+
+    private fun below1000(n: Int): String {
+        val parts = ArrayList<String>()
+        val h = n / 100; val r = n % 100
+        if (h > 0) parts.add(hundreds[h])
+        if (r in 1..19) parts.add(ones[r])
+        else if (r >= 20) { val o = r % 10; if (o > 0) parts.add(ones[o]); parts.add(tens[r / 10]) }
+        return parts.joinToString(" و")
+    }
+
+    fun spell(n: Long): String {
+        if (n == 0L) return "صفر"
+        val groups = ArrayList<Int>(); var x = n
+        while (x > 0) { groups.add((x % 1000).toInt()); x /= 1000 }
+        if (groups.size > 4) return n.toString()
+        val parts = ArrayList<String>()
+        for (i in groups.indices.reversed()) {
+            val g = groups[i]; if (g == 0) continue
+            if (i == 0) { parts.add(below1000(g)); continue }
+            val s = scales[i - 1]
+            parts.add(when {
+                g == 1 -> s[0]
+                g == 2 -> s[1]
+                g in 3..10 -> below1000(g) + " " + s[2]
+                else -> below1000(g) + " " + s[3]
+            })
+        }
+        return parts.joinToString(" و")
+    }
+
+    private val digitsMap = "٠١٢٣٤٥٦٧٨٩"
+    private fun ascii(s: String) = s.map { c -> val i = digitsMap.indexOf(c); if (i >= 0) ('0' + i) else c }.joinToString("")
+    private val rx = Regex("([0-9٠-٩]+)(?:[.٫,]([0-9٠-٩]+))?\\s?([%٪])?")
+
+    /** Replaces every number in an Arabic sentence with its words. Numbers too long to spell are left alone. */
+    fun apply(s: String): String = rx.replace(s) { m ->
+        val whole = ascii(m.groupValues[1])
+        if (whole.length > 15) return@replace m.value
+        val w = spell(whole.toLong())
+        val frac = m.groupValues[2]
+        var out = w
+        if (frac.isNotEmpty()) out += " فاصلة " + ascii(frac).map { if (it == '0') "صفر" else ones[it - '0'] }.joinToString(" ")
+        if (m.groupValues[3].isNotEmpty()) out += " بالمائة"
+        out
+    }
+}

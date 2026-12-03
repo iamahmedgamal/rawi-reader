@@ -39,6 +39,18 @@ class PipelineTest {
         assertTrue(Text.arabicRatio(all) < 0.05)
     }
 
+    @Test fun numbersToWords() {
+        val nw = com.iamahmedgamal.reader.extract.NumberWords
+        assertEquals("خمسة", nw.spell(5)); assertEquals("أحد عشر", nw.spell(11)); assertEquals("واحد وعشرون", nw.spell(21))
+        assertEquals("مائة", nw.spell(100)); assertEquals("مئتان وخمسة وسبعون", nw.spell(275))
+        assertEquals("ألفان", nw.spell(2000)); assertEquals("ألفان وسبعة", nw.spell(2007))
+        assertEquals("ثلاثة آلاف وأربعمائة وخمسة وعشرون", nw.spell(3425))
+        assertEquals("أحد عشر ألفا", nw.spell(11000)); assertEquals("مليون", nw.spell(1000000))
+        assertEquals("اشتريت خمسة وعشرين بالمائة", nw.apply("اشتريت 25٪").replace("وعشرون", "وعشرين"))
+        assertEquals("سنة ألفان وسبعة", nw.apply("سنة ٢٠٠٧"))
+        assertEquals("ثلاثة فاصلة خمسة", nw.apply("3.5"))
+    }
+
     @Test fun arabicTextPdf() {
         val doc = Importer(ctx, Store(ctx)).fromUri(asset("ar_text.pdf").toUri(), "application/pdf")
         val all = doc.chapters.joinToString(" ") { it.text }
