@@ -154,7 +154,10 @@ class MainActivity : ComponentActivity() {
         Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.library)) },
             actions = { IconButton({ rep = com.iamahmedgamal.reader.data.Replacements.load(this@MainActivity) }) { Icon(Icons.Default.Edit, stringResource(R.string.replacements_title)) } }) }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
-                if (ocr.total > 0) Text(stringResource(R.string.ocr_progress, ocr.done, ocr.total), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium)
+                if (ocr.total > 0) {
+                    Text(stringResource(R.string.ocr_progress, ocr.done, ocr.total), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.ocr_notice, maxOf(1, ((ocr.total - ocr.done) * 3 + 59) / 60)), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelSmall)
+                }
                 if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(R.string.importing), Modifier.padding(16.dp)) }
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton({ dialog = "link" }) { Icon(Icons.Default.Link, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.paste_link)) }

@@ -55,6 +55,7 @@ class OcrService : Service() {
                     PdfRenderer(fd).use { r ->
                         val total = r.pageCount
                         var next = store.ocrNext(id) ?: 0
+                        var anyText = false
                         while (next < total) {
                             val end = minOf(next + Ocr.PAGES_PER_CHAPTER, total)
                             val sb = StringBuilder()
@@ -67,12 +68,14 @@ class OcrService : Service() {
                                 getSystemService(NotificationManager::class.java).notify(2, note(p + 1, total))
                             }
                             for (t in Ocr.dropRepeatedEdges(raw).map { Ocr.clean(it) }) if (t.isNotBlank()) sb.append(t).append("\n")
+                            if (sb.isNotBlank()) anyText = true
                             val ch = next / Ocr.PAGES_PER_CHAPTER
                             // a page range with no text (blank/cover) still needs a speakable placeholder so playback moves on
                             store.updateChapter(id, ch, sb.toString().ifBlank { "." })
                             next = end
                             store.setOcrNext(id, if (next >= total) null else next)
                         }
+                        if (!anyText && (store.ocrNext(id) ?: 0) == 0 && total > 0 && store.load(id)?.chapters?.all { it.text.trim().let { t -> t.isEmpty() || t == "." } } == true) store.updateChapter(id, 0, getString(R.string.ocr_no_text))
                     }
                 }
                 try { layer?.close() } catch (e: Throwable) {}

@@ -28,6 +28,8 @@
     <string name="next">التالي</string>
     <string name="previous">السابق</string>
 <string name="pages_range">صفحات %1$d-%2$d</string>
+    <string name="ocr_notice">كتاب ممسوح ضوئيا: بنقراه صفحة صفحة، فاضل حوالي %1$d دقيقة. الفصول اللي خلصت تقدر تسمعها دلوقتي.</string>
+    <string name="ocr_no_text">مفيش نص مقروء في الملف ده.</string>
     <string name="ocr_progress">قراءة الصفحات: %1$d من %2$d</string>
     <string name="ocr_waiting">جاري تجهيز الجزء ده من الكتاب…</string>
     <string name="update_title">تحديث جديد</string>
