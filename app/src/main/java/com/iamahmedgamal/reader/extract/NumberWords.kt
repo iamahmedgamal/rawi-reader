@@ -43,10 +43,14 @@ object NumberWords {
 
     private val digitsMap = "٠١٢٣٤٥٦٧٨٩"
     private fun ascii(s: String) = s.map { c -> val i = digitsMap.indexOf(c); if (i >= 0) ('0' + i) else c }.joinToString("")
+    private val timeRx = Regex("(?<![0-9٠-٩])([01]?[0-9]|2[0-3])[:٫]([0-5][0-9])(?![0-9٠-٩])")
     private val rx = Regex("([0-9٠-٩]+)(?:[.٫,]([0-9٠-٩]+))?\\s?([%٪])?")
 
     /** Replaces every number in an Arabic sentence with its words. Numbers too long to spell are left alone. */
-    fun apply(s: String): String = rx.replace(s) { m ->
+    fun apply(s: String): String = rx.replace(timeRx.replace(ascii(s)) { t ->
+        val h = spell(t.groupValues[1].toLong()); val m = t.groupValues[2].toInt()
+        when (m) { 0 -> h; 15 -> "$h والربع"; 30 -> "$h والنصف"; else -> "$h و${spell(m.toLong())} دقيقة" }
+    }) { m ->
         val whole = ascii(m.groupValues[1])
         if (whole.length > 15) return@replace m.value
         val w = spell(whole.toLong())

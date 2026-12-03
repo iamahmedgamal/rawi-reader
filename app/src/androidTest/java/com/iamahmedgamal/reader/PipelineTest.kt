@@ -39,6 +39,19 @@ class PipelineTest {
         assertTrue(Text.arabicRatio(all) < 0.05)
     }
 
+    @Test fun yaRepairKeepsValidWords() {
+        val R = com.iamahmedgamal.reader.extract.OcrRepair
+        for (w in listOf("على", "إلى", "متى", "حتى", "مستشفى", "هذا")) assertEquals(w, R.word(ctx, w, 99f))
+        assertEquals("نشتري", R.word(ctx, "نشترى", 99f))
+        assertEquals("الساقي", R.word(ctx, "الساقى", 99f))
+        assertEquals("عنيد", R.word(ctx, "عنىد", 99f))
+    }
+
+    @Test fun glueAndTime() {
+        assertEquals("قال، ثم ذهب. وعاد", Ocr.clean("قال،ثم ذهب.وعاد"))
+        assertEquals("الساعة ثلاثة والنصف", com.iamahmedgamal.reader.extract.NumberWords.apply("الساعة 3:30"))
+    }
+
     @Test fun numbersToWords() {
         val nw = com.iamahmedgamal.reader.extract.NumberWords
         assertEquals("خمسة", nw.spell(5)); assertEquals("أحد عشر", nw.spell(11)); assertEquals("واحد وعشرون", nw.spell(21))
