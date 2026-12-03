@@ -1,7 +1,6 @@
 name: emulator-test
+# Batch mode: manual only — run for a batched build or a critical fix.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 jobs:
   test:
