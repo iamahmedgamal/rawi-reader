@@ -84,8 +84,10 @@ highlighted), `VoicePicker` (system TTS voices).
 
 ## Next, in order
 
-1. Two-column pages: `OcrScore.gutterOf` exists but nothing uses it; a page with two columns read as
-   one line mixes the columns. Needs a real two-column sample before changing anything.
+1. Two-column pages: measured on a two-column Arabic page, and Tesseract's own page segmentation
+   already reads the right column first, then the left, in order, exactly as Arabic reads. Cropping
+   the columns apart gave the same text with more junk, so nothing is needed here. `OcrScore.gutterOf`
+   stays unused.
 2. Skip a scanned table of contents at the start (front matter skipping today only drops pages with
    almost no text).
 3. Skew: measured, and rotating a page back made OCR worse (41.6% vs 36.9%), so it stays out until a
