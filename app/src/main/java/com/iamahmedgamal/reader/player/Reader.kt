@@ -22,6 +22,8 @@ data class PlayState(
     val page: Int = 0,
     /** Word of the current sentence being spoken, -1 when the engine gives no position. */
     val word: Int = -1,
+    /** The voice this install reads with, null while the system default is still in use. */
+    val voiceName: String? = null,
 )
 
 /** Shared state the UI observes. The service owns playback and writes here. */

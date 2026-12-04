@@ -64,6 +64,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private var waitingForOcr = false
     private var spokenText = ""
     private var wordIdx = -1
+    /** Characters of the current sentence the engine was not handed, because playback resumed mid-sentence. */
+    private var spokenFrom = 0
+    /** Character offset inside the sentence the engine last reported, the pause position. */
+    private var lastChar = 0
+    /** Which sentence [spokenText] belongs to, so a resume knows whether the offset still applies. */
+    private var curSentence = -1
     private var pagesFor = ""
     private var pageCount = 0
     private var paras: List<Paragraphs.Para> = emptyList()
@@ -84,7 +90,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private val ocrPoll = object : Runnable {
         override fun run() {
             if (!playing || !waitingForOcr) return
-            loadChapter(chIdx, 0)
+            // keep the sentence he was on: reloading at 0 threw him back to the start of the chapter
+            loadChapter(chIdx, sIdx)
             if (!waitingForOcr) speakCurrent() else main.postDelayed(this, 3000)
         }
     }
@@ -122,8 +129,14 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "reader:tts").apply { setReferenceCounted(false) }
         channel()
         startFg()
-        tts = TextToSpeech(this, this)
+        // read with Google's engine when the phone has it: its Arabic voice is the one worth having, and
+        // the system default on One UI is Samsung's
+        tts = TextToSpeech(this, this, if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else null)
     }
+
+    private fun googleTtsInstalled(): Boolean = runCatching {
+        packageManager.getPackageInfo(VoicePick.GOOGLE_ENGINE, 0) != null
+    }.getOrDefault(false)
 
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) return
@@ -132,6 +145,16 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
         )
         tts?.setSpeechRate(rate)
+        if (store.voice == null) runCatching {
+            // a fresh install must not read with whatever the engine defaults to: pick the best Arabic
+            // voice the phone actually has (Google's first), and remember it
+            val enginePkg = if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else tts?.defaultEngine.orEmpty()
+            val candidates = tts?.voices?.map { VoicePick.Candidate(enginePkg, it.name, it.locale.toLanguageTag()) }.orEmpty()
+            VoicePick.best(candidates, null)?.let { name ->
+                tts?.voices?.firstOrNull { it.name == name }?.let { v -> tts?.voice = v }
+                store.voice = name
+            }
+        }
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String) { main.post { onUtteranceStart(id) } }
             override fun onDone(id: String) { main.post { onUtteranceDone(id) } }
@@ -188,7 +211,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         waitingForOcr = text.isBlank()
         sentences = Text.sentences(text)
         paras = Paragraphs.split(idx, text)
-        sIdx = sentence.coerceIn(0, (sentences.size - 1).coerceAtLeast(0))
+        sIdx = Reload.sentenceAfterOcr(sentence, sentences.size)
         save(); publish()
     }
 
@@ -240,7 +263,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun onRange(id: String, start: Int) {
         val g = id.substringBefore(':').toIntOrNull() ?: return
         if (g != gen) return
-        val w = WordHighlight.indexAt(spokenText, start)
+        // the engine reports characters of what it was handed, which may be the tail of the sentence
+        val at = spokenFrom + start
+        lastChar = at
+        val w = WordHighlight.indexAt(spokenText, at)
         if (w != wordIdx) { wordIdx = w; publishState() }
     }
 
@@ -279,9 +305,15 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val missing = r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED
         if (Reader.state.value.voiceMissing != missing) Reader.state.value = Reader.state.value.copy(voiceMissing = missing)
         save(); publish()
-        spokenText = com.iamahmedgamal.reader.data.Replacements.apply(this, s).let { spoken(it) }
+        val full = com.iamahmedgamal.reader.data.Replacements.apply(this, s).let { spoken(it) }
+        // resuming a paused sentence continues from the word he stopped in, not from its first letter
+        val from = if (curSentence == sIdx && lastChar > 0) Resume.startOf(full, lastChar) else 0
+        spokenText = full
+        spokenFrom = from
+        lastChar = 0
+        curSentence = sIdx
         wordIdx = -1
-        engine.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "$gen:$sIdx")
+        engine.speak(if (from > 0) full.substring(from) else full, TextToSpeech.QUEUE_FLUSH, null, "$gen:$sIdx")
         queuedIdx = -1
         queueAhead(sIdx)
     }
@@ -298,6 +330,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (idx == sIdx) return
         val text = sentences.getOrNull(idx) ?: return
         spokenText = com.iamahmedgamal.reader.data.Replacements.apply(this, text).let { spoken(it) }
+        spokenFrom = 0
+        lastChar = 0
+        curSentence = idx
         wordIdx = -1
     }
 
@@ -309,6 +344,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         else if (queuedIdx == sIdx) {
             // already playing: it was queued behind the last one
             spokenText = sentences.getOrNull(sIdx)?.let { sp -> spoken(com.iamahmedgamal.reader.data.Replacements.apply(this, sp)) }.orEmpty()
+            spokenFrom = 0
+            lastChar = 0
+            curSentence = sIdx
             wordIdx = -1
             save(); publish(); queuedIdx = -1; queueAhead(sIdx)
         }
@@ -403,6 +441,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             sentIdx = sIdx, sentCount = sentences.size, sentence = sentences.getOrNull(sIdx).orEmpty(),
             playing = playing, timerEndsAt = if (sleep.endOfChapter) -1L else System.currentTimeMillis().let { n -> sleep.remainingMs(n).let { r -> if (r > 0) n + r else 0L } }, rate = rate,
             voiceMissing = Reader.state.value.voiceMissing,
+            voiceName = store.voice,
             page = pageFor(),
             word = wordIdx,
         )
@@ -527,6 +566,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             clipTimings = loadTimings(c)
             clipWord = -1
             spokenText = sentences.getOrNull(sIdx).orEmpty()
+            spokenFrom = 0
+            lastChar = 0
+            curSentence = sIdx
             startClipTicker()
             publish()
             true

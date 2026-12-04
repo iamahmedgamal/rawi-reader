@@ -320,6 +320,15 @@ class MainActivity : ComponentActivity() {
                             stringResource(if (st.playing) R.string.pause else R.string.play), Modifier.size(44.dp)) }
                     IconButton({ Reader.send(this@MainActivity, Reader.ACTION_NEXT) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, stringResource(R.string.next), Modifier.size(36.dp)) }
                 }
+                // the voice is the thing he is most likely to want to change, so it sits under the controls
+                TextButton({ voice = true }) {
+                    Icon(Icons.Default.RecordVoiceOver, contentDescription = null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(R.string.voice_current, st.voiceName ?: stringResource(R.string.voice_default)),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
             }
         }
         if (chapters) AlertDialog(onDismissRequest = { chapters = false }, confirmButton = {},

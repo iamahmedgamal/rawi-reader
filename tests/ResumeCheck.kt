@@ -1,0 +1,59 @@
+// Pause/resume and voice choice as arithmetic, so the two device defects of 2026-12-05 are proved by a
+// test instead of by a phone: (a) reloading a chapter that the OCR just filled must keep the sentence,
+// (b) resuming a paused sentence must continue from the word it stopped in, not from its first letter.
+// No Android, no device.
+
+import com.iamahmedgamal.reader.player.Reload
+import com.iamahmedgamal.reader.player.Resume
+import com.iamahmedgamal.reader.player.VoicePick
+
+var bad = 0
+fun ck(name: String, c: Boolean, extra: String = "") { if (c) println("PASS $name $extra") else { println("FAIL $name $extra"); bad++ } }
+
+fun main() {
+    val s = "الجار أغلق الباب بهدوء وعاد إلى كرسيه"
+
+    // ---- (b) word-level resume ----
+    val aghlaq = s.indexOf("أغلق")
+    ck("no offset reads the whole sentence", Resume.startOf(s, 0) == 0)
+    ck("pause inside a word repeats that word", Resume.startOf(s, aghlaq + 2) == aghlaq, "start=${Resume.startOf(s, aghlaq + 2)} want=$aghlaq")
+    ck("pause at a word start repeats it", Resume.startOf(s, aghlaq) == aghlaq)
+    val bab = s.indexOf("الباب")
+    ck("pause at the space before a word starts that word", Resume.startOf(s, bab - 1) == bab, "start=${Resume.startOf(s, bab - 1)}")
+    ck("pause in the first word starts at the beginning", Resume.startOf(s, 2) == 0)
+    ck("pause at the end reads the sentence again", Resume.startOf(s, s.length) == 0)
+    ck("offset past the end reads the sentence again", Resume.startOf(s, s.length + 9) == 0)
+    ck("single word sentence always starts at 0", Resume.startOf("الباب", 2) == 0)
+    ck("whitespace runs are skipped", Resume.startOf("a  b  c", 4) == 6, "start=${Resume.startOf("a  b  c", 4)}")
+    val from = Resume.startOf(s, aghlaq + 3)
+    ck("the remainder starts with the word he was in", s.substring(from).startsWith("أغلق"), s.substring(from).take(12))
+    ck("the remainder is shorter than the sentence", s.substring(from).length < s.length)
+
+    // ---- (a) reload after OCR keeps the place ----
+    ck("OCR reload keeps the sentence he was on", Reload.sentenceAfterOcr(5, 40) == 5)
+    ck("OCR reload at the last sentence keeps it", Reload.sentenceAfterOcr(39, 40) == 39)
+    ck("OCR reload clamps when the text has fewer sentences", Reload.sentenceAfterOcr(50, 40) == 39)
+    ck("OCR reload of an empty chapter starts at 0", Reload.sentenceAfterOcr(3, 0) == 0)
+    ck("OCR reload never returns a negative index", Reload.sentenceAfterOcr(-4, 12) == 0)
+    ck("OCR reload of the first sentence stays at 0", Reload.sentenceAfterOcr(0, 12) == 0)
+    // the defect itself: whatever the old position was, a reload must not answer 0 for it
+    ck("no reload of a mid-chapter position answers 0",
+        (1..30).none { Reload.sentenceAfterOcr(it, 40) == 0 }, "positions 1..30")
+
+    // ---- voice choice on first run ----
+    val googleArXa = VoicePick.Candidate(VoicePick.GOOGLE_ENGINE, "ar-xa-x-arc-local", "ar-XA")
+    val googleArEg = VoicePick.Candidate(VoicePick.GOOGLE_ENGINE, "ar-eg-x-egr-local", "ar-EG")
+    val samsungAr = VoicePick.Candidate("com.samsung.SMT", "ar-eg-samsung", "ar-EG")
+    val samsungEn = VoicePick.Candidate("com.samsung.SMT", "en-us-samsung", "en-US")
+    val all = listOf(samsungAr, samsungEn, googleArXa)
+    ck("Google Arabic is chosen when it is installed", VoicePick.best(all, null) == googleArXa.name)
+    ck("Egyptian Arabic beats the generic one", VoicePick.best(listOf(googleArXa, googleArEg), null) == googleArEg.name)
+    ck("Google beats another engine on the same locale", VoicePick.best(listOf(samsungAr, googleArEg), null) == googleArEg.name)
+    ck("another engine's Arabic is used when Google has none", VoicePick.best(listOf(samsungEn, samsungAr), null) == samsungAr.name)
+    ck("no Arabic voice means no choice", VoicePick.best(listOf(samsungEn), null) == null)
+    ck("a saved voice wins", VoicePick.best(all, samsungAr.name) == samsungAr.name)
+    ck("a saved voice that is gone falls back to the best", VoicePick.best(all, "deleted-voice") == googleArXa.name)
+    ck("empty saved value is ignored", VoicePick.best(all, "  ") == googleArXa.name)
+
+    println(if (bad == 0) "ALL PASS" else "$bad FAILED")
+}
