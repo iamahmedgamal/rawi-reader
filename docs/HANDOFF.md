@@ -187,3 +187,14 @@ cluster drop on a dictionary check (the full `ar_freq` list via `OcrRepair`, whi
 threaded into `PageFlow`, or `OcrScore.common`, which is pure but thin: it scores the footnote 40%
 known, the header 0%, the footer junk ~20%). Measure on every fixture set before shipping: the
 12-page and 40-page books must keep their zero-real-words-lost property and their footer dropping.
+
+**Parked (2026-12-04 21:09):** the dictionary gate for the watermark rule. A first attempt (optional
+`knownWords` set on `PageFlow.dropWatermarks`, wired through Ocr/OcrService/Importer) did not rescue
+the footnote cluster even though 9 of its 10 words are in the dictionary; `rescued()` returned false
+for reasons not yet found. Work-in-progress diff kept outside the repo; tree reverted to c4fd911.
+
+## Planned: tools layer (scope decision, Ahmed 2026-12-04 21:06)
+The audio reader and a PDF/image/Arabic-text tools suite (merge, split, compress, unlock, PDF to
+text, Arabic OCR, image tools, text tools) will live in ONE app and ONE website, local processing
+only, free libraries only. Not started; the reader comes first. Keep `extract/` (PDF open, OCR,
+import) free of reader-specific state so a tools layer can reuse it.
