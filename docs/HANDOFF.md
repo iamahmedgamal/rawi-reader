@@ -100,6 +100,20 @@ highlighted), `VoicePicker` (system TTS voices).
 3. Skew: measured, and rotating a page back made OCR worse (41.6% vs 36.9%), so it stays out until a
    real sample says otherwise.
 
+## Left over from the OCR passes
+
+Degraded pages sit at 3.7% word errors after lighting correction, line ordering and split-word
+joining. What is left, in order of how often it showed up:
+
+1. "خاليا" misread as "خالياء" on the degraded set (5 of the remaining 15). The 40k-word frequency
+   list has neither form, so the dictionary cannot confirm the fix; a bigger word list or a
+   ya/alef-confusion rule measured against false positives might.
+2. "و وعد"-type pairs: both fragments are real words, the joined form is not in the dictionary, so
+   joinSplit leaves them. Fixing needs a prefix rule (conjunction و + word), measured for false
+   joins first.
+3. One dropped line fragment ("فقراها مرتين" came back as "فقر"). Needs a look at the TSV to see
+   whether the confidence filter threw the rest away.
+
 ## Open items
 
 - **Build paused by request (2026-12-04 14:04).** The 0.1.5 fixes are on the branch and pass their
