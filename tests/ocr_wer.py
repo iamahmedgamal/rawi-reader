@@ -61,6 +61,7 @@ def body_wer(name, f, src, crop=0.88):
 
 
 import sys
+run = body_wer
 mode = sys.argv[1] if len(sys.argv) > 1 else "measure"
 if mode == "degrade":
     from PIL import Image, ImageFilter, ImageEnhance
