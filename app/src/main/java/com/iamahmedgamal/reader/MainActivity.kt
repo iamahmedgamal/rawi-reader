@@ -261,17 +261,18 @@ class MainActivity : ComponentActivity() {
                 }
                 if (pageView) {
                     if (st.page > 0) {
-                        val boxes = remember(st.docId, st.page, st.word, st.sentence) {
-                            val ws = st.docId?.let { store.boxes(it, st.page) }.orEmpty()
-                            com.iamahmedgamal.reader.player.WordHighlight.pick(st.sentence, ws, st.word)
+                        val shown = remember(st.docId, st.page, st.word, st.sentence) {
+                            val id = st.docId
+                            if (id == null) st.page to emptyList()
+                            else com.iamahmedgamal.reader.player.WordHighlight.locate(st.sentence, st.word, st.page) { p -> store.boxes(id, p) }
                         }
                         androidx.compose.ui.viewinterop.AndroidView(
                             factory = { c -> PageView(c) },
                             modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(vertical = 6.dp),
                             update = { v ->
                                 v.open(st.docId?.let { store.sourcePdf(it) })
-                                v.showPage(st.page)
-                                v.setHighlight(boxes.map { android.graphics.Rect(it.left, it.top, it.right, it.bottom) })
+                                v.showPage(shown.first)
+                                v.setHighlight(shown.second.map { android.graphics.Rect(it.left, it.top, it.right, it.bottom) })
                             })
                     } else {
                         Text(stringResource(R.string.page_none), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)

@@ -336,6 +336,12 @@ fun main() {
     ck("pick unknown word falls back", wh.pick("جملة أولى ثانية", pageWords, 9).size == 3)
     ck("pick empty page", wh.pick("جملة", emptyList(), 0).isEmpty())
     ck("pick timings ms", wh.indexAtMs(wt, 250) == 1 && wh.indexAtMs(null, 250) == -1)
+    // locate: a sentence not on its mapped page is found on the page before (the carried sentence)
+    val prevWords = listOf(PageAlign.Word("كلمة", 10, 20, 60, 40), PageAlign.Word("سابقة", 70, 20, 130, 40), PageAlign.Word("هنا", 140, 20, 180, 40))
+    ck("locate on the mapped page", wh.locate("جملة أولى ثانية", -1, 3) { p -> if (p == 3) pageWords else prevWords }.first == 3)
+    ck("locate falls to the page before", wh.locate("كلمة سابقة هنا", -1, 3) { p -> if (p == 2) prevWords else pageWords } == (2 to prevWords))
+    ck("locate stays when nowhere", wh.locate("كلام غير موجود", -1, 3) { p -> if (p == 2) prevWords else pageWords } == (3 to emptyList<PageAlign.Word>()))
+    ck("locate never below page 1", wh.locate("كلام غير موجود", -1, 1) { emptyList<PageAlign.Word>() }.first == 1)
 
     println(if (failed == 0) "ALL PASS" else "FAILURES: $failed")
     if (failed > 0) kotlin.system.exitProcess(1)

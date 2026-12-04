@@ -44,4 +44,19 @@ object WordHighlight {
         }
         return PageAlign.boxesForSentence(sentence, pageWords).map { pageWords[it] }
     }
+
+    /**
+     * The page to show and the boxes to paint on it. Usually the page the chapter progress maps to;
+     * but a sentence carried over a chapter boundary starts on the last page of the chapter before,
+     * and there its words are. So when nothing on [page] matches, the page before it is tried, and
+     * the view shows that page instead of painting nothing. Measured on the degraded sample book:
+     * the carried sentence is the one sentence the plain mapping cannot highlight.
+     */
+    fun locate(sentence: String, wordIndex: Int, page: Int, load: (Int) -> List<PageAlign.Word>): Pair<Int, List<PageAlign.Word>> {
+        val here = pick(sentence, load(page), wordIndex)
+        if (here.isNotEmpty() || page <= 1) return page to here
+        val prev = page - 1
+        val there = pick(sentence, load(prev), wordIndex)
+        return if (there.isNotEmpty()) prev to there else page to here
+    }
 }
