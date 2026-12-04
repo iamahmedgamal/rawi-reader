@@ -35,6 +35,12 @@ export function audioPath(voice, key, ext = 'mp3') {
   return `audio/${voice}/${key.slice(0, 2)}/${key}.${ext}`;
 }
 
+// Word timings live beside the audio and share its lifetime; absent for paragraphs cached before
+// timings existed, which is why the route answers 404 instead of an empty body.
+export function timingsPath(voice, key) {
+  return `timings/${voice}/${key}.json`;
+}
+
 // Inworld request body. Pure so the shape is tested without a network call.
 // 2000 UTF-16 units is the provider's per-request ceiling; paragraphs are ~240 chars, so a longer
 // text is refused rather than split (splitting would need stream concatenation, which some players
@@ -47,7 +53,27 @@ export function inworldBody(text, voice, provider = {}) {
     modelId: provider.model ?? 'inworld-tts-2',
     language: provider.lang ?? 'ar',
     audioConfig: { audioEncoding: 'OGG_OPUS', sampleRateHertz: 48000, bitRate: 64000 },
+    timestampType: 'WORD',
   };
+}
+
+// Provider word alignments -> the shape the app parses (WordTimings.kt): milliseconds, three arrays.
+// Inworld sends seconds as strings; anything unparsable is dropped rather than guessed, and an empty
+// result returns null so the app falls back to its sentence highlight.
+export function parseTimings(info) {
+  const align = info && Array.isArray(info.wordAlignment) ? info.wordAlignment : null;
+  if (!align) return null;
+  const words = [], starts = [], ends = [];
+  for (const w of align) {
+    const s = Number(w && w.startTimeSeconds);
+    if (!Number.isFinite(s)) continue;
+    const e = Number(w && w.endTimeSeconds);
+    words.push(String((w && w.word) ?? ''));
+    starts.push(Math.round(s * 1000));
+    ends.push(Number.isFinite(e) ? Math.round(e * 1000) : Math.round(s * 1000));
+  }
+  if (words.length === 0) return null;
+  return { words, starts, ends };
 }
 
 const indexKey = (book) => `index/${book}.json`;
@@ -136,7 +162,12 @@ async function callProvider(env, provider, { text, voice }) {
   try { json = await res.json(); } catch { return { status: 502 }; }
   const body = base64Bytes(json.audioContent);
   if (!body) return { status: 502 };
-  return { status: 200, body, chars: json.usage?.processedCharactersCount ?? text.length };
+  return {
+    status: 200,
+    body,
+    chars: json.usage?.processedCharactersCount ?? text.length,
+    timings: parseTimings(json.timestampInfo),
+  };
 }
 
 // One provider attempt with the spec's pacing: 429 -> backoff 1/2/4/8 s, three attempts, then switch.
@@ -154,7 +185,7 @@ async function synthesize(env, providers, text, voice, settings) {
         res = { status: 503 };
       }
       if (res && res.status === 200 && res.body) {
-        return { ok: true, body: res.body, provider: provider.name, chars: res.chars };
+        return { ok: true, body: res.body, provider: provider.name, chars: res.chars, timings: res.timings ?? null };
       }
       if (res && res.status === 429) {
         const wait = BACKOFFS[Math.min(attempt - 1, BACKOFFS.length - 1)];
@@ -231,6 +262,11 @@ export default {
               await env.AUDIO.put(audioPath(voice, key, ext), out.body, {
                 httpMetadata: { contentType: contentTypeOf(ext) },
               });
+              if (out.timings) {
+                await env.AUDIO.put(timingsPath(voice, key), JSON.stringify(out.timings), {
+                  httpMetadata: { contentType: 'application/json' },
+                });
+              }
               used += out.chars ?? p.text.length;
               await writeUsage(env, day, used);
               status = 'generated';
@@ -251,6 +287,18 @@ export default {
         await writeIndex(env, book, index);
       }
       return Response.json({ results, used, cap });
+    }
+
+    // GET /timings?voice=..&key=.. -> stored word timings for one paragraph, 404 when absent
+    if (url.pathname === '/timings' && request.method === 'GET') {
+      const voice = url.searchParams.get('voice');
+      const key = url.searchParams.get('key');
+      if (!voice || !key) return Response.json({ error: 'voice and key required' }, { status: 400 });
+      const obj = await env.AUDIO.get(timingsPath(voice, key));
+      if (!obj) return new Response('not found', { status: 404 });
+      return new Response(obj.body, {
+        headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=31536000, immutable' },
+      });
     }
 
     // GET /audio/{voice}/{aa}/{key}.{ext} -> bytes from R2 (no Worker-side transformation)
