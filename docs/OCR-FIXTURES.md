@@ -201,3 +201,15 @@ recover the lost line that prompted the question (page 17 loses its first line w
 correction; the degraded render of the same page finds it with and without correction too - the
 difference is the photo itself, not the normalization). The gate stays as shipped, and the cost
 would not have been the argument anyway: correction is about 53 ms a page.
+
+The same heard-vs-print measurement on the realistic 12-page books (dense pages, real sentences),
+through the same service path:
+
+| | OCR layer only | end to end vs print |
+| --- | --- | --- |
+| clean | 1.3% | 3.4% |
+| degraded | 2.7% | 3.7% |
+
+The end-to-end step adds watermark dropping, front matter and page joining, so it costs about two
+points on both books; the cover page is dropped as front matter on purpose. A listener on a
+phone-photo book hears about four wrong or missing words in every hundred.
