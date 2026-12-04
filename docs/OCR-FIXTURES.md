@@ -55,3 +55,41 @@ Word repair on the noisy page: 6 of 9 corrupted words came back to the original 
 - Two-column detection (`OcrScore.gutterOf`) needs real word boxes from a real page.
 - Whether the Egyptian-dialect pages behave differently from the MSA ones. The synthetic pages here
   are MSA only.
+
+## The page pipeline on a real OCR pass (0.1.5)
+
+The fixtures above score single pages. This check runs the whole page pipeline on **actual Tesseract
+output**: four synthetic book pages rendered to images at 1600 px wide, with a footer watermark
+(`t.me/AdamLibrary ©`), a Latin stamp in the margin, a stray period on its own line, and one sentence
+that runs over the bottom of a page. OCR'd with the shipped models (`ara` and `ara+eng`), then run
+through both pipelines. The 0.1.4 pipeline is reproduced inside the test so the comparison survives
+the old code being deleted.
+
+```
+# regenerate the sample (needs tesseract, PIL, an Arabic font), then:
+kotlinc <pure module files> AndroidStubs.kt tests/OcrSampleCheck.kt -include-runtime -d os.jar
+java -Dfile.encoding=UTF-8 -jar os.jar /tmp/sample
+```
+
+| | 0.1.4 pipeline, ara+eng | PageFlow, ara only |
+|---|---|---|
+| sentences | 12 | 8 |
+| sentences with no full stop (cut at a page break) | 4 | 0 |
+| watermark in the text | 0 (only because it OCR'd as Latin garbage) | 0 |
+| Latin tokens | 0 | 0 |
+| punctuation-only sentences | 0 | 0 |
+
+- **The watermark is the hard one.** With the English model loaded it came back as `g.000…0`, which the
+  Latin filter happened to drop. With the Arabic model only, the same footer comes back as *Arabic*
+  garbage (`لا نالا اننا نان نان نا نان نانا.نا`), which looks like words and scores `arabicRatio` 1.00.
+  No text rule can tell it from prose, so the pipeline drops it by repetition: the same short line on
+  3+ pages of a batch, compared as a word set because OCR reads it slightly differently on each page.
+  A readable footer (`t.me/…`, `©`, `@handle`) is dropped by pattern.
+- **A page break cut 4 of 12 sentences.** Joining pages so that a page ending mid-sentence continues on
+  the next page takes that to 0.
+- **Confidence is a usable junk signal on the device**: body words came back at 87-96, the stamp and the
+  garbled footer at 0-46. `Ocr.pageAndWords` now drops words below 25 and one-or-two-word lines below a
+  mean of 50, so a stamp never reaches the text.
+
+A second sample (cover page, then chapter one) checks the start of reading: the cover is skipped, the
+first spoken sentence is the book's opening line, and the pages come out in order.

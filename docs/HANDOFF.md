@@ -39,7 +39,7 @@ cd worker && node --test test.mjs
 
 `extract/` — everything between a file and speakable text, all pure except the Android-facing bits:
 `Ocr` (Tesseract, text plus word boxes in one pass), `OcrScore`/`OcrRepair` (dictionary-hit scoring
-and low-confidence repair), `PageText` (page cleaning, repeated-edge dropping), `PageAlign` (sentence
+and low-confidence repair), `PageFlow` (the page rules: watermarks, Latin noise, joining pages, front matter), `PageText` (page cleaning, repeated-edge dropping), `PageAlign` (sentence
 to word boxes), `PageBoxes` (on-disk box format), `Paragraphs` (paragraph splitting and ids),
 `ChapterPages` (page ranges to chapters), `Text`/`TextPrep`/`SpokenText`/`DialogueCues` (sentence
 splitting and the spoken form), `ArabicFix`, `NumberWords`, `PronDict`, `LangSplit`, `Importer`,
@@ -73,6 +73,17 @@ highlighted), `VoicePicker` (system TTS voices).
   no Play upload without the founder's explicit go-ahead.
 
 ## Open items
+
+- **Build paused by request (2026-12-04 14:04).** The 0.1.5 fixes are on the branch and pass their
+  tests, but no APK has been built since, so `Ocr.kt`, `OcrService.kt` and `Importer.kt` have not been
+  through `:app:compileReleaseKotlin` yet. First step when building resumes: compile, then package.
+- **Where reading starts.** A fresh import starts at chapter 0, sentence 0 (doc ids are random per
+  import, so an old position cannot leak into a new import). The reader also restores the saved
+  position of the last document and plays it (`openLast` -> `openDoc(play=true)` -> `store.progress`),
+  which is why a book reopened mid-listen shows "Pages 1-8" with text from the middle. Front matter
+  inside the first 8 pages (cover, title) is skipped now; a scanned table of contents still gets read,
+  and there is no "start from the beginning" control yet.
+
 
 1. Packaging build (`assembleDebug`) and a device run. Everything after the rebuild is compile-level.
 2. Offline Supertonic engine is out of the build until its dependency and config setter names are

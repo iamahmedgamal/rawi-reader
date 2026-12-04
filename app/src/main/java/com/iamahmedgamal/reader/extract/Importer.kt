@@ -100,7 +100,7 @@ class Importer(private val ctx: Context, private val store: Store) {
             }
             // running headers/footers (first or last lines repeating on 3+ pages) and bare page-number lines
             val raw = StringBuilder()
-            for (t in Ocr.dropRepeatedEdges(pageTexts)) raw.append(Ocr.dropPageLines(t)).append("\n\n")
+            for (t in Ocr.dropWatermarks(pageTexts)) raw.append(Ocr.dropPageLines(t)).append("\n\n")
             val fixed = ArabicFix.fix(Text.clean(raw.toString()))
             return store.add(title, Text.chapterize(joinWrappedLines(fixed), title), id)
         }

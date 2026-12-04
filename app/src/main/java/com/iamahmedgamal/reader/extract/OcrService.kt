@@ -56,9 +56,10 @@ class OcrService : Service() {
                         val total = r.pageCount
                         var next = store.ocrNext(id) ?: 0
                         var anyText = false
+                        var carry = ""
+                        var lastChapter = -1
                         while (next < total) {
                             val end = minOf(next + Ocr.PAGES_PER_CHAPTER, total)
-                            val sb = StringBuilder()
                             val raw = ArrayList<String>()
                             for (p in next until end) {
                                 // per-page decision: use the PDF's own text where the page has it, OCR only where it does not
@@ -74,13 +75,27 @@ class OcrService : Service() {
                                 Ocr.progress.value = OcrProgress(id, p + 1, total)
                                 getSystemService(NotificationManager::class.java).notify(2, note(p + 1, total))
                             }
-                            for (t in Ocr.dropRepeatedEdges(raw).map { Ocr.clean(it) }) if (t.isNotBlank()) sb.append(t).append("\n")
-                            if (sb.isNotBlank()) anyText = true
+                            // drop the watermark and running footer, then join the pages into one flow so a
+                            // sentence that runs over a page break stays one sentence
+                            var pages = Ocr.dropRepeatedEdges(raw).map { Ocr.clean(it) }
+                            // reading starts at the first page that holds prose, not at the cover or the title page
+                            if (next == 0) pages = PageFlow.dropFrontMatter(pages)
+                            val text = PageFlow.joinPages(pages)
+                            // a sentence still unfinished at the end of the batch continues in the next chapter
+                            val (done, rest) = PageFlow.splitTrailing(if (carry.isBlank()) text else carry + " " + text)
+                            carry = rest
+                            val body = done.trim()
+                            if (body.isNotBlank()) anyText = true
                             val ch = next / Ocr.PAGES_PER_CHAPTER
+                            lastChapter = ch
                             // a page range with no text (blank/cover) still needs a speakable placeholder so playback moves on
-                            store.updateChapter(id, ch, sb.toString().ifBlank { "." })
+                            store.updateChapter(id, ch, body.ifBlank { "." })
                             next = end
                             store.setOcrNext(id, if (next >= total) null else next)
+                        }
+                        if (carry.isNotBlank() && lastChapter >= 0) {
+                            val prev = store.load(id)?.chapters?.getOrNull(lastChapter)?.text.orEmpty().trim()
+                            store.updateChapter(id, lastChapter, (if (prev.isBlank() || prev == ".") carry else "$prev $carry").trim())
                         }
                         if (!anyText && (store.ocrNext(id) ?: 0) == 0 && total > 0 && store.load(id)?.chapters?.all { it.text.trim().let { t -> t.isEmpty() || t == "." } } == true) store.updateChapter(id, 0, getString(R.string.ocr_no_text))
                     }
