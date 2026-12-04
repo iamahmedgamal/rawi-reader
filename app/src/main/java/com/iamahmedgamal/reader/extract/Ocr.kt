@@ -147,7 +147,10 @@ object Ocr {
     fun dropPageLines(page: String): String = page.lines().filter { !pageLine.matches(it.trim()) }.joinToString("\n")
 
     /** Drops running headers, footers and watermarks. See [PageFlow.dropWatermarks] for the rules. */
-    fun dropRepeatedEdges(pages: List<String>): List<String> = PageFlow.dropWatermarks(pages)
+    fun dropWatermarks(pages: List<String>): List<String> = PageFlow.dropWatermarks(pages)
+
+    /** Old name kept so call sites keep reading the same; it is the same rule. */
+    fun dropRepeatedEdges(pages: List<String>): List<String> = dropWatermarks(pages)
 
     /** Joins the cleaned pages of one chapter into reading text, keeping sentences whole across page breaks. */
     fun joinPages(pages: List<String>): String = PageFlow.joinPages(pages)
