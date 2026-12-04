@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private var busy by mutableStateOf(false)
     private var errorMsg by mutableStateOf<String?>(null)
     private var screen by mutableStateOf("library")
+    private var themeMode by mutableStateOf(0)
     private var update by mutableStateOf<com.iamahmedgamal.reader.data.Updater.Info?>(null)
     private var updateProgress by mutableStateOf(-1)
 
@@ -51,6 +52,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         store = Store(this)
         importer = Importer(this, store)
+        themeMode = store.theme
         docs = store.list()
         if (store.pendingOcr().isNotEmpty()) com.iamahmedgamal.reader.extract.OcrService.start(this)
         if (Build.VERSION.SDK_INT >= 33) {
@@ -59,15 +61,29 @@ class MainActivity : ComponentActivity() {
         handle(intent)
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { update = com.iamahmedgamal.reader.data.Updater.check(this@MainActivity) }
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(
+            val dark = when (themeMode) {
+                1 -> false
+                2, 3 -> true
+                else -> androidx.compose.foundation.isSystemInDarkTheme()
+            }
+            val scheme = if (!dark) lightColorScheme(
                 primary = androidx.compose.ui.graphics.Color(0xFFB4532A),
                 onPrimary = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
                 primaryContainer = androidx.compose.ui.graphics.Color(0xFFF3DCCB),
                 background = androidx.compose.ui.graphics.Color(0xFFFAF6EF),
                 surface = androidx.compose.ui.graphics.Color(0xFFFAF6EF),
                 onSurface = androidx.compose.ui.graphics.Color(0xFF1F1B16),
-                secondaryContainer = androidx.compose.ui.graphics.Color(0xFFEDE4D3),
-            )) {
+                secondaryContainer = androidx.compose.ui.graphics.Color(0xFFEDE4D3))
+            else darkColorScheme(
+                primary = androidx.compose.ui.graphics.Color(0xFFE8A07A),
+                onPrimary = androidx.compose.ui.graphics.Color(0xFF3A1A08),
+                primaryContainer = androidx.compose.ui.graphics.Color(0xFF5A3420),
+                background = if (themeMode == 3) androidx.compose.ui.graphics.Color(0xFF000000) else androidx.compose.ui.graphics.Color(0xFF17130F),
+                surface = if (themeMode == 3) androidx.compose.ui.graphics.Color(0xFF000000) else androidx.compose.ui.graphics.Color(0xFF17130F),
+                onSurface = androidx.compose.ui.graphics.Color(0xFFE9E1D6),
+                onBackground = androidx.compose.ui.graphics.Color(0xFFE9E1D6),
+                secondaryContainer = androidx.compose.ui.graphics.Color(0xFF3A3128))
+            MaterialTheme(colorScheme = scheme) {
                 Surface(Modifier.fillMaxSize()) { App() }
             }
         }
@@ -152,7 +168,10 @@ class MainActivity : ComponentActivity() {
             confirmButton = { TextButton({ com.iamahmedgamal.reader.data.Replacements.save(this@MainActivity, rep!!); rep = null }) { Text(stringResource(R.string.save)) } },
             dismissButton = { TextButton({ rep = null }) { Text(stringResource(R.string.cancel)) } })
         Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.library)) },
-            actions = { IconButton({ rep = com.iamahmedgamal.reader.data.Replacements.load(this@MainActivity) }) { Icon(Icons.Default.Edit, stringResource(R.string.replacements_title)) } }) }) { pad ->
+            actions = {
+                IconButton({ themeMode = (themeMode + 1) % 4; store.theme = themeMode }) { Icon(Icons.Default.DarkMode, stringResource(R.string.theme)) }
+                IconButton({ rep = com.iamahmedgamal.reader.data.Replacements.load(this@MainActivity) }) { Icon(Icons.Default.Edit, stringResource(R.string.replacements_title)) }
+            }) }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
                 if (ocr.total > 0) {
                     Text(stringResource(R.string.ocr_progress, ocr.done, ocr.total), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium)
@@ -208,6 +227,7 @@ class MainActivity : ComponentActivity() {
         val st by Reader.state.collectAsStateWithLifecycle()
         var chapters by remember { mutableStateOf(false) }
         var timer by remember { mutableStateOf(false) }
+        var voice by remember { mutableStateOf(false) }
         androidx.activity.compose.BackHandler { screen = "library"; docs = store.list() }
         Scaffold(topBar = {
             TopAppBar(
@@ -216,6 +236,7 @@ class MainActivity : ComponentActivity() {
                 actions = {
                     IconButton({ chapters = true }) { Icon(Icons.Default.List, stringResource(R.string.chapters)) }
                     IconButton({ timer = true }) { Icon(Icons.Default.Bedtime, stringResource(R.string.sleep_timer)) }
+                    IconButton({ voice = true }) { Icon(Icons.Default.RecordVoiceOver, stringResource(R.string.voice_title)) }
                 })
         }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -260,6 +281,7 @@ class MainActivity : ComponentActivity() {
                     colors = ListItemDefaults.colors(containerColor = if (i == st.chapterIdx) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent),
                     modifier = Modifier.clickable { chapters = false; Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", i) } })
             } } })
+        if (voice) VoicePicker(this@MainActivity, store) { voice = false }
         if (timer) AlertDialog(onDismissRequest = { timer = false }, confirmButton = {},
             title = { Text(stringResource(R.string.sleep_timer)) },
             text = { Column {

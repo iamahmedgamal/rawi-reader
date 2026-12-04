@@ -41,4 +41,16 @@
     <string name="replacements_title">Spoken replacements</string>
     <string name="replacements_hint">one rule per line:  written=>spoken</string>
     <string name="save">Save</string>
+    <string name="theme">Theme</string>
+    <string name="voice_title">Voice</string>
+    <string name="voice_search">Search voices</string>
+    <string name="voice_default">System default</string>
+    <string name="voice_arabic">Arabic</string>
+    <string name="voice_english">English</string>
+    <string name="voice_all">All</string>
+    <string name="voice_favorite">Favourite</string>
+    <string name="voice_loading">Reading the voice list…</string>
+    <string name="voice_none">No voices match</string>
+    <string name="voice_note">Voices come from the phone\'s text-to-speech engine.</string>
+    <string name="voice_quality">%1$d</string>
 </resources>

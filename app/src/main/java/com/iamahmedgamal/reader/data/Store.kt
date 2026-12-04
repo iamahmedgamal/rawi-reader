@@ -5,9 +5,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
+import com.iamahmedgamal.reader.extract.PageAlign
+import com.iamahmedgamal.reader.extract.PageBoxes
 
-
-/** Plain files + SharedPreferences. No database, no network, nothing paid. */
 class Store(private val ctx: Context) {
     private val dir = File(ctx.filesDir, "docs").also { it.mkdirs() }
     private val prefs = ctx.getSharedPreferences("progress", Context.MODE_PRIVATE)
@@ -45,6 +45,18 @@ class Store(private val ctx: Context) {
             DocMeta(it.nameWithoutExtension, j.getString("title"), j.getInt("n"), j.getLong("at"))
         }.getOrNull()
     }.sortedByDescending { it.createdAt }
+
+    /** Word boxes for one page, written at import and read by the page view. */
+    fun saveBoxes(id: String, page: Int, words: List<PageAlign.Word>) {
+        runCatching {
+            val f = File(File(File(dir, "boxes").apply { mkdirs() }, id).apply { mkdirs() }, "$page.txt")
+            f.writeText(PageBoxes.encode(words))
+        }
+    }
+
+    fun boxes(id: String, page: Int): List<PageAlign.Word> = runCatching {
+        PageBoxes.decode(File(File(File(dir, "boxes"), id), "$page.txt").readText())
+    }.getOrDefault(emptyList())
 
     fun load(id: String): Doc? = runCatching {
         val j = JSONObject(File(dir, "$id.json").readText())

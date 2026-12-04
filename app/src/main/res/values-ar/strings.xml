@@ -41,4 +41,16 @@
     <string name="replacements_title">استبدالات النطق</string>
     <string name="replacements_hint">قاعدة في كل سطر:  المكتوب=>المنطوق</string>
     <string name="save">حفظ</string>
+    <string name="theme">المظهر</string>
+    <string name="voice_title">الصوت</string>
+    <string name="voice_search">ابحث في الأصوات</string>
+    <string name="voice_default">افتراضي النظام</string>
+    <string name="voice_arabic">عربي</string>
+    <string name="voice_english">إنجليزي</string>
+    <string name="voice_all">الكل</string>
+    <string name="voice_favorite">مفضّل</string>
+    <string name="voice_loading">جارٍ قراءة قائمة الأصوات…</string>
+    <string name="voice_none">لا يوجد صوت مطابق</string>
+    <string name="voice_note">الأصوات تأتي من محرك النطق في الهاتف.</string>
+    <string name="voice_quality">%1$d</string>
 </resources>

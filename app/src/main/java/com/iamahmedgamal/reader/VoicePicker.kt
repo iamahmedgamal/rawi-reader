@@ -1,90 +1,124 @@
 package com.iamahmedgamal.reader
 
-import android.Manifest
-import android.content.Intent
-import android.net.Uri
-import android.os.Build
-import android.os.Bundle
-import android.provider.Settings
-import androidx.activity.ComponentActivity
-import androidx.activity.enableEdgeToEdge
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Context
+import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
-import com.iamahmedgamal.reader.data.DocMeta
 import com.iamahmedgamal.reader.data.Store
-import com.iamahmedgamal.reader.extract.Importer
-import com.iamahmedgamal.reader.extract.Ocr
-import com.iamahmedgamal.reader.extract.PageAlign
-import com.iamahmedgamal.reader.player.Reader
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-class MainActivity : ComponentActivity() {
-    private lateinit var store: Store
-    private lateinit var importer: Importer
-    private var themeMode by mutableStateOf(0)
-    private var docs by mutableStateOf(emptyList<DocMeta>())
-    private var busy by mutableStateOf(false)
-    private var errorMsg by mutableStateOf<String?>(null)
-    private var screen by mutableStateOf("library")
-    private var update by mutableStateOf<com.iamahmedgamal.reader.data.Updater.Info?>(null)
-    private var updateProgress by mutableStateOf(-1)
+/**
+ * Picks the system TTS voice. The engine's own voice list is the truth: names differ per phone and
+ * per installed engine, so nothing is hardcoded beyond the language filter.
+ *
+ * Favourites are stored on the device (Store.favVoices) and listed first, because a good Arabic voice
+ * is hard to find again among hundreds of entries.
+ */
+@Composable
+fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
+    var engine by remember { mutableStateOf<TextToSpeech?>(null) }
+    var ready by remember { mutableStateOf(false) }
+    var voices by remember { mutableStateOf<List<Voice>>(emptyList()) }
+    var query by remember { mutableStateOf("") }
+    var lang by remember { mutableStateOf("ar") }
+    var favs by remember { mutableStateOf(store.favVoices) }
+    var chosen by remember { mutableStateOf(store.voice) }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        store = Store(this)
-        importer = Importer(this, store)
-        themeMode = store.theme
-        docs = store.list()
-        if (store.pendingOcr().isNotEmpty()) com.iamahmedgamal.reader.extract.OcrService.start(this)
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        handle(intent)
-        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { update = com.iamahmedgamal.reader.data.Updater.check(this@MainActivity) }
-        setContent {
-            val dark = when (themeMode) { 1 -> false; 2, 3 -> true; else -> androidx.compose.foundation.isSystemInDarkTheme() }
-            val c = androidx.compose.ui.graphics.Color
-            val scheme = if (!dark) lightColorScheme(
-                primary = c(0xFFB4532A), onPrimary = c(0xFFFFFFFF), primaryContainer = c(0xFFF3DCCB),
-                background = c(0xFFFAF6EF), surface = c(0xFFFAF6EF), onSurface = c(0xFF1F1B16), secondaryContainer = c(0xFFEDE4D3))
-            else darkColorScheme(
-                primary = c(0xFFE8A07A), onPrimary = c(0xFF3A1A08), primaryContainer = c(0xFF5A3420),
-                background = if (themeMode == 3) c(0xFF000000) else c(0xFF17130F),
-                surface = if (themeMode == 3) c(0xFF000000) else c(0xFF17130F),
-                onSurface = c(0xFFE9E1D6), onBackground = c(0xFFE9E1D6), secondaryContainer = c(0xFF3A3128))
-            MaterialTheme(colorScheme = scheme) {
-                Surface(Modifier.fillMaxSize()) { App() }
-            }
+    DisposableEffect(Unit) {
+        val tts = TextToSpeech(ctx) { status -> ready = status == TextToSpeech.SUCCESS }
+        engine = tts
+        onDispose {
+            runCatching { tts.stop() }
+            runCatching { tts.shutdown() }
         }
     }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
+    LaunchedEffect(ready) {
+        if (!ready) return@LaunchedEffect
+        voices = runCatching { engine?.voices?.toList().orEmpty() }
+            .getOrDefault(emptyList())
+            .sortedWith(compareBy({ it.locale.toLanguageTag() }, { it.name }))
+    }
 
-    private fun handle(i: Intent) {
-        when (i.action) {
-            Intent.ACTION_SEND -> {
-                val stream: Uri? = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-                else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
-                val text = i.getStringExtra(Intent.EXTRA_TEXT)
+    val shown = remember(voices, query, lang, favs) {
+        val q = query.trim().lowercase()
+        voices.filter { v ->
+            (lang == "all" || v.locale.language.equals(lang, true)) &&
+                (q.isEmpty() || v.name.lowercase().contains(q) || v.locale.displayName.lowercase().contains(q))
+        }.sortedWith(compareByDescending<Voice> { it.name in favs }.thenBy { it.locale.toLanguageTag() })
+    }
+
+    AlertDialog(
+        onDismissRequest = dismiss,
+        confirmButton = { TextButton(dismiss) { Text(stringResource(R.string.cancel)) } },
+        title = { Text(stringResource(R.string.voice_title)) },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp)) {
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.voice_search)) }, singleLine = true)
+                Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("ar" to R.string.voice_arabic, "en" to R.string.voice_english, "all" to R.string.voice_all).forEach { (tag, label) ->
+                        FilterChip(selected = lang == tag, onClick = { lang = tag }, label = { Text(stringResource(label)) })
+                    }
+                }
+                if (!ready) {
+                    Text(stringResource(R.string.voice_loading), Modifier.padding(8.dp))
+                } else if (shown.isEmpty()) {
+                    Text(stringResource(R.string.voice_none), Modifier.padding(8.dp))
+                }
+                LazyColumn(Modifier.weight(1f, fill = false)) {
+                    item {
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.voice_default)) },
+                            trailingContent = {
+                                if (chosen == null) Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary)
+                            },
+                            modifier = Modifier.clickable { store.voice = null; chosen = null; dismiss() }
+                        )
+                        HorizontalDivider()
+                    }
+                    items(shown, key = { it.name }) { v ->
+                        val fav = v.name in favs
+                        ListItem(
+                            headlineContent = { Text(v.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            supportingContent = {
+                                Text(v.locale.displayName + "  " + stringResource(R.string.voice_quality, v.quality))
+                            },
+                            leadingContent = {
+                                IconButton({
+                                    favs = if (fav) favs - v.name else favs + v.name
+                                    store.favVoices = favs
+                                }) { Icon(if (fav) Icons.Default.Star else Icons.Default.StarBorder, stringResource(R.string.voice_favorite)) }
+                            },
+                            trailingContent = {
+                                if (chosen == v.name) Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary)
+                            },
+                            colors = ListItemDefaults.colors(
+                                containerColor = if (chosen == v.name) MaterialTheme.colorScheme.primaryContainer
+                                else androidx.compose.ui.graphics.Color.Transparent),
+                            modifier = Modifier.clickable {
+                                runCatching { engine?.setLanguage(v.locale) }
+                                store.voice = v.name; chosen = v.name; dismiss()
+                            }
+                        )
+                        HorizontalDivider()
+                    }
+                }
+                Text(stringResource(R.string.voice_note), style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(top = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+    )
+}

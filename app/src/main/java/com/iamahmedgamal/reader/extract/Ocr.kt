@@ -9,6 +9,8 @@ import com.googlecode.tesseract.android.TessBaseAPI
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 
+data class PageResult(val text: String, val words: List<PageAlign.Word>)
+
 data class OcrProgress(val docId: String? = null, val done: Int = 0, val total: Int = 0)
 
 object Ocr {
@@ -54,6 +56,47 @@ object Ocr {
                 val t = try { repaired() ?: plain } catch (e: Throwable) { plain }
                 api.clear(); bmp.recycle()
                 return t
+            }
+        }
+
+        /** One OCR pass that returns both the page text and the word boxes the page view highlights.
+         *  Boxes are scaled to PDF page pixels so PageView can map them at any drawn width. */
+        fun pageAndWords(r: PdfRenderer, index: Int): PageResult {
+            r.openPage(index).use { p ->
+                val renderW = 1600
+                val renderH = (renderW.toFloat() * p.height / p.width).toInt()
+                val bmp = Bitmap.createBitmap(renderW, renderH, Bitmap.Config.ARGB_8888)
+                bmp.eraseColor(Color.WHITE)
+                p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                api.setImage(bmp)
+                val scale = p.width.toFloat() / renderW
+                val sb = StringBuilder()
+                val words = ArrayList<PageAlign.Word>()
+                val it = api.resultIterator
+                if (it != null) {
+                    val LV = TessBaseAPI.PageIteratorLevel.RIL_WORD
+                    val LL = TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE
+                    it.begin()
+                    var first = true
+                    do {
+                        val raw = it.getUTF8Text(LV) ?: continue
+                        val conf = it.confidence(LV)
+                        val word = OcrRepair.word(ctx, raw.trim(), conf)
+                        if (!first) sb.append(if (it.isAtBeginningOf(LL)) '\n' else ' ')
+                        first = false
+                        sb.append(word)
+                        val box = runCatching { it.getBoundingRect(LV) }.getOrNull()
+                        if (box != null && word.isNotBlank()) {
+                            words.add(PageAlign.Word(word,
+                                (box.left * scale).toInt(), (box.top * scale).toInt(),
+                                (box.right * scale).toInt(), (box.bottom * scale).toInt(), conf))
+                        }
+                    } while (it.next(LV))
+                    it.delete()
+                }
+                val text = if (sb.isBlank()) api.getUTF8Text().orEmpty() else sb.toString()
+                api.clear(); bmp.recycle()
+                return PageResult(text, words)
             }
         }
 
