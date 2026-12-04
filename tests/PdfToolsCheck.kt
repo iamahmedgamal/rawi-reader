@@ -106,6 +106,15 @@ fun main() {
     val sameText = PdfTools.compressLight(a)
     ck("already-tight pdf stays readable", PdfTools.extractText(sameText).contains("alpha"))
 
+    // ---- page range parsing
+    ck("ranges parsed", PdfTools.parseRanges("1-3,5", 10) == listOf(1..3, 5..5))
+    ck("ranges arabic digits", PdfTools.parseRanges("٢-٤", 10) == listOf(2..4))
+    ck("single page", PdfTools.parseRanges("7", 10) == listOf(7..7))
+    val badRange = try { PdfTools.parseRanges("4-2", 10); false } catch (e: PdfTools.PdfError) { true }
+    ck("reversed range refused", badRange)
+    val emptyRange = try { PdfTools.parseRanges(" ", 10); false } catch (e: PdfTools.PdfError) { true }
+    ck("empty ranges refused", emptyRange)
+
     println(if (failed == 0) "ALL PASS" else "$failed FAILED")
     if (failed > 0) kotlin.system.exitProcess(1)
 }

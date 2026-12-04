@@ -197,7 +197,8 @@ HighlightCheck big 99%, big-degraded 100%, clean 100%, degraded 98%; the mixed b
 footnote on all 10 pages and drops the header on all 10. `tests/PageFlowTest.kt` (35 checks)
 covers the footnote rescue, the header non-rescue, and the junk-footer non-rescue.
 
-## Planned: tools layer (scope decision, Ahmed 2026-12-04 21:06)
+## Tools layer (scope decision, Ahmed 2026-12-04 21:06; lane G started same night)
+
 The audio reader and a PDF/image/Arabic-text tools suite (merge, split, compress, unlock, PDF to
 text, Arabic OCR, image tools, text tools) will live in ONE app and ONE website, local processing
 only, free libraries only. Keep `extract/` (PDF open, OCR,
@@ -214,7 +215,11 @@ Started 2026-12-04 night (lane G). What exists so far, all local and tested:
   Arabic repaired via `ArabicFix`), images to A4 PDF, compress-light (re-deflates raw content
   streams, strips metadata; images are NOT re-encoded). Written against the aliases in
   `tools/PdfEngine.kt` so the same code compiles on JVM PDFBox in `tests/PdfToolsCheck.kt`
-  (22 checks green; fat-stream fixture 1.36 MB -> 4.6 KB). Release compile green against
-  pdfbox-android.
-- Not yet: the Compose screens for these tools, Arabic OCR as a standalone tool, and the website
-  itself. Website scope one-pager awaiting Ahmed's approval: `docs/TOOLS-WEBSITE-PLAN.md`.
+  (22 checks green, plus 5 range-parse checks; fat-stream fixture 1.36 MB -> 4.6 KB). Release compile
+  green against pdfbox-android.
+- `tools/ToolsActivity.kt`: the screens (home, Arabic text, dates, PDF). PDF ops pick files with the
+  system picker and save through the system save dialog (CreateDocument), all work off the main
+  thread. Entry point: a build-icon button on the library top bar (the only additive edit to
+  `MainActivity`). Registered in the manifest, not exported. Compile-checked; NOT run on a device.
+- Not yet: Arabic OCR as a standalone tool, and the website itself. Website scope one-pager
+  (decisions folded in): `docs/TOOLS-WEBSITE-PLAN.md`.

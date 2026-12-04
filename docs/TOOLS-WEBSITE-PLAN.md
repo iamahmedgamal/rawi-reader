@@ -38,8 +38,8 @@ The site is static files (HTML + JS + WebAssembly), which keeps hosting on a fre
 - Static hosting on a free tier (GitHub Pages or Cloudflare Pages). Zero running cost.
 - Big PDFs are limited by the visitor's device memory, same as the app.
 
-## Open questions for Ahmed
+## Decisions (Ahmed, 2026-12-04 night)
 
-1. Domain name: buy one (small yearly cost, the only cost in the whole plan) or use the free
-   host subdomain?
-2. Site name: Rawi (راوي) for the tools too, or a separate name?
+1. No domain purchase, ever. Free host subdomain only; Ahmed pays nothing.
+2. Site name: neutral working name, kept as ONE config value so it can change in one place.
+   Working name: "Rawi Tools" (راوي للأدوات).

@@ -43,6 +43,25 @@ object PdfTools {
         }
     }
 
+    /** "1-3, 5, 8-9" (either digit kind) into 1-based inclusive ranges, checked against [max]. */
+    fun parseRanges(s: String, max: Int): List<IntRange> {
+        val out = ArrayList<IntRange>()
+        for (tok in TextTools.digitsToWestern(s).split(',', '،')) {
+            val t = tok.trim(); if (t.isEmpty()) continue
+            val dash = t.indexOf('-')
+            val a: Int; val b: Int
+            if (dash < 0) { a = t.toIntOrNull() ?: throw PdfError("bad pages: $t"); b = a }
+            else {
+                a = t.substring(0, dash).trim().toIntOrNull() ?: throw PdfError("bad pages: $t")
+                b = t.substring(dash + 1).trim().toIntOrNull() ?: throw PdfError("bad pages: $t")
+            }
+            if (a < 1 || b > max || a > b) throw PdfError("range $t is outside 1..$max")
+            out.add(a..b)
+        }
+        if (out.isEmpty()) throw PdfError("no pages given")
+        return out
+    }
+
     /**
      * Pulls page ranges out, one new PDF per range. Pages are 1-based, ranges inclusive:
      * split(pdf, listOf(1..3, 7..7)) gives a 3-page PDF and a one-page PDF (page 7).

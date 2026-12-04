@@ -171,6 +171,7 @@ class MainActivity : ComponentActivity() {
             dismissButton = { TextButton({ rep = null }) { Text(stringResource(R.string.cancel)) } })
         Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.library)) },
             actions = {
+                IconButton({ startActivity(Intent(this@MainActivity, com.iamahmedgamal.reader.tools.ToolsActivity::class.java)) }) { Icon(Icons.Default.Build, stringResource(R.string.tools_title)) }
                 IconButton({ themeMode = (themeMode + 1) % 4; store.theme = themeMode }) { Icon(Icons.Default.DarkMode, stringResource(R.string.theme)) }
                 IconButton({ rep = com.iamahmedgamal.reader.data.Replacements.load(this@MainActivity) }) { Icon(Icons.Default.Edit, stringResource(R.string.replacements_title)) }
             }) }) { pad ->
