@@ -30,9 +30,9 @@ fun main(args: Array<String>) {
     var next = 0
     while (next < pages.size) {
         val end = minOf(next + perChapter, pages.size)
-        var batch = PageFlow.dropWatermarks(pages.subList(next, end)).map { PageFlow.cleanOcr(it) }
+        var batch = PageFlow.dropWatermarks(pages.subList(next, end))
         if (next == 0) batch = PageFlow.dropFrontMatter(batch)
-        val text = PageFlow.joinPages(batch)
+        val text = PageFlow.joinPages(batch.map { PageFlow.cleanOcr(it) })
         val (done, rest) = PageFlow.splitTrailing(if (carry.isBlank()) text else "$carry $text")
         carry = rest
         chapters.add(done.ifBlank { "." })

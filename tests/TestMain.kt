@@ -176,7 +176,7 @@ fun main() {
     ck("sentences", Text.sentences("جملة أولى. جملة ثانية!").size == 2)
 
     // ---- cached audio: which clip belongs to a sentence, and how it plays
-    val chapText = ("جملة أولى قصيرة. جملة ثانية أطول قليلا لتملأ الفقرة كلها. جملة ثالثة. جملة رابعة. ").repeat(3)
+    val chapText = ("جملة أولى قصيرة. جملة ثانية أطول قليلا لتملأ الفقرة كلها. جملة ثالثة. جملة رابعة. ").repeat(5)
     val cparas = com.iamahmedgamal.reader.extract.Paragraphs.split(0, chapText)
     ck("paragraphs split", paras.isNotEmpty(), "${cparas.size}")
     val voice = "ar-1"

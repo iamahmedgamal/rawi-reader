@@ -57,6 +57,17 @@ object Paragraphs {
             i++
         }
         if (len > 0) out.add(make(chapterIndex, out.size, sentences, start, sentences.size - start))
+        // A chapter's last sentence or two can land in a tiny tail paragraph: a 30-char request is a
+        // wasteful round trip for the voice provider. Fold it into the paragraph before when the
+        // combined size stays within the proven cap; when it would not fit, keep the tail as is.
+        if (out.size >= 2) {
+            val lastP = out.last()
+            val prev = out[out.size - 2]
+            if (lastP.text.length < TARGET_MIN && prev.text.length + 1 + lastP.text.length <= maxLen) {
+                out.removeAt(out.size - 1)
+                out[out.size - 1] = make(chapterIndex, out.size - 1, sentences, prev.sentenceStart, prev.sentenceCount + lastP.sentenceCount)
+            }
+        }
         return out
     }
 

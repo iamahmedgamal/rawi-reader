@@ -75,12 +75,12 @@ class OcrService : Service() {
                                 Ocr.progress.value = OcrProgress(id, p + 1, total)
                                 getSystemService(NotificationManager::class.java).notify(2, note(p + 1, total))
                             }
-                            // drop the watermark and running footer, then join the pages into one flow so a
-                            // sentence that runs over a page break stays one sentence
-                            var pages = Ocr.dropRepeatedEdges(raw).map { Ocr.clean(it) }
-                            // reading starts at the first page that holds prose, not at the cover or the title page
+                            // drop the watermark and running footer first; the front-matter check needs
+                            // the page's own line structure, which cleaning joins into one flow, so it
+                            // runs before cleaning, and only on the first batch
+                            var pages = Ocr.dropRepeatedEdges(raw)
                             if (next == 0) pages = PageFlow.dropFrontMatter(pages)
-                            val text = PageFlow.joinPages(pages)
+                            val text = PageFlow.joinPages(pages.map { Ocr.clean(it) })
                             // a sentence still unfinished at the end of the batch continues in the next chapter
                             val (done, rest) = PageFlow.splitTrailing(if (carry.isBlank()) text else carry + " " + text)
                             carry = rest
