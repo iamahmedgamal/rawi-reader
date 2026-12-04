@@ -48,6 +48,8 @@ gradle :app:assembleRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease
 apksigner sign --ks app/keys/test.jks --ks-pass pass:testpass123 --key-pass pass:testpass123 --ks-key-alias test \
   --out app/build/outputs/apk/release/rawi-0.1-debug-signed.apk app/build/outputs/apk/release/app-release-unsigned.apk
 # 2026-12-05: 45,051,367 bytes (43 MiB), versionName 0.1.0 versionCode 1, signer CN=Reader Test, minSdk 24, targetSdk 35
+# published as a prerelease on the private repo, asset rawi-0.1.0-test-d1faf55.apk, 45,051,367 bytes, sha256 ff5aa263...
+# https://github.com/iamahmedgamal/rawi-reader/releases/tag/reader-0.1.0-d1faf55
 # lintVital has to be skipped here: it alone runs past the 2-minute command limit on this 1 GB box
 # pure logic suite (no Android device needed)
 kotlinc <module files> AndroidStubs.kt tests/TestMain.kt -include-runtime -d t.jar && java -jar t.jar
