@@ -121,5 +121,5 @@ quality 45). Body text only, footer excluded, word error rate against the known 
 - The step is pure Kotlin over a pixel array (`PageImage`), checked in `tests/PageImageCheck.kt` and
   run end to end on real page images with `java -jar pic.jar in.pgm out.pgm` before measuring above.
 
-Reproduce: `python3 /tmp/res/degrade.py` builds the degraded set, `java -jar pic.jar in.pgm out.pgm`
-corrects a page, and the word error rate script is in this file's git history under `tests/`.
+Reproduce: `python3 tests/ocr_wer.py degrade` builds the degraded set, `java -jar pic.jar in.pgm out.pgm`
+corrects a page, and `python3 tests/ocr_wer.py measure <dir>` prints the word error rate.
