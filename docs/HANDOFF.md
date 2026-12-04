@@ -9,10 +9,12 @@ record. Read this first if you are picking the project up cold.
 | --- | --- | --- |
 | Pure logic (extraction, alignment, text pipeline, audio keys, playback plan, position) | works | `tests/TestMain.kt`, every assertion green |
 | Audio cache Worker (routes, caps, timings) | works | `node --test worker/test.mjs`, 24 tests green, mock storage |
-| Whole app module | compiles | local Gradle + Android SDK 35 + JDK 17, `:app:compileDebugKotlin` |
+| Whole app module | compiles | local Gradle + Android SDK 35 + JDK 17, `:app:compileReleaseKotlin` (the debug variant OOMs on this box) |
 | Anything on a real phone | NOT checked | no device or emulator run since the rebuild |
 | Packaging (release APK, resources, dex) | works | `:app:assembleRelease` builds a 45 MB APK; re-checked after the page-view work |
 | Packaging (debug variant) | NOT checked here | the debug variant runs the shrinker and needs more than this box's 1 GB of RAM |
+| Page rules (watermark, Latin noise, page joins, front matter, punctuation junk) | works | `tests/PageFlowTest.kt`, 32 checks green; measured on real Tesseract output in `tests/OcrSampleCheck.kt` |
+| Reading text of a whole scanned book, chapter by chapter | works on a synthetic 12-page scan | `tests/ChapterFlowCheck.kt`: 2 chapters, the sentence cut at the page 8/9 boundary carried into chapter 2 and finished there, zero words of the book lost, paragraphs 144-237 chars |
 | OCR scoring and repair | measured on synthetic pages | `tests/FixtureCheck.kt` with the shipped dictionary, numbers in docs/OCR-FIXTURES.md |
 | OCR quality on real books | NOT re-checked | the six test PDFs are not reachable from here; see docs/OCR-FIXTURES.md |
 
@@ -29,6 +31,12 @@ gradle :app:compileDebugKotlin      # fast check
 gradle :app:assembleDebug           # real packaging check
 # pure logic suite (no Android device needed)
 kotlinc <module files> AndroidStubs.kt tests/TestMain.kt -include-runtime -d t.jar && java -jar t.jar
+# page rules and the chapter loop, against real Tesseract output from the samples in /tmp
+kotlinc <pure extract files> tests/PageFlowTest.kt -include-runtime -d pf.jar && java -jar pf.jar
+kotlinc <pure extract files> tests/OcrSampleCheck.kt -include-runtime -d os.jar && java -Dfile.encoding=UTF-8 -jar os.jar /tmp/sample
+kotlinc <pure extract files> tests/ChapterFlowCheck.kt -include-runtime -d cf.jar && java -Dfile.encoding=UTF-8 -jar cf.jar /tmp/book
+# sample pages: PIL renders them, tesseract reads them, a short python step applies the on-device
+# confidence filter; regenerate with the snippets in docs/OCR-FIXTURES.md
 # Worker
 cd worker && node --test test.mjs
 ```
