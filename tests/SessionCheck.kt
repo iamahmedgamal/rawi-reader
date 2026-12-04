@@ -10,6 +10,8 @@ import com.iamahmedgamal.reader.player.PlaybackPlan
 import com.iamahmedgamal.reader.player.Position
 import com.iamahmedgamal.reader.player.PositionCodec
 import com.iamahmedgamal.reader.player.SleepTimer
+import com.iamahmedgamal.reader.extract.PageFlow
+import java.io.File
 
 var bad = 0
 fun ck(name: String, c: Boolean, extra: String = "") { if (c) println("PASS $name $extra") else { println("FAIL $name $extra"); bad++ } }
@@ -25,7 +27,7 @@ val CH2 = """
 الحارس رفع عينيه إلى السماء ثم أطرق طويلا. ولاحظ أن الشاي قد برد منذ زمن وكتب في آخر الصفحة ما حدث بالتفصيل.
 """.trim()
 
-fun main() {
+fun main(args: Array<String>) {
     val doc = Doc("b1", "كتاب تجريبي", listOf(Chapter("الفصل الأول", CH1), Chapter("الفصل الثاني", CH2)))
     val paras = doc.chapters.mapIndexed { i, c -> Paragraphs.split(i, c.text) }
     ck("every chapter produced paragraphs", paras.all { it.isNotEmpty() }, paras.map { it.size }.toString())
@@ -98,5 +100,83 @@ fun main() {
     val lost = words(doc.chapters.joinToString(" ") { it.text }).size - words(joined).size
     ck("no word lost from chapter text to paragraphs", lost <= 0, "lost=$lost")
 
+    if (args.isNotEmpty()) bookSession(File(args[0]))
+
     println(if (bad == 0) "ALL PASS" else "$bad FAILED")
+}
+
+/**
+ * The same session over a whole real scanned book from `tests/fixtures`, so the plan, the prefetch and
+ * the resume are exercised on real chapter sizes and real paragraph lengths instead of a toy book.
+ * The chapter loop mirrors OcrService.work() the way ChapterFlowCheck does; pass the fixture directory,
+ * e.g. `java -cp ses.jar SessionCheckKt tests/fixtures/big`.
+ */
+fun bookSession(dir: File) {
+    val pages = (dir.resolve("raw").listFiles() ?: return)
+        .filter { it.name.startsWith("page") && it.name.endsWith(".txt") }
+        .sortedBy { it.name }.map { it.readText() }
+    if (pages.isEmpty()) return
+    val perChapter = 8
+    val chapters = ArrayList<String>()
+    var carry = ""
+    var next = 0
+    while (next < pages.size) {
+        val end = minOf(next + perChapter, pages.size)
+        var batch = PageFlow.dropWatermarks(pages.subList(next, end), Known.words)
+        if (next == 0) batch = PageFlow.dropFrontMatter(batch)
+        val text = PageFlow.joinPages(batch.map { PageFlow.cleanOcr(it) })
+        val (done, rest) = PageFlow.splitTrailing(if (carry.isBlank()) text else "$carry $text")
+        carry = rest
+        chapters.add(done.ifBlank { "." })
+        next = end
+    }
+    if (carry.isNotBlank()) chapters[chapters.size - 1] = (chapters.last() + " " + carry).trim()
+
+    val book = Doc("book", "كتاب", chapters.mapIndexed { i, t -> Chapter("فصل ${i + 1}", t) })
+    val paras = book.chapters.mapIndexed { i, c -> Paragraphs.split(i, c.text) }
+    var present = HashSet<String>()
+    var plays = 0
+    var fetches = 0
+    var noPlan = 0
+    var wrongPara = 0
+    var sentences = 0
+    var fetchedOutsideChapter = 0
+    for (ci in book.chapters.indices) {
+        val ss = Text.sentences(book.chapters[ci].text)
+        sentences += ss.size
+        val here = paras[ci].map { it.id }.toSet()
+        for (si in ss.indices) {
+            val plan = PlaybackPlan.plan(paras[ci], present, si)
+            val cur = plan.current
+            if (cur == null) { noPlan++; continue }
+            if (cur != Paragraphs.paraOf(paras[ci], si)?.id) wrongPara++
+            plays++
+            if (!plan.readyToPlay && present.add(cur)) fetches++
+            for (step in plan.steps) {
+                if (step.action != PlaybackPlan.Action.FETCH_THEN_PLAY && step.action != PlaybackPlan.Action.PREFETCH) continue
+                if (present.add(step.paraId)) { fetches++; if (step.paraId !in here) fetchedOutsideChapter++ }
+            }
+        }
+    }
+    val paraCount = paras.sumOf { it.size }
+    val lens = paras.flatMap { ps -> ps.map { it.text.length } }
+    println("book ${dir.name}: ${book.chapters.size} chapters, $sentences sentences, $paraCount paragraphs, " +
+        "plays=$plays fetches=$fetches paragraph chars ${lens.minOrNull()}..${lens.maxOrNull()}")
+    ck("whole book: every sentence has a paragraph to play", noPlan == 0, "noPlan=$noPlan")
+    ck("whole book: every sentence plans its own paragraph", wrongPara == 0, "wrongPara=$wrongPara")
+    ck("whole book: each paragraph fetched once", fetches == paraCount, "fetches=$fetches paragraphs=$paraCount")
+    ck("whole book: one play per sentence", plays == sentences, "plays=$plays sentences=$sentences")
+    ck("whole book: prefetch stays inside the chapter", fetchedOutsideChapter == 0, "outside=$fetchedOutsideChapter")
+
+    // resume in the middle of a later chapter, exactly what the service does after a kill
+    val rc = if (book.chapters.size > 2) 2 else book.chapters.size - 1
+    val rs = Text.sentences(book.chapters[rc].text)
+    if (rs.isNotEmpty()) {
+        val mid = rs.size / 2
+        val back = PositionCodec.decode(PositionCodec.encode(Position(chapter = rc, sentence = mid, charOffset = 0, wordIndex = 0,
+            lengthRead = 0L, lengthChars = rs[mid].length.toLong(), language = "ar")))
+        val plan = PlaybackPlan.plan(paras[rc], present, back.sentence)
+        ck("whole book: resume lands on the paragraph of the saved sentence", plan.current == Paragraphs.paraOf(paras[rc], back.sentence)?.id)
+        ck("whole book: resume from the warm cache plays at once", plan.readyToPlay)
+    }
 }
