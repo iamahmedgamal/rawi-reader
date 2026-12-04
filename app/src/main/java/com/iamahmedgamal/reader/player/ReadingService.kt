@@ -120,7 +120,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         )
         tts?.setSpeechRate(rate)
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(id: String) {}
+            override fun onStart(id: String) { main.post { onUtteranceStart(id) } }
             override fun onDone(id: String) { main.post { onUtteranceDone(id) } }
             override fun onRangeStart(id: String, start: Int, end: Int, frame: Int) { main.post { onRange(id, start) } }
             @Deprecated("deprecated") override fun onError(id: String) { main.post { onUtteranceDone(id) } }
@@ -270,6 +270,21 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         queueAhead(sIdx)
     }
 
+    /**
+     * A sentence queued behind the current one starts speaking before the engine reports the previous
+     * one done (that is what makes it gapless), so the highlight has to follow the utterance that is
+     * actually being read, not the sentence index that has not advanced yet.
+     */
+    private fun onUtteranceStart(id: String) {
+        val g = id.substringBefore(':').toIntOrNull() ?: return
+        if (g != gen) return
+        val idx = id.substringAfter(':', "").toIntOrNull() ?: return
+        if (idx == sIdx) return
+        val text = sentences.getOrNull(idx) ?: return
+        spokenText = com.iamahmedgamal.reader.data.Replacements.apply(this, text).let { spoken(it) }
+        wordIdx = -1
+    }
+
     private fun onUtteranceDone(id: String) {
         val g = id.substringBefore(':').toIntOrNull() ?: return
         if (g != gen || !playing) return
@@ -330,10 +345,19 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                if (playing) { resumeAfterFocus = true; playing = false; interrupt(); publish() }
+                if (playing) {
+                    resumeAfterFocus = true; playing = false; interrupt()
+                    // a phone call can last an hour; do not hold the CPU awake while nothing is read
+                    if (wake?.isHeld == true) wake?.release()
+                    publish()
+                }
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
-                if (resumeAfterFocus) { resumeAfterFocus = false; playing = true; speakCurrent(); publish() }
+                if (resumeAfterFocus) {
+                    resumeAfterFocus = false; playing = true
+                    wake?.acquire(6 * 60 * 60 * 1000L)
+                    speakCurrent(); publish()
+                }
             }
             AudioManager.AUDIOFOCUS_LOSS -> pauseNow()
         }

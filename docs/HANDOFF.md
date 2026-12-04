@@ -242,3 +242,6 @@ Started 2026-12-04 night (lane G). What exists so far, all local and tested:
   Multi-page scans: the app's watermark rules ported (`web/js/ocr-pages.js`) over the app's own
   36k-word list; on a 3-page scanned PDF in Chrome the running header was gone from all three
   cleaned pages and every body line kept. OCR output can be copied or saved as .txt.
+
+## Review passes
+- Playback review pass (no device): two device-only bugs fixed in `ReadingService`. (1) With `queueAhead` the next sentence starts speaking before the engine reports the previous one done, so the word highlight was pointing into the sentence that had already been read; `onStart` now adopts the utterance that is actually speaking. (2) A phone call (`AUDIOFOCUS_LOSS_TRANSIENT`) paused playback but kept the partial wake lock held for up to six hours; it is released on the loss and re-acquired on `AUDIOFOCUS_GAIN`. Checked and already correct: manifest has `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK`, `POST_NOTIFICATIONS`, the service declares `foregroundServiceType="mediaPlayback"`, `MediaButtonReceiver` is registered, the notification channel is `IMPORTANCE_LOW` with prev/play/next, `POST_NOTIFICATIONS` is requested on 13+, and `setLanguage` reports `LANG_MISSING_DATA`/`LANG_NOT_SUPPORTED` into `voiceMissing`.
