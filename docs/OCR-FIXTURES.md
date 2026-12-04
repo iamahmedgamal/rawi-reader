@@ -169,3 +169,25 @@ the dictionary; a conjunction-و merge rule was tried and its confidence gate re
 it is not in the app), and one dropped line fragment. The خالياء misread is fixed: a final ياء at
 low read confidence drops the hamza (`OcrRepair.word`), taking the degraded set from 3.7% to
 **2.7%** with no fires on clean pages. Checked in `tests/OcrJoinCheck.kt`.
+
+## End to end against the printed book: the 40-page scale book (0.1.7)
+
+The chapter-loop fixtures (`tests/fixtures/big`, `big-degraded`) come with a printed ground truth,
+so the text the reader would speak can be compared with the book itself, not only with the OCR
+layer's output. Pages go through the real service path: per-batch watermark dropping, front matter,
+`cleanOcr`, and the text is measured against the printed words (1248 across 37 body pages):
+
+| | word error rate vs the printed book |
+| --- | --- |
+| clean renders | 8.4% |
+| degraded (phone-photo) renders | 6.9% |
+
+The degraded book reads BETTER than the clean one because uneven lighting switches `PageImage`'s
+correction on (background spread 64 vs 10-14, limit 20), and the normalized image lets the engine
+see lines it silently drops on the flat clean renders. That is the whole story of the remaining
+errors: on the sparse pages of this synthetic book the engine occasionally emits nothing at all for
+a whole line (clean page 17: the first line is absent from the engine output at every confidence,
+while the same page normalized has it), the same engine-loss class as the "فقراها مرتين" fragment on
+the 12-page set. No app-side filter or repair can recover a line the engine never emitted; the fix
+would be on the capture side (denser photos, or running the correction on flat pages too, which its
+measurements argue against).
