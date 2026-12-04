@@ -14,6 +14,7 @@ record. Read this first if you are picking the project up cold.
 | Packaging (release APK, resources, dex) | works | `:app:assembleRelease` builds a 45 MB APK; re-checked after the page-view work |
 | Packaging (debug variant) | NOT checked here | the debug variant runs the shrinker and needs more than this box's 1 GB of RAM |
 | Sleep timer, resume, library rules | works as logic, NOT on a device | `tests/PhaseOneCheck.kt` 29 checks: `SleepTimer` (minutes, end of chapter, fires once, mode replacement), `Library` (order, continue reading, folders, resume clamp). Wired into `ReadingService`/`openDoc` |
+| A whole listening session, no phone | works as logic, NOT on a device | `tests/SessionCheck.kt` 25 checks walking one session through the real pure pieces: text -> paragraphs (2 chapters, 6 sentences) -> `PlaybackPlan` points every sentence at its paragraph -> prefetch fills the window 2 of 2 -> warm cache plays without fetching -> nothing pulled from the next chapter -> 5 plays used 3 fetches, no paragraph fetched twice -> sleep timer in minutes stops at the first sentence after 120 s, fires once, turns itself off -> end-of-chapter mode does not stop inside the chapter and stops on the first sentence of the next -> after a kill, `Position` comes back with the same sentence, char offset and word index, plans the same paragraph, and plays from a warm cache; zero words lost from chapter text to paragraphs |
 | Import routing and formats | works as logic, NOT on a device | `tests/ImportCheck.kt` 42 checks: file kind, link kind (a link to a .pdf/.epub/.docx is fetched as a file, not read as an article), share-sheet text routing (headline + link, tracking params, trailing punctuation), text decoding (UTF-8, BOM, UTF-16, Windows-1256 Arabic .txt, which used to come out as replacement characters), EPUB (spine order, URL-encoded paths, fragments, long chapters), DOCX (run spacing, tabs, line breaks) |
 | Page rules (watermark, Latin noise, page joins, front matter, punctuation junk) | works | `tests/PageFlowTest.kt`, 35 checks green; measured on real Tesseract output in `tests/OcrSampleCheck.kt` |
 | Page lighting before OCR | works, measured | `PageImage`: word error 39.9% -> 11.8% on 12 degraded page images, unchanged (1.2%) on clean ones; `tests/PageImageCheck.kt` |
@@ -45,6 +46,7 @@ kotlinc <pure extract files> tests/PageFlowTest.kt -include-runtime -d pf.jar &&
 kotlinc <pure extract files> tests/OcrSampleCheck.kt -include-runtime -d os.jar && java -Dfile.encoding=UTF-8 -jar os.jar /tmp/sample
 kotlinc <pure extract files> tests/ChapterFlowCheck.kt -include-runtime -d cf.jar && java -Dfile.encoding=UTF-8 -jar cf.jar /tmp/book
 kotlinc extract/PageImage.kt tests/PageImageCheck.kt -include-runtime -d pic.jar && java -jar pic.jar --test
+kotlinc <pure player+data files> AndroidStubs.kt tests/SessionCheck.kt -include-runtime -d ses.jar && java -Dfile.encoding=UTF-8 -cp ses.jar SessionCheckKt
 # sample pages: PIL renders them, tesseract reads them, a short python step applies the on-device
 # confidence filter; regenerate with the snippets in docs/OCR-FIXTURES.md
 # Worker
