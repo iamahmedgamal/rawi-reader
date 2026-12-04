@@ -38,3 +38,36 @@ test("pageText drops noise and page numbers", () => {
   ];
   assert.equal(pageText(lines), "الجار أغلق الباب بهدوء\nوعاد إلى كرسيه وتذكر وعدا");
 });
+
+import { readFileSync } from "node:fs";
+import { looksLikeNoise } from "../js/ocr-rules.js";
+
+const KNOWN = new Set(readFileSync(new URL("../data/ar-words.txt", import.meta.url), "utf8").split("\n").map((w) => w.trim()).filter(Boolean));
+
+test("the dictionary ships and is a real word list", () => {
+  assert.ok(KNOWN.size >= 10000, `size ${KNOWN.size}`);
+  assert.ok(KNOWN.has("هذا") && KNOWN.has("الكتاب"));
+});
+
+test("a speckle-field line is noise, real prose is not", () => {
+  // the exact garbage line Tesseract produced on a degraded page (measured 2026-12-04)
+  assert.equal(looksLikeNoise("لو ساس سوسس سس سي لل ل اه", KNOWN), true);
+  assert.equal(looksLikeNoise("الجار أغلق الباب بهدوء وعاد إلى كرسيه. وتذكر وعدا قديما كان قد نسيه وابتسم لنفسه", KNOWN), false);
+  // no punctuation but real words: kept
+  assert.equal(looksLikeNoise("وقال إن الغد يحمل الجديد", KNOWN), false);
+  // punctuation anywhere marks a sentence, whatever the words
+  assert.equal(looksLikeNoise("سس ساس سوسس سس سي لل ل اه.", KNOWN), false);
+  // too short to judge
+  assert.equal(looksLikeNoise("لو ساس سوسس", KNOWN), false);
+});
+
+test("pageText drops the noise line when a dictionary is given", () => {
+  const lines = [
+    line(w("رواية تجريبية كبيرة", 90), w("اختبار", 90), w("نص", 90), w("عربي", 90)),
+    line(..."لو ساس سوسس سس سي لل ل اه".split(" ").map((t) => w(t, 70))),
+  ];
+  const withDict = pageText(lines, KNOWN);
+  assert.ok(!withDict.includes("سوسس"), withDict);
+  assert.ok(withDict.includes("رواية"), withDict);
+  assert.equal(pageText(lines), withDict + "\nلو ساس سوسس سس سي لل ل اه");
+});

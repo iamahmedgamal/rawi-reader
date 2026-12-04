@@ -111,6 +111,7 @@ pfile.addEventListener("change", async () => {
 // ---- OCR (Tesseract.js from a CDN, cleanup rules from ocr-rules.js) ----
 
 import { pageText } from "./ocr-rules.js";
+import { renderPages } from "./pdf-text.js";
 
 const oout = document.getElementById("oout");
 let tesseractLoaded = null;
@@ -127,13 +128,26 @@ function loadTesseract() {
   return tesseractLoaded;
 }
 
+let knownWords = null;
+async function loadKnownWords() {
+  if (knownWords) return knownWords;
+  try {
+    const res = await fetch("data/ar-words.txt");
+    const text = await res.text();
+    knownWords = new Set(text.split("\n").map((w) => w.trim()).filter(Boolean));
+  } catch (e) {
+    knownWords = new Set(); // no dictionary: the rules degrade to confidence only
+  }
+  return knownWords;
+}
+
 let ocrOp = null;
 const ofile = document.getElementById("pfile");
 
 for (const btn of document.querySelectorAll("button[data-ocr]")) {
   btn.addEventListener("click", () => {
     ocrOp = btn.dataset.ocr;
-    ofile.accept = "image/*";
+    ofile.accept = ocrOp === "pdf" ? "application/pdf" : "image/*";
     ofile.multiple = false;
     ofile.value = "";
     ofile.click();
@@ -145,10 +159,23 @@ ofile.addEventListener("change", async () => {
   try {
     oout.textContent = "جار تحميل النموذج…";
     const T = await loadTesseract();
-    const { data } = await T.recognize(ofile.files[0], "ara", {
-      logger: (m) => { oout.textContent = m.status + " " + Math.round((m.progress || 0) * 100) + "%"; },
-    });
-    oout.textContent = pageText(data.lines || []) || "(لا نص)";
+    const file = ofile.files[0];
+    let sources;
+    if (ocrOp === "pdf") {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      sources = await renderPages(bytes, 10, 2);
+    } else {
+      sources = [file];
+    }
+    const known = await loadKnownWords();
+    const parts = [];
+    for (let i = 0; i < sources.length; i++) {
+      const { data } = await T.recognize(sources[i], "ara", {
+        logger: (m) => { oout.textContent = `صفحة ${i + 1}/${sources.length} — ${m.status} ${Math.round((m.progress || 0) * 100)}%`; },
+      });
+      parts.push(pageText(data.lines || [], known));
+    }
+    oout.textContent = parts.filter((t) => t !== "").join("\n\n") || "(لا نص)";
   } catch (e) {
     oout.textContent = "فشل: " + (e.message || e);
   }

@@ -27,8 +27,12 @@ PNG embedding verified: `embedPng` works in node and in real Chrome (probe: 120x
 995-byte PDF). An earlier "embedPng hangs" scare was a hand-copied base64 fixture that was corrupt;
 fixtures are now written by the encoder, never typed.
 
-- `docs/OCR-BROWSER.md`: Tesseract.js 5.1.1 measured in real Chrome on real page images:
-  0.00 % WER on a clean render (2.1 s), 2.56 % on a degraded scan once one speckle-garbage line
-  is dropped (2.0 s) - on par with the app's on-device engine.
+- `js/ocr-rules.js` + `data/ar-words.txt`: the app's OCR cleanup rules for the browser (noise
+  floor, line confidence, page numbers, and a 12,000-word dictionary rule that removes
+  speckle-garbage lines), with node tests using the real word list. The OCR section runs
+  Tesseract.js on an image, or on PDF pages rendered by PDF.js.
+- `docs/OCR-BROWSER.md`: measured in real Chrome - 0.00 % WER clean (2.1 s), 0.00 % on a page
+  rendered from a scanned PDF (1.6 s), and on a degraded scan every real line intact with the
+  garbage line removed (2.0 s); the only 2 differences were hamza spellings.
 
-Not yet: the OCR page itself in web/, deploy config for the free subdomain.
+Not yet: deploy config for the free subdomain.

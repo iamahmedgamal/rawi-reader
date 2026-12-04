@@ -28,10 +28,37 @@ export function isPageLine(line) {
   return PAGE_LINE.test(line.trim());
 }
 
-/** Full pass for one image: clean, drop page numbers, normalize spacing. */
-export function pageText(lines) {
+/** Same normalization the app keys its dictionary by (ArabicFix.normalize + letters only). */
+export function normalizeWord(w) {
+  return String(w)
+    .normalize("NFKC")
+    .replace(/\u0640/g, "")
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+const PUNCT = /[.،؟!:؛«»"'()\-]/;
+
+/**
+ * The app's watermark test, adapted for a single page: a line with no sentence punctuation, at
+ * least four words, and mostly words the language does not contain is a speckle field read as
+ * text ("لو ساس سوسس سس سي لل ل اه"), not prose. Real sentences carry punctuation or known words.
+ */
+export function looksLikeNoise(line, known) {
+  if (!known || known.size === 0) return false;
+  const toks = line.split(/\s+/).map(normalizeWord).filter((t) => t !== "");
+  if (toks.length < 4) return false;
+  if (PUNCT.test(line)) return false;
+  const knownCount = toks.filter((t) => known.has(t)).length;
+  const distinctKnown = new Set(toks.filter((t) => t.length >= 3 && known.has(t))).size;
+  return knownCount * 2 < toks.length || distinctKnown < 3;
+}
+
+/** Full pass for one image: clean, drop page numbers and noise lines, normalize spacing. */
+export function pageText(lines, known = null) {
   return cleanLines(lines)
     .filter((l) => !isPageLine(l))
+    .filter((l) => !looksLikeNoise(l, known))
     .map((l) => l.replace(/\s+/g, " ").trim())
     .filter((l) => l !== "")
     .join("\n");

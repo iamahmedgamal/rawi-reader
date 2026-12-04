@@ -34,6 +34,29 @@ export function fixArabic(raw) {
   return norm.split("\n").map(reverseLine).join("\n");
 }
 
+/**
+ * Renders up to [maxPages] pages to canvases (browser only: PDF.js needs a real canvas).
+ * This is the path for scanned PDFs that have no text layer: canvas -> OCR.
+ */
+export async function renderPages(bytes, maxPages = 10, scale = 2) {
+  const doc = await pdfjs.getDocument({ data: bytes }).promise;
+  try {
+    const out = [];
+    for (let p = 1; p <= Math.min(doc.numPages, maxPages); p++) {
+      const page = await doc.getPage(p);
+      const vp = page.getViewport({ scale });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.floor(vp.width);
+      canvas.height = Math.floor(vp.height);
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+      out.push(canvas);
+    }
+    return out;
+  } finally {
+    doc.destroy();
+  }
+}
+
 /** The whole text layer of a PDF. [password] opens user-password files (read only, see header). */
 export async function extractText(bytes, password = "") {
   const doc = await pdfjs.getDocument({ data: bytes, password }).promise;
