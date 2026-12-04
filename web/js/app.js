@@ -42,6 +42,7 @@ document.getElementById("togreg").addEventListener("click", () => {
 // ---- PDF tools ----
 
 import * as P from "./pdf-tools.js";
+import { extractText } from "./pdf-text.js";
 
 const pfile = document.getElementById("pfile");
 const pout = document.getElementById("pout");
@@ -88,6 +89,14 @@ pfile.addEventListener("change", async () => {
     } else if (pendingOp === "images") {
       save(await P.imagesToPdf(await Promise.all(files.map(read))), "images.pdf");
       say("تم إنشاء PDF");
+    } else if (pendingOp === "text") {
+      const text = await extractText(await read(files[0]));
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+      a.download = "text.txt";
+      a.click();
+      URL.revokeObjectURL(a.href);
+      say(text.length > 0 ? `تم الاستخراج (${text.length} حرف)` : "لا توجد طبقة نص في هذا الملف");
     } else if (pendingOp === "compress") {
       const bytes = await read(files[0]);
       const slim = await P.compressLight(bytes);
