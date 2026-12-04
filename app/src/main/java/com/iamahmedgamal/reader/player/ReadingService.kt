@@ -5,7 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -21,6 +24,7 @@ import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.core.app.ServiceCompat
 import androidx.media.app.NotificationCompat.MediaStyle
 import com.iamahmedgamal.reader.MainActivity
@@ -86,6 +90,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
     private var rate = 1f
     private val sleep = SleepTimer()
+    private val noisy = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && playing) pauseNow()
+        }
+    }
     private val timerRunnable = Runnable { if (sleep.expired(System.currentTimeMillis())) pauseNow(); publish() }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -105,6 +114,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             })
             isActive = true
         }
+        // headphones pulled out: stop instead of reading the book out loud on a bus
+        ContextCompat.registerReceiver(
+            this, noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         val pm = getSystemService(POWER_SERVICE) as PowerManager
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "reader:tts").apply { setReferenceCounted(false) }
         channel()
@@ -130,6 +143,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // START_STICKY brings the service back with no intent after the system kills it; with nothing
+        // loaded there is nothing to read, so do not sit in the notification shade forever
+        if (intent == null && doc == null) { stopSelf(); return START_NOT_STICKY }
         startFg()
         when (intent?.action) {
             Reader.ACTION_OPEN -> openDoc(intent.getStringExtra("id") ?: return START_NOT_STICKY, intent.getBooleanExtra("play", true))
@@ -620,6 +636,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     override fun onTaskRemoved(rootIntent: Intent?) { /* keep reading when the app is swiped away */ }
 
     override fun onDestroy() {
+        try { unregisterReceiver(noisy) } catch (ignored: IllegalArgumentException) { }
         main.removeCallbacksAndMessages(null)
         tts?.shutdown(); session.release()
         if (wake?.isHeld == true) wake?.release()
