@@ -18,6 +18,8 @@ class RemoteConfig(private val ctx: Context) {
         val announcement: String = "",        // optional banner text
         val defaultRate: Float = 1.0f,
         val enabledEngines: List<String> = listOf("system"),
+        /** Base URL of the audio caching Worker. Empty means the online voice is off and nothing is fetched. */
+        val voiceWorkerUrl: String = "",
     )
 
     private val cache = File(ctx.filesDir, "remote_config.json")
@@ -42,6 +44,7 @@ class RemoteConfig(private val ctx: Context) {
         announcement = j.optString("announcement", ""),
         defaultRate = j.optDouble("defaultRate", 1.0).toFloat().coerceIn(0.5f, 2.5f),
         enabledEngines = j.optJSONArray("enabledEngines")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: listOf("system"),
+        voiceWorkerUrl = j.optString("voiceWorkerUrl", "").trim(),
     )
 
     companion object { const val ENDPOINT = "" }

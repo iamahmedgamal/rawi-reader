@@ -26,6 +26,7 @@ import androidx.media.app.NotificationCompat.MediaStyle
 import com.iamahmedgamal.reader.MainActivity
 import com.iamahmedgamal.reader.R
 import com.iamahmedgamal.reader.data.Doc
+import com.iamahmedgamal.reader.data.RemoteConfig
 import com.iamahmedgamal.reader.data.Store
 import com.iamahmedgamal.reader.extract.Paragraphs
 import com.iamahmedgamal.reader.extract.Text
@@ -65,6 +66,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private var clipTimings: List<WordTimings.Word>? = null
     private var clipWord = -1
     private var clipFailedFor = -1
+    private var fetching = false
     private val ocrPoll = object : Runnable {
         override fun run() {
             if (!playing || !waitingForOcr) return
@@ -233,6 +235,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val s = sentences.getOrNull(sIdx) ?: run { advanceChapter(); return }
         val clip = cachedClipFor(sIdx)
         if (clip != null && playClip(clip)) return
+        prefetchAround(sIdx) // speak with the system voice now, have the audio for next time
         val engine = tts ?: return
         val loc = if (Text.arabicRatio(s) > 0.3) Locale("ar") else Locale.ENGLISH
         val r = engine.setLanguage(loc)
@@ -367,14 +370,53 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     /** The online voice's model id, part of the cache key. */
     private val model = "inworld-tts-2"
 
+    /** The cache-key settings for a sentence. rate is applied on the player, so it is always 1.00 here. */
+    private fun settingsFor(sentence: Int): String {
+        val lang = if (Text.arabicRatio(sentences.getOrNull(sentence).orEmpty()) > 0.3) "ar" else "en"
+        return AudioCache.settings(1f, 0f, "", lang, model)
+    }
+
+    /**
+     * Downloads the audio of the current paragraph and the next two, off the main thread. Runs only
+     * when remote settings name a Worker; a blank URL means the online voice is off and no request is
+     * made. Failures are silent: the system voice is already reading this sentence.
+     */
+    private fun prefetchAround(sentence: Int) {
+        if (fetching) return
+        val url = runCatching { RemoteConfig(this).current().voiceWorkerUrl }.getOrDefault("")
+        if (url.isBlank()) return
+        val v = store.voice ?: return
+        val d = doc ?: return
+        val start = paras.indexOfFirst { sentence >= it.sentenceStart && sentence < it.sentenceStart + it.sentenceCount }
+        if (start < 0) return
+        val batch = paras.drop(start).take(3)
+        if (batch.isEmpty()) return
+        val settings = settingsFor(sentence)
+        fetching = true
+        Thread {
+            runCatching {
+                val root = cacheRoot()
+                ClipFetcher(
+                    baseUrl = url,
+                    voice = v,
+                    settings = settings,
+                    transport = HttpTransport(url),
+                    write = { rel, bytes -> File(root, rel).apply { parentFile?.mkdirs() }.writeBytes(bytes) },
+                    rename = { from, to -> File(root, from).renameTo(File(root, to)) },
+                    exists = { rel -> File(root, rel).let { it.isFile && AudioFiles.usable(it.length()) } },
+                    provider = "inworld",
+                ).fetch(d.id, chIdx + 1, batch)
+            }
+            main.post { fetching = false }
+        }.start()
+    }
+
     /** Cached audio for the sentence's paragraph, when the device already has it. */
     private fun cachedClipFor(sentence: Int): CachedAudio.Clip? {
         if (clipFailedFor == sentence) return null
         val v = store.voice ?: return null
         if (v.isBlank()) return null
-        val lang = if (Text.arabicRatio(sentences.getOrNull(sentence).orEmpty()) > 0.3) "ar" else "en"
-        // rate is applied on the player, not baked into the key: the audio is generated once at 1.00
-        val settings = AudioCache.settings(1f, 0f, "", lang, model)
+        val settings = settingsFor(sentence)
         val root = cacheRoot()
         return CachedAudio.clipFor(paras, sentence, v, settings) { rel ->
             val f = File(root, rel)

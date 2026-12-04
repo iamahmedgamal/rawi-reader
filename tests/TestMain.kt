@@ -243,6 +243,58 @@ fun main() {
     cs4.stop()
     ck("stop silences both paths", pl4.stops == 1 && sp4.stops == 1 && f4 == 0)
 
+    // ---- fetching paragraph audio from the worker
+    class FakeTransport(private val enqueue: String?, private val audio: ByteArray?, private val timings: String?) :
+        com.iamahmedgamal.reader.player.Transport {
+        var posts = 0
+        var gets = ArrayList<String>()
+        override fun get(url: String): String? { gets.add(url); return timings }
+        override fun post(url: String, body: String): String? { posts++; return enqueue }
+        override fun getBytes(url: String): ByteArray? = audio
+    }
+    val fs = HashMap<String, ByteArray>()
+    fun fwrite(path: String, bytes: ByteArray) { fs[path] = bytes }
+    fun frename(from: String, to: String) { fs.remove(from)?.let { fs[to] = it } }
+    fun fexists(path: String) = fs.containsKey(path)
+    val AF = com.iamahmedgamal.reader.player.AudioFiles
+    ck("two paragraphs to fetch", cparas.size >= 2, "${cparas.size}")
+    val key0 = com.iamahmedgamal.reader.player.AudioCache.key(voice, set, cparas[0].text)
+    val okBody = """{"results":[{"id":"${cparas[0].id}","key":"$key0","ext":"ogg","status":"generated"}]}"""
+    val ft1 = FakeTransport(okBody, ByteArray(4096) { 1 }, """{"words":["نص"],"starts":[0],"ends":[100]}""")
+    val cf1 = com.iamahmedgamal.reader.player.ClipFetcher("https://w", voice, set, ft1, ::fwrite, ::frename, ::fexists)
+    val r1 = cf1.fetch("b", 1, listOf(cparas[0]))
+    ck("fetch stores the audio", r1.size == 1 && r1[0].stored && r1[0].reason == "generated", "$r1")
+    ck("fetch wrote the final file", fexists(AF.path(key0, "ogg")))
+    ck("fetch wrote timings", fexists(AF.timingsPath(key0)))
+    ck("fetch left no partial file", !fexists(AF.partialPath(key0, "ogg")))
+    ck("fetch asked the worker once", ft1.posts == 1, "${ft1.posts}")
+
+    val ft2 = FakeTransport(null, null, null)
+    val cf2 = com.iamahmedgamal.reader.player.ClipFetcher("https://w", voice, set, ft2, ::fwrite, ::frename, ::fexists)
+    val r2 = cf2.fetch("b", 1, listOf(cparas[0]))
+    ck("cached paragraph is not fetched", r2[0].stored && r2[0].reason == "cached" && ft2.posts == 0, "$r2")
+
+    val ft3 = FakeTransport(null, null, null)
+    val cf3 = com.iamahmedgamal.reader.player.ClipFetcher("https://w", voice, set, ft3, ::fwrite, ::frename, ::fexists)
+    val r3 = cf3.fetch("b", 1, listOf(cparas[1]))
+    ck("unreachable worker stores nothing", !r3[0].stored && r3[0].reason == "worker unreachable", "$r3")
+
+    val ft4 = FakeTransport("""{"results":[{"id":"${cparas[1].id}","key":"k","ext":"ogg","status":"capped"}]}""", ByteArray(4096), null)
+    val cf4 = com.iamahmedgamal.reader.player.ClipFetcher("https://w", voice, set, ft4, ::fwrite, ::frename, ::fexists)
+    val r4 = cf4.fetch("b", 1, listOf(cparas[1]))
+    ck("refused paragraph stores nothing", !r4[0].stored && r4[0].reason == "capped", "$r4")
+
+    fs.clear() // fresh device again, so this paragraph is missing rather than cached
+    val ft5 = FakeTransport(okBody, ByteArray(10), null)
+    val cf5 = com.iamahmedgamal.reader.player.ClipFetcher("https://w", voice, set, ft5, ::fwrite, ::frename, ::fexists)
+    val r5 = cf5.fetch("b", 1, listOf(cparas[0]))
+    ck("tiny download is rejected", !r5[0].stored && r5[0].reason == "download failed", "$r5")
+
+    val many = (0 until 8).map { cparas[0].copy(id = "x$it") }
+    val ft6 = FakeTransport("""{"results":[]}""", ByteArray(4096), null)
+    val cf6 = com.iamahmedgamal.reader.player.ClipFetcher("https://w", voice, set, ft6, ::fwrite, ::frename, ::fexists)
+    ck("at most five paragraphs per fetch", cf6.fetch("b", 1, many).size == 5)
+
     // ---- chapter to page mapping (drives the page view)
     val cp = com.iamahmedgamal.reader.extract.ChapterPages
     ck("page range ch0", cp.range(0, 20, true) == 1..8, "${cp.range(0, 20, true)}")
