@@ -50,6 +50,11 @@ apksigner sign --ks app/keys/test.jks --ks-pass pass:testpass123 --key-pass pass
 # 2026-12-05: 45,051,367 bytes (43 MiB), versionName 0.1.0 versionCode 1, signer CN=Reader Test, minSdk 24, targetSdk 35
 # published as a prerelease on the private repo, asset rawi-0.1.0-test-d1faf55.apk, 45,051,367 bytes, sha256 ff5aa263...
 # https://github.com/iamahmedgamal/rawi-reader/releases/tag/reader-0.1.0-d1faf55
+# Drive route (Ahmed asked for a Drive copy on 2026-12-05): the upload path rejects files over 25 MiB
+# (26,214,400 bytes), so use the arm64-only build `gradle :app:assembleRelease -Parm64 -x lintVital*`,
+# sign it the same way: 24,803,997 bytes, uploads fine, private, right for the S26 Ultra and no other ABI
+# release reader-0.1.0-d1faf55, Drive file id 1xK2jJ5xBW2UrVQjuaJJfM8lkvJET7EXw
+# a minified build (-Pminify) would be smaller still but R8 alone runs past the 2-minute command limit here
 # lintVital has to be skipped here: it alone runs past the 2-minute command limit on this 1 GB box
 # pure logic suite (no Android device needed)
 kotlinc <module files> AndroidStubs.kt tests/TestMain.kt -include-runtime -d t.jar && java -jar t.jar
