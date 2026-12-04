@@ -26,7 +26,7 @@ if a readable page and garbage get too close, or if the repair stops working.
 | --- | --- | --- | --- | --- |
 | clean.txt (plain MSA prose) | 1.00 | 0.90 | **0.89** | 0.93 |
 | ocr_noise.txt (12% of words with one letter wrong) | 1.00 | 0.90 | **0.82** | 0.89 |
-| harakat.txt (same prose, partly vocalized) | 1.00 | 0.70 | **0.81** | 0.84 |
+| harakat.txt (same prose, partly vocalized) | 1.00 | 0.90 | **0.89** | 0.93 |
 | reversed.txt (each line reversed, the classic extraction bug) | 1.00 | 0.90 | **0.17** | 0.60 |
 | reversed.txt after the reversal fix | 1.00 | 0.90 | **0.89** | 0.93 |
 | garbage_latin.txt (Latin text OCR'd with an Arabic model) | 1.00 | 0.79 | **0.06** | 0.52 |
@@ -42,8 +42,9 @@ Word repair on the noisy page: 6 of 9 corrupted words came back to the original 
   The composite weights dictionary hit highest already, which is right.
 - **The reversal fix works.** Reversing every line drops the page to 0.17; running `ArabicFix.fix`
   with the reversal forced brings it back to 0.89, the same as clean text.
-- **Vocalized text scores lower than it should** (0.81 against 0.89) because the dictionary is
-  unvocalized. Stripping harakat before scoring would remove that gap. Open item.
+- **Vocalized text is now scored the same as plain text.** Before the fix a partly vocalized page
+  scored 0.81 against 0.89 because harakat split words and broke dictionary lookups; `OcrScore`
+  now strips harakat and tatweel before scoring, and the vocalized fixture lands at 0.89 / 0.93.
 - **Repair is useful but not magic**: two thirds of corrupted words recovered at confidence 50, and
   it never invents a word that is not in the dictionary.
 

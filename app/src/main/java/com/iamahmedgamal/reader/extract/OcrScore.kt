@@ -34,19 +34,24 @@ object OcrScore {
 
     private val wordRx = Regex("[ء-ي]{2,}")
 
+    // Harakat and tatweel sit inside words and break both the word split and the dictionary lookup,
+    // so they are removed before scoring: a vocalized page is not a worse page.
+    private val marks = Regex("[\u0640\u064B-\u0652\u0670]")
+
     /**
      * Score an OCR'd page or chapter. [extraDict] widens the dictionary (app word list, book vocab).
      * meanWordLen is normalized: Arabic prose averages ~4 letters per word; 1.0 at 4.5, 0 at <= 1.5.
      */
     fun quality(text: String, extraDict: Set<String> = emptySet()): Quality {
-        val words = wordRx.findAll(text).map { it.value }.toList()
+        val plain = marks.replace(text, "")
+        val words = wordRx.findAll(plain).map { it.value }.toList()
         if (words.isEmpty()) return Quality(0.0, 0.0, 0.0)
         val letters = words.sumOf { it.length }
         val dict = if (extraDict.isEmpty()) common else common + extraDict
         val hits = words.count { strip(it) in dict }
         val meanLen = letters.toDouble() / words.size
         return Quality(
-            arabicRatio = Text.arabicRatio(text),
+            arabicRatio = Text.arabicRatio(plain),
             meanWordLen = ((meanLen - 1.5) / 3.0).coerceIn(0.0, 1.0),
             dictHit = hits.toDouble() / words.size,
         )

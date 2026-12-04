@@ -175,6 +175,16 @@ fun main() {
     ck("lang split", runs.map { it.lang }.contains(LangSplit.Lang.AR), "$runs")
     ck("sentences", Text.sentences("جملة أولى. جملة ثانية!").size == 2)
 
+    // ---- OCR scoring
+    val qPlain = com.iamahmedgamal.reader.extract.OcrScore.quality("كان الرجل يجلس في البيت الطريق")
+    val qHarakat = com.iamahmedgamal.reader.extract.OcrScore.quality("كَانَ الرَّجُلُ يَجْلِسُ فِي البَيْتِ الطَّرِيقُ")
+    ck("harakat do not lower score", kotlin.math.abs(qPlain.dictHit - qHarakat.dictHit) < 0.01,
+        "${qPlain.dictHit} vs ${qHarakat.dictHit}")
+    ck("garbage scores low", com.iamahmedgamal.reader.extract.OcrScore.quality("بتبسش نشسيب تبشس نيبشست").dictHit < 0.2)
+    fun q(d: Double) = com.iamahmedgamal.reader.extract.OcrScore.Quality(1.0, 1.0, d)
+    ck("betterThan needs a margin", com.iamahmedgamal.reader.extract.OcrScore.betterThan(q(0.9), q(0.7)) &&
+        !com.iamahmedgamal.reader.extract.OcrScore.betterThan(q(0.71), q(0.70)))
+
     // ---- page word highlight
     val pageWords = listOf(
         com.iamahmedgamal.reader.extract.PageAlign.Word("جملة", 10, 10, 50, 30),
