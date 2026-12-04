@@ -27,6 +27,7 @@
     <string name="play">تشغيل</string>
     <string name="pause">إيقاف مؤقت</string>
     <string name="stop">إنهاء</string>
+    <string name="battery_hint">علشان القراءة تفضل شغالة والشاشة مقفولة، اسمح للتطبيق يشتغل من غير قيود البطارية</string>
     <string name="delete_ask">تحذف \"%1$s\"؟ النص والصفحات ومكانك في الكتاب هيتمسحوا.</string>
     <string name="next">التالي</string>
     <string name="previous">السابق</string>

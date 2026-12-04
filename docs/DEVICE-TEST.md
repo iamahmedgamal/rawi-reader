@@ -1,8 +1,19 @@
-# Five minutes on a real phone
+# Five minutes on a real phone (Samsung Galaxy S26 Ultra, Android 17)
 
 Nothing in this repo has run on a phone yet: the box that builds it has no device and no emulator, so
 every reader feature below is compile-checked and logic-tested only. This page is the shortest path to
 closing that gap. Five items, about five minutes, and each one says exactly what "pass" looks like.
+
+## Before you start (One UI)
+
+One UI puts sideloaded apps to sleep and takes the playback service down with them. Set Rawi to
+unrestricted: Settings, Apps, Rawi, Battery, Unrestricted. The reader screen also shows a button that
+opens the same battery setting until it is done, so this is not something to remember.
+
+Android 17 allows background audio only from a visible app or a foreground service that is not a short
+service; reading runs in a media-playback foreground service, so nothing extra is needed there. The
+sleep timer is a plain timer inside that service, not a system alarm, so it needs no exact-alarm
+permission.
 
 ## Install
 
@@ -35,6 +46,7 @@ Pass = Arabic speech, with the missing-voice path telling you what to do instead
 
 - Start reading, press Home, lock the screen, wait two minutes. Expect: it keeps reading, and the
   notification shows chapter n of m and sentence k of j with previous, play/pause, next and stop.
+  If One UI has put the app to sleep instead, item 0 above was not done.
 - Pull the headphones out. Expect: it pauses at once.
 - Take a call, or start audio in another app. Expect: it pauses, and when the call ends it carries on
   from the same sentence.

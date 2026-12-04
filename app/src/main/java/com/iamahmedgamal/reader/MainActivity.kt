@@ -264,6 +264,15 @@ class MainActivity : ComponentActivity() {
                     LinearProgressIndicator(progress = { (st.sentIdx + 1f) / st.sentCount }, Modifier.fillMaxWidth())
                 }
                 if (st.playing && st.sentCount == 0) Text(stringResource(R.string.ocr_waiting), Modifier.padding(top = 12.dp))
+                // One UI puts sideloaded apps to sleep and takes the foreground service with it; offer the
+                // system switch that keeps reading alive with the screen off, only while it is still on
+                val power = remember { getSystemService(android.os.PowerManager::class.java) }
+                val unlimited = remember { power?.isIgnoringBatteryOptimizations(packageName) ?: true }
+                if (!unlimited) {
+                    TextButton({ startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) {
+                        Text(stringResource(R.string.battery_hint), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                    }
+                }
                 if (st.voiceMissing) {
                     Spacer(Modifier.height(12.dp))
                     Text(stringResource(R.string.no_voice), color = MaterialTheme.colorScheme.error)
