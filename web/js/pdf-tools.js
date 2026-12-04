@@ -15,7 +15,8 @@ async function open(bytes, ignoreEncryption = false) {
 }
 
 export async function pageCount(pdf) {
-  const doc = await open(pdf);
+  // owner-restricted files still open here: the count is for the split dialog, not a promise to save
+  const doc = await open(pdf, true);
   return doc.getPageCount();
 }
 
@@ -57,7 +58,7 @@ export function parseRanges(s, max) {
 
 /** Pulls page ranges out, one new PDF per range. Pages are 1-based, ranges inclusive. */
 export async function split(pdf, ranges) {
-  const src = await open(pdf);
+  const src = await open(pdf, true);
   const n = src.getPageCount();
   const out = [];
   for (const [a, b] of ranges) {

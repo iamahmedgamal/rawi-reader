@@ -53,11 +53,13 @@ const pout = document.getElementById("pout");
 let pendingOp = null;
 
 function save(bytes, name) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  a.href = url;
   a.download = name;
   a.click();
-  URL.revokeObjectURL(a.href);
+  // revoke late: revoking on the same tick can cancel the download in some browsers
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
 const say = (t) => { pout.textContent = t; };
@@ -89,7 +91,7 @@ pfile.addEventListener("change", async () => {
       const rs = P.parseRanges(document.getElementById("ranges").value, await P.pageCount(bytes));
       const parts = await P.split(bytes, rs);
       parts.forEach((p, i) => save(p, `pages-${rs[i][0]}-${rs[i][1]}.pdf`));
-      say(`تم التقسيم إلى ${parts.length} ملف`);
+      say(`تم التقسيم إلى ${parts.length} ملف` + (parts.length > 1 ? " — اسمح للمتصفح بتنزيل عدة ملفات" : ""));
     } else if (op === "unlock") {
       save(await P.unlock(await read(files[0])), "unlocked.pdf");
       say("تم فك القفل");
