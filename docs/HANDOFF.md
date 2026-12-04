@@ -11,7 +11,8 @@ record. Read this first if you are picking the project up cold.
 | Audio cache Worker (routes, caps, timings) | works | `node --test worker/test.mjs`, 24 tests green, mock storage |
 | Whole app module | compiles | local Gradle + Android SDK 35 + JDK 17, `:app:compileDebugKotlin` |
 | Anything on a real phone | NOT checked | no device or emulator run since the rebuild |
-| Packaging (APK, shrinker, proguard) | NOT checked | `assembleDebug` not run since the rebuild |
+| Packaging (release APK, resources, dex) | works | `:app:assembleRelease` builds a 45 MB APK; re-checked after the page-view work |
+| Packaging (debug variant) | NOT checked here | the debug variant runs the shrinker and needs more than this box's 1 GB of RAM |
 | OCR scoring and repair | measured on synthetic pages | `tests/FixtureCheck.kt` with the shipped dictionary, numbers in docs/OCR-FIXTURES.md |
 | OCR quality on real books | NOT re-checked | the six test PDFs are not reachable from here; see docs/OCR-FIXTURES.md |
 
