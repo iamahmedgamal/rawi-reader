@@ -607,6 +607,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
             .setContentTitle(d?.chapters?.getOrNull(chIdx)?.title ?: getString(R.string.app_name))
             .setContentText(d?.title.orEmpty())
+            // where he is, readable from the shade: chapter 3 of 12, sentence 45 of 120
+            .setSubText(if (d != null && sentences.isNotEmpty()) "${chIdx + 1}/${d.chapters.size} · ${sIdx + 1}/${sentences.size}" else null)
             .setContentIntent(open)
             .setOngoing(playing)
             .setOnlyAlertOnce(true)
@@ -617,6 +619,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                 else act(Reader.ACTION_PLAY, android.R.drawable.ic_media_play, getString(R.string.play))
             )
             .addAction(act(Reader.ACTION_NEXT, android.R.drawable.ic_media_next, getString(R.string.next)))
+            .addAction(act(Reader.ACTION_STOP, android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.stop)))
             .setStyle(MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2))
             .build()
     }
