@@ -113,7 +113,8 @@ pfile.addEventListener("change", async () => {
 
 // ---- OCR (Tesseract.js from a CDN, cleanup rules from ocr-rules.js) ----
 
-import { pageText } from "./ocr-rules.js";
+import { pageLines } from "./ocr-rules.js";
+import { dropWatermarks } from "./ocr-pages.js";
 import { renderPages } from "./pdf-text.js";
 
 const oout = document.getElementById("oout");
@@ -174,14 +175,16 @@ ofile.addEventListener("change", async () => {
       sources = [file];
     }
     const known = await loadKnownWords();
-    const parts = [];
+    const pages = [];
     for (let i = 0; i < sources.length; i++) {
       const { data } = await T.recognize(sources[i], "ara", {
         logger: (m) => { oout.textContent = `صفحة ${i + 1}/${sources.length} — ${m.status} ${Math.round((m.progress || 0) * 100)}%`; },
       });
-      parts.push(pageText(data.lines || [], known));
+      pages.push(pageLines(data.lines || [], known));
     }
-    oout.textContent = parts.filter((t) => t !== "").join("\n\n") || "(لا نص)";
+    // across pages: running headers, footers and watermarks go; real repeated prose stays
+    const cleaned = sources.length > 1 ? dropWatermarks(pages.map((ls) => ls.join("\n")), known) : pages.map((ls) => ls.join("\n"));
+    oout.textContent = cleaned.filter((t) => t !== "").join("\n\n") || "(لا نص)";
   } catch (e) {
     oout.textContent = "فشل: " + (e.message || e);
   }

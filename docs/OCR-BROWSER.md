@@ -28,3 +28,15 @@ low-information garbage line, not corrupted real text; the app's watermark/noise
 
 Method note: nothing is deployed, so the harness page was handed to the browser as a
 self-contained `data:` URL and the image was uploaded through the page's file input.
+
+## Multi-page scans in the browser
+
+`web/js/ocr-pages.js` is the app's `PageFlow.dropWatermarks` ported: a short line that recurs on at
+least 3 pages (or 40% of a longer batch) is running furniture, except a bottom/middle line that
+reads as real prose (3+ distinct dictionary words of 3+ letters, at least half the words known);
+the top edge never rescues. The shipped word list is the app's own 36k-word dictionary
+(`web/data/ar-words.txt`, 418 KB, fetched once on the first OCR).
+
+Measured in real Chrome on a 3-page scanned PDF (the synthetic Arabic pages rendered to images, then
+to PDF): page render + OCR 4.5 s for 3 pages; the running header was present on all three raw pages
+and gone from all three cleaned pages, with every body line kept. 36/36 web tests green.

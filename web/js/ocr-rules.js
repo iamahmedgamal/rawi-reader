@@ -54,12 +54,16 @@ export function looksLikeNoise(line, known) {
   return knownCount * 2 < toks.length || distinctKnown < 3;
 }
 
-/** Full pass for one image: clean, drop page numbers and noise lines, normalize spacing. */
-export function pageText(lines, known = null) {
+/** One page as a list of clean lines: noise words, page numbers and noise lines removed. */
+export function pageLines(lines, known = null) {
   return cleanLines(lines)
     .filter((l) => !isPageLine(l))
     .filter((l) => !looksLikeNoise(l, known))
     .map((l) => l.replace(/\s+/g, " ").trim())
-    .filter((l) => l !== "")
-    .join("\n");
+    .filter((l) => l !== "");
+}
+
+/** Full pass for one image: clean, drop page numbers and noise lines, normalize spacing. */
+export function pageText(lines, known = null) {
+  return pageLines(lines, known).join("\n");
 }

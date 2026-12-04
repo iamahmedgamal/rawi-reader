@@ -27,6 +27,8 @@ PNG embedding verified: `embedPng` works in node and in real Chrome (probe: 120x
 995-byte PDF). An earlier "embedPng hangs" scare was a hand-copied base64 fixture that was corrupt;
 fixtures are now written by the encoder, never typed.
 
+- `js/ocr-pages.js`: the app's watermark rules across pages (recurring header/footer dropped, real
+  repeated prose rescued by the dictionary), for multi-page scans.
 - `js/ocr-rules.js` + `data/ar-words.txt`: the app's OCR cleanup rules for the browser (noise
   floor, line confidence, page numbers, and a 12,000-word dictionary rule that removes
   speckle-garbage lines), with node tests using the real word list. The OCR section runs
