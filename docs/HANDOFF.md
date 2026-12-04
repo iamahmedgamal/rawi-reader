@@ -15,6 +15,7 @@ record. Read this first if you are picking the project up cold.
 | Packaging (debug variant) | NOT checked here | the debug variant runs the shrinker and needs more than this box's 1 GB of RAM |
 | Page rules (watermark, Latin noise, page joins, front matter, punctuation junk) | works | `tests/PageFlowTest.kt`, 32 checks green; measured on real Tesseract output in `tests/OcrSampleCheck.kt` |
 | Page lighting before OCR | works, measured | `PageImage`: word error 39.9% -> 11.8% on 12 degraded page images, unchanged (1.2%) on clean ones; `tests/PageImageCheck.kt` |
+| OCR line order | works, measured | `LineOrder`: blocks on unevenly lit pages came back read out of turn; sorting lines by position takes degraded pages from 11.6% word errors to 4.7%, clean pages unchanged at 1.3%, a two-column page (clean and degraded) keeps its right column first. Wired into `Ocr.Engine.page`/`pageAndWords`; `tests/LineOrderCheck.kt` |
 | Reading text of a whole scanned book, chapter by chapter | works on a synthetic 12-page scan | `tests/ChapterFlowCheck.kt`: 2 chapters, the sentence cut at the page 8/9 boundary carried into chapter 2 and finished there, zero words of the book lost, paragraphs 144-237 chars |
 | OCR scoring and repair | measured on synthetic pages | `tests/FixtureCheck.kt` with the shipped dictionary, numbers in docs/OCR-FIXTURES.md |
 | OCR quality on real books | NOT re-checked | the six test PDFs are not reachable from here; see docs/OCR-FIXTURES.md |

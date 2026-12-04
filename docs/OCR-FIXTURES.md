@@ -123,3 +123,28 @@ quality 45). Body text only, footer excluded, word error rate against the known 
 
 Reproduce: `python3 tests/ocr_wer.py degrade` builds the degraded set, `java -jar pic.jar in.pgm out.pgm`
 corrects a page, and `python3 tests/ocr_wer.py measure <dir>` prints the word error rate.
+
+## Line order: the engine reads blocks out of turn (0.1.6)
+
+On an unevenly lit page Tesseract does not just misread words; it reads whole blocks out of order,
+so the sentence after the current one can come from the wrong part of the page. `LineOrder` puts
+the lines back in reading order after every pass: find a vertical gutter in the middle half of the
+page no line crosses, and if it is there read the right column top to bottom then the left (a
+two-column Arabic page already reads that way and must not be broken); otherwise read every line
+top to bottom.
+
+Measured on the same twelve pages as above, after lighting correction, word error rate against the
+known text:
+
+| | word error rate |
+| --- | --- |
+| degraded, engine order | 11.6% (47/406) |
+| degraded, lines reordered | **4.7% (19/406)** |
+| clean scan, engine order | 1.3% |
+| clean scan, lines reordered | 1.3% |
+| two-column page, clean | 4/109 wrong words, order kept |
+| two-column page, degraded | 5/109 wrong words, order kept |
+
+The misorder is at block level, not line level (the out-of-turn line is its own block), so sorting
+inside a block would not have fixed it. The rule lives in `LineOrder`, is wired into both
+`Ocr.Engine.page` and `pageAndWords`, and is checked in `tests/LineOrderCheck.kt`.

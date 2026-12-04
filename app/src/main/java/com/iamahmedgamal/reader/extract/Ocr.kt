@@ -60,7 +60,7 @@ object Ocr {
                 evenLight(bmp)
                 api.setImage(bmp)
                 val plain = api.getUTF8Text().orEmpty()
-                val t = try { repaired() ?: plain } catch (e: Throwable) { plain }
+                val t = try { repaired(w) ?: plain } catch (e: Throwable) { plain }
                 api.clear(); bmp.recycle()
                 return t
             }
@@ -109,36 +109,76 @@ object Ocr {
                 // a line of one or two words the engine was unsure about is page furniture, not prose
                 val lines = words.indices.groupBy { lineOf[it] }
                 val keep = lines.filter { (_, idx) -> idx.size > 2 || idx.map { words[it].conf }.average() >= LINE_CONF }.keys
-                val sb = StringBuilder()
-                var lastLine = Int.MIN_VALUE
-                for (i in words.indices) {
-                    if (lineOf[i] !in keep) continue
-                    if (lastLine != Int.MIN_VALUE) sb.append(if (lineOf[i] == lastLine) ' ' else '\n')
-                    lastLine = lineOf[i]
-                    sb.append(words[i].text)
+                // lines come back in engine order; put them in reading order (blocks on an unevenly
+                // lit page are read out of turn; a two-column page keeps right column first)
+                val engineLines = lines.keys.sorted()
+                val lineBoxes = engineLines.map { ln ->
+                    val idx = lines.getValue(ln)
+                    LineOrder.Line(
+                        idx.minOf { words[it].top }, idx.maxOf { words[it].bottom },
+                        idx.minOf { words[it].left }, idx.maxOf { words[it].right })
                 }
-                val kept = words.indices.filter { lineOf[it] in keep }.map { words[it] }
+                val reading = LineOrder.order(lineBoxes, renderW)
+                val sb = StringBuilder()
+                val kept = ArrayList<PageAlign.Word>()
+                var firstLine = true
+                for (li in reading) {
+                    val ln = engineLines[li]
+                    if (ln !in keep) continue
+                    if (!firstLine) sb.append('\n')
+                    firstLine = false
+                    var firstWord = true
+                    for (i in lines.getValue(ln)) {
+                        if (!firstWord) sb.append(' ')
+                        firstWord = false
+                        sb.append(words[i].text)
+                        kept.add(words[i])
+                    }
+                }
                 val text = if (words.isEmpty()) api.getUTF8Text().orEmpty() else sb.toString()
                 api.clear(); bmp.recycle()
                 return PageResult(text, kept)
             }
         }
 
-        /** Rebuilds the page text word by word, repairing low-confidence Arabic words. */
-        private fun repaired(): String? {
+        /** Rebuilds the page text word by word, repairing low-confidence Arabic words. Lines are
+         *  reordered into reading order first: on an unevenly lit page the engine reads whole
+         *  blocks out of turn, and the sentence it serves next is from the wrong part of the page. */
+        private fun repaired(renderW: Int): String? {
             val it = api.resultIterator ?: return null
-            val sb = StringBuilder()
             val W = TessBaseAPI.PageIteratorLevel.RIL_WORD
             val L = TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE
-            it.begin()
+            val words = ArrayList<Pair<Int, String>>()   // engine line -> word
+            val boxes = HashMap<Int, IntArray>()           // engine line -> left, top, right, bottom
+            var line = 0
             var first = true
+            it.begin()
             do {
                 val w = it.getUTF8Text(W) ?: continue
-                if (!first) sb.append(if (it.isAtBeginningOf(L)) '\n' else ' ')
+                if (!first && it.isAtBeginningOf(L)) line++
                 first = false
-                sb.append(OcrRepair.word(ctx, w.trim(), it.confidence(W)))
+                words.add(line to OcrRepair.word(ctx, w.trim(), it.confidence(W)))
+                val b = runCatching { it.getBoundingRect(W) }.getOrNull() ?: continue
+                val u = boxes.getOrPut(line) { intArrayOf(b.left, b.top, b.right, b.bottom) }
+                u[0] = minOf(u[0], b.left); u[1] = minOf(u[1], b.top)
+                u[2] = maxOf(u[2], b.right); u[3] = maxOf(u[3], b.bottom)
             } while (it.next(W))
             it.delete()
+            val lines = boxes.entries.sortedBy { it.key }
+                .map { (k, u) -> k to LineOrder.Line(u[1], u[3], u[0], u[2]) }
+            val reading = LineOrder.order(lines.map { it.second }, renderW)
+            val sb = StringBuilder()
+            var last = Int.MIN_VALUE
+            for (li in reading) {
+                val engineLine = lines[li].first
+                for ((ln, w) in words) {
+                    if (ln != engineLine) continue
+                    if (last == Int.MIN_VALUE) { sb.append(w); last = ln; continue }
+                    sb.append(if (ln == last) ' ' else '\n')
+                    last = ln
+                    sb.append(w)
+                }
+            }
             return sb.toString()
         }
 
