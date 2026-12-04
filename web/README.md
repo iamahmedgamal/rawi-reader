@@ -23,7 +23,8 @@ What exists now:
   Run: `node --test test/*.test.mjs` (20 tests: 8 text + 7 PDF + 5 extraction).
 - `index.html` + `js/app.js` — Arabic-first (RTL) page wiring all of it. No build step.
 
-Known gap: `embedPng` hung in node on a PIL-made PNG (pdf-lib's decoder); JPEG is tested and
-works. PNG embedding stays in the code but needs a real browser check before it is claimed.
+PNG embedding verified: `embedPng` works in node and in real Chrome (probe: 120x80 PNG embedded,
+995-byte PDF). An earlier "embedPng hangs" scare was a hand-copied base64 fixture that was corrupt;
+fixtures are now written by the encoder, never typed.
 
 Not yet: OCR in-browser (Tesseract.js, quality unmeasured), deploy config for the free subdomain.

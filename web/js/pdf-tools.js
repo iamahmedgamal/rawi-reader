@@ -98,9 +98,14 @@ export async function imagesToPdf(images) {
   const doc = await PDFDocument.create();
   for (let i = 0; i < images.length; i++) {
     const bytes = images[i];
-    const img = isJpeg(bytes) ? await doc.embedJpg(bytes)
-      : isPng(bytes) ? await doc.embedPng(bytes)
-      : (() => { throw new PdfError(`image ${i + 1} cannot be read`); })();
+    let img;
+    try {
+      img = isJpeg(bytes) ? await doc.embedJpg(bytes)
+        : isPng(bytes) ? await doc.embedPng(bytes)
+        : (() => { throw new PdfError(`image ${i + 1} cannot be read`); })();
+    } catch (e) {
+      throw e instanceof PdfError ? e : new PdfError(`image ${i + 1} cannot be read`);
+    }
     const page = doc.addPage([A4.w, A4.h]);
     const [w, h, x, y] = fitInto(img.width, img.height, A4.w, A4.h);
     page.drawImage(img, { x, y, width: w, height: h });

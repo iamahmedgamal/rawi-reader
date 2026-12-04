@@ -231,5 +231,7 @@ Started 2026-12-04 night (lane G). What exists so far, all local and tested:
   Arabic-first page wiring them. Site name lives in one config value (`web/js/config.js`).
   `web/js/pdf-tools.js` (vendored pdf-lib) adds merge/split/unlock/images-to-PDF/compress-light,
   `web/js/pdf-text.js` (vendored PDF.js) adds text extraction with the ArabicFix port; 20/20 node
-  tests green. pdf-lib embedPng hung in node on a PIL PNG (JPEG tested fine, PNG kept, browser
-  check owed); PDF.js cannot SAVE, so user-password unlock stays out of the browser scope.
+  tests green. Visual browser pass done (light desktop, light 390px mobile, dark): RTL correct,
+  tashkeel and Hijri conversion run in a real browser, PNG embed verified there. The earlier
+  "embedPng hangs" was a corrupt hand-copied base64 fixture, not pdf-lib. PDF.js cannot SAVE, so
+  user-password unlock stays out of the browser scope.

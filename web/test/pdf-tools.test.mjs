@@ -6,11 +6,15 @@ import {
   A4, fitInto, imagesToPdf, compressLight,
 } from "../js/pdf-tools.js";
 
-// A 120x80 JPEG (generated once with PIL). PNG embedding hung in node with a PIL-made PNG
-// (pdf-lib's decoder); PNG stays supported in code but needs a browser check before it is claimed.
+// A 120x80 JPEG and a 120x80 PNG, both generated with PIL and verified to decode.
+// (An earlier hand-copied base64 PNG was corrupt and made embedPng look broken; the bytes below
+// come straight from the encoder.)
 const JPG_B64 =
   "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCABQAHgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwBlFFFfhh/SYUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQB//Z";
 const JPG = Uint8Array.from(atob(JPG_B64), (c) => c.charCodeAt(0));
+const PNG_B64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAHgAAABQCAIAAABd+SbeAAAAzElEQVR4nO3QQRHAIADAMMDSPKEWUVOx8liioNf57DP43rod8BdGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOjICwvMAgWpvBOhAAAAAElFTkSuQmCC";
+const PNG = Uint8Array.from(atob(PNG_B64), (c) => c.charCodeAt(0));
 
 async function makePdf(text) {
   const doc = await PDFDocument.create();
@@ -59,6 +63,8 @@ test("imagesToPdf makes A4 pages and keeps the pixels", async () => {
   const doc = await PDFDocument.load(pdf);
   const { width, height } = doc.getPage(0).getSize();
   assert.ok(Math.abs(width - A4.w) < 1 && Math.abs(height - A4.h) < 1);
+  const viaPng = await imagesToPdf([PNG]);
+  assert.equal(await pageCount(viaPng), 1);
   await assert.rejects(() => imagesToPdf([new Uint8Array([1, 2, 3])]), PdfError);
   await assert.rejects(() => imagesToPdf([]), PdfError);
 });
