@@ -148,3 +148,22 @@ known text:
 The misorder is at block level, not line level (the out-of-turn line is its own block), so sorting
 inside a block would not have fixed it. The rule lives in `LineOrder`, is wired into both
 `Ocr.Engine.page` and `pageAndWords`, and is checked in `tests/LineOrderCheck.kt`.
+
+## Split words: the engine breaks a word in two (0.1.6)
+
+What was left after the line-order fix was mostly one defect: a word broken into two fragments
+("الو" "قت" for "الوقت"), read aloud as two bits of nothing. `OcrRepair.joinSplit` rejoins a pair
+when the joined form is a known dictionary word and at least one fragment is not a word or was read
+unsure; a doubled boundary letter is folded ("البا" "اب" for "الباب"), a one-letter neighbour is
+never swallowed, and two confident real words are never glued. Measured on the degraded set after
+lighting correction and line ordering:
+
+| | word error rate |
+| --- | --- |
+| degraded, before joining | 4.7% (19/406) |
+| degraded, after joining | **3.7% (15/406)** |
+| clean scan, before/after | 1.3%, and not one pair merged |
+
+What remains: "و وعد" (both real words, the joined form not in the dictionary), a recurring
+"خاليا" misread as "خالياء" that the 40k-word dictionary cannot confirm, and one dropped line
+fragment. Checked in `tests/OcrJoinCheck.kt`.

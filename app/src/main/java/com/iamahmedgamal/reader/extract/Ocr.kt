@@ -119,6 +119,7 @@ object Ocr {
                         idx.minOf { words[it].left }, idx.maxOf { words[it].right })
                 }
                 val reading = LineOrder.order(lineBoxes, renderW)
+                val dict = OcrRepair.dictionary(ctx)
                 val sb = StringBuilder()
                 val kept = ArrayList<PageAlign.Word>()
                 var firstLine = true
@@ -127,13 +128,12 @@ object Ocr {
                     if (ln !in keep) continue
                     if (!firstLine) sb.append('\n')
                     firstLine = false
-                    var firstWord = true
-                    for (i in lines.getValue(ln)) {
-                        if (!firstWord) sb.append(' ')
-                        firstWord = false
-                        sb.append(words[i].text)
-                        kept.add(words[i])
-                    }
+                    val joined = OcrRepair.joinSplit(lines.getValue(ln).map { words[it] }, dict,
+                        { it.text }, { it.conf },
+                        { a, b, m -> PageAlign.Word(m, minOf(a.left, b.left), minOf(a.top, b.top),
+                            maxOf(a.right, b.right), maxOf(a.bottom, b.bottom), minOf(a.conf, b.conf)) })
+                    sb.append(joined.joinToString(" ") { it.text })
+                    kept.addAll(joined)
                 }
                 val text = if (words.isEmpty()) api.getUTF8Text().orEmpty() else sb.toString()
                 api.clear(); bmp.recycle()
@@ -148,7 +148,7 @@ object Ocr {
             val it = api.resultIterator ?: return null
             val W = TessBaseAPI.PageIteratorLevel.RIL_WORD
             val L = TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE
-            val words = ArrayList<Pair<Int, String>>()   // engine line -> word
+            val words = ArrayList<Triple<Int, String, Float>>()   // engine line, word, confidence
             val boxes = HashMap<Int, IntArray>()           // engine line -> left, top, right, bottom
             var line = 0
             var first = true
@@ -157,7 +157,7 @@ object Ocr {
                 val w = it.getUTF8Text(W) ?: continue
                 if (!first && it.isAtBeginningOf(L)) line++
                 first = false
-                words.add(line to OcrRepair.word(ctx, w.trim(), it.confidence(W)))
+                words.add(Triple(line, OcrRepair.word(ctx, w.trim(), it.confidence(W)), it.confidence(W)))
                 val b = runCatching { it.getBoundingRect(W) }.getOrNull() ?: continue
                 val u = boxes.getOrPut(line) { intArrayOf(b.left, b.top, b.right, b.bottom) }
                 u[0] = minOf(u[0], b.left); u[1] = minOf(u[1], b.top)
@@ -167,17 +167,17 @@ object Ocr {
             val lines = boxes.entries.sortedBy { it.key }
                 .map { (k, u) -> k to LineOrder.Line(u[1], u[3], u[0], u[2]) }
             val reading = LineOrder.order(lines.map { it.second }, renderW)
+            val dict = OcrRepair.dictionary(ctx)
             val sb = StringBuilder()
-            var last = Int.MIN_VALUE
+            var firstLine = true
             for (li in reading) {
                 val engineLine = lines[li].first
-                for ((ln, w) in words) {
-                    if (ln != engineLine) continue
-                    if (last == Int.MIN_VALUE) { sb.append(w); last = ln; continue }
-                    sb.append(if (ln == last) ' ' else '\n')
-                    last = ln
-                    sb.append(w)
-                }
+                val lineWords = words.filter { it.first == engineLine }.map { it.second to it.third }
+                if (lineWords.isEmpty()) continue
+                val joined = OcrRepair.joinSplit(lineWords, dict, { it.first }, { it.second }, { a, b, m -> m to minOf(a.second, b.second) })
+                if (!firstLine) sb.append('\n')
+                firstLine = false
+                sb.append(joined.joinToString(" ") { it.first })
             }
             return sb.toString()
         }
