@@ -93,3 +93,33 @@ java -Dfile.encoding=UTF-8 -jar os.jar /tmp/sample
 
 A second sample (cover page, then chapter one) checks the start of reading: the cover is skipped, the
 first spoken sentence is the book's opening line, and the pages come out in order.
+
+## Lighting: the one preprocessing step that pays (0.1.6)
+
+A scanned page is rarely evenly lit. Even a good scan is darker at the binding and yellowed at the
+edges, and a phone photo of a page has a shadow across half of it. Tesseract loses the words in the
+dark part. `PageImage` divides every pixel by the brightness of the paper around it (a small, blurred
+background estimate, sampled back at full size), which removes the lighting and leaves the ink.
+
+Measured on the twelve page images from the chapter sample, degraded to look like a phone photo of a
+page (0.75x resolution, 0.8 px blur, 2.2 degree skew, a light gradient plus a corner shadow, JPEG
+quality 45). Body text only, footer excluded, word error rate against the known text:
+
+| | word error rate |
+| --- | --- |
+| degraded, as rendered | 39.9% (162/406) |
+| degraded, after `PageImage` | **11.8% (48/406)** |
+| clean scan, as rendered | 1.2% (5/406) |
+| clean scan, after `PageImage` | 1.2% (5/406) |
+
+- **Three and a half times fewer wrong words** on the degraded pages, and **no change at all** on a
+  page that was already even: the step measures how far the paper's brightness moves across the page
+  and switches itself off below 20 levels. Clean pages measured 0-1 levels, the degraded ones 75.
+- **What did not help**, measured the same way: sharpening and contrast stretch (1.2% -> 3.2% on clean
+  pages), binarizing, upscaling the page before OCR (53.7% on the degraded set), and rotating the page
+  back by its known skew (41.6%). Each made the text worse, so none of them is in the app.
+- The step is pure Kotlin over a pixel array (`PageImage`), checked in `tests/PageImageCheck.kt` and
+  run end to end on real page images with `java -jar pic.jar in.pgm out.pgm` before measuring above.
+
+Reproduce: `python3 /tmp/res/degrade.py` builds the degraded set, `java -jar pic.jar in.pgm out.pgm`
+corrects a page, and the word error rate script is in this file's git history under `tests/`.

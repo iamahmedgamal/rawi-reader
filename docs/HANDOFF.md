@@ -14,6 +14,7 @@ record. Read this first if you are picking the project up cold.
 | Packaging (release APK, resources, dex) | works | `:app:assembleRelease` builds a 45 MB APK; re-checked after the page-view work |
 | Packaging (debug variant) | NOT checked here | the debug variant runs the shrinker and needs more than this box's 1 GB of RAM |
 | Page rules (watermark, Latin noise, page joins, front matter, punctuation junk) | works | `tests/PageFlowTest.kt`, 32 checks green; measured on real Tesseract output in `tests/OcrSampleCheck.kt` |
+| Page lighting before OCR | works, measured | `PageImage`: word error 39.9% -> 11.8% on 12 degraded page images, unchanged (1.2%) on clean ones; `tests/PageImageCheck.kt` |
 | Reading text of a whole scanned book, chapter by chapter | works on a synthetic 12-page scan | `tests/ChapterFlowCheck.kt`: 2 chapters, the sentence cut at the page 8/9 boundary carried into chapter 2 and finished there, zero words of the book lost, paragraphs 144-237 chars |
 | OCR scoring and repair | measured on synthetic pages | `tests/FixtureCheck.kt` with the shipped dictionary, numbers in docs/OCR-FIXTURES.md |
 | OCR quality on real books | NOT re-checked | the six test PDFs are not reachable from here; see docs/OCR-FIXTURES.md |
@@ -35,6 +36,7 @@ kotlinc <module files> AndroidStubs.kt tests/TestMain.kt -include-runtime -d t.j
 kotlinc <pure extract files> tests/PageFlowTest.kt -include-runtime -d pf.jar && java -jar pf.jar
 kotlinc <pure extract files> tests/OcrSampleCheck.kt -include-runtime -d os.jar && java -Dfile.encoding=UTF-8 -jar os.jar /tmp/sample
 kotlinc <pure extract files> tests/ChapterFlowCheck.kt -include-runtime -d cf.jar && java -Dfile.encoding=UTF-8 -jar cf.jar /tmp/book
+kotlinc extract/PageImage.kt tests/PageImageCheck.kt -include-runtime -d pic.jar && java -jar pic.jar --test
 # sample pages: PIL renders them, tesseract reads them, a short python step applies the on-device
 # confidence filter; regenerate with the snippets in docs/OCR-FIXTURES.md
 # Worker
@@ -47,7 +49,7 @@ cd worker && node --test test.mjs
 
 `extract/` — everything between a file and speakable text, all pure except the Android-facing bits:
 `Ocr` (Tesseract, text plus word boxes in one pass), `OcrScore`/`OcrRepair` (dictionary-hit scoring
-and low-confidence repair), `PageFlow` (the page rules: watermarks, Latin noise, joining pages, front matter), `PageText` (page cleaning, repeated-edge dropping), `PageAlign` (sentence
+and low-confidence repair), `PageFlow` (the page rules: watermarks, Latin noise, joining pages, front matter), `PageImage` (evens out the paper's lighting before OCR), `PageText` (page cleaning, repeated-edge dropping), `PageAlign` (sentence
 to word boxes), `PageBoxes` (on-disk box format), `Paragraphs` (paragraph splitting and ids),
 `ChapterPages` (page ranges to chapters), `Text`/`TextPrep`/`SpokenText`/`DialogueCues` (sentence
 splitting and the spoken form), `ArabicFix`, `NumberWords`, `PronDict`, `LangSplit`, `Importer`,

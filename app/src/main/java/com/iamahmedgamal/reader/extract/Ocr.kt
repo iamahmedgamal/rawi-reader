@@ -57,6 +57,7 @@ object Ocr {
                 val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 bmp.eraseColor(Color.WHITE)
                 p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                evenLight(bmp)
                 api.setImage(bmp)
                 val plain = api.getUTF8Text().orEmpty()
                 val t = try { repaired() ?: plain } catch (e: Throwable) { plain }
@@ -78,6 +79,7 @@ object Ocr {
                 val bmp = Bitmap.createBitmap(renderW, renderH, Bitmap.Config.ARGB_8888)
                 bmp.eraseColor(Color.WHITE)
                 p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                evenLight(bmp)
                 api.setImage(bmp)
                 val scale = p.width.toFloat() / renderW
                 val words = ArrayList<PageAlign.Word>()
@@ -138,6 +140,18 @@ object Ocr {
             } while (it.next(W))
             it.delete()
             return sb.toString()
+        }
+
+        /** Evens out the paper under the print before Tesseract reads it: a scanned page photographed
+         *  with one side darker reads badly, and the words it loses are the ones in the dark. */
+        private fun evenLight(bmp: Bitmap) {
+            val w = bmp.width
+            val h = bmp.height
+            if (w < 8 || h < 8) return
+            val px = IntArray(w * h)
+            bmp.getPixels(px, 0, w, 0, 0, w, h)
+            PageImage.normalizeInPlace(px, w, h)
+            bmp.setPixels(px, 0, w, 0, 0, w, h)
         }
 
         override fun close() { api.recycle() }
