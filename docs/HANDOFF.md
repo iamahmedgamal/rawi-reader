@@ -268,3 +268,21 @@ Started 2026-12-04 night (lane G). What exists so far, all local and tested:
 - Playback review pass 3 (no device): the playback notification now carries a Stop action (the shade could pause but not close the book) and shows where the reader is, chapter n of m and sentence k of j, so progress is readable without opening the app. Strings added in both English and Arabic.
 - Playback review pass 2 (no device): `ReadingService` now pauses when headphones are unplugged (`ACTION_AUDIO_BECOMING_NOISY`, receiver registered not-exported and unregistered in `onDestroy`), so the book does not start reading out loud on a bus; and a `START_STICKY` restart with no intent and no document loaded calls `stopSelf()` instead of leaving an idle notification in the shade forever.
 - Playback review pass (no device): two device-only bugs fixed in `ReadingService`. (1) With `queueAhead` the next sentence starts speaking before the engine reports the previous one done, so the word highlight was pointing into the sentence that had already been read; `onStart` now adopts the utterance that is actually speaking. (2) A phone call (`AUDIOFOCUS_LOSS_TRANSIENT`) paused playback but kept the partial wake lock held for up to six hours; it is released on the loss and re-acquired on `AUDIOFOCUS_GAIN`. Checked and already correct: manifest has `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK`, `POST_NOTIFICATIONS`, the service declares `foregroundServiceType="mediaPlayback"`, `MediaButtonReceiver` is registered, the notification channel is `IMPORTANCE_LOW` with prev/play/next, `POST_NOTIFICATIONS` is requested on 13+, and `setLanguage` reports `LANG_MISSING_DATA`/`LANG_NOT_SUPPORTED` into `voiceMissing`.
+
+## Open defects from the first real device run (2026-12-05, S26 Ultra, Android 17)
+
+1. **Pause/resume appears to restart.** Two causes, both in `player/ReadingService.kt`:
+   (a) the OCR poll at lines 84-90 calls `loadChapter(chIdx, 0)` every 3 s while a chapter is still
+   empty, so a scanned book jumps back to the first sentence of the chapter and then starts speaking it
+   by itself when the OCR lands. Fix: pass `sIdx` instead of `0` and keep the position.
+   (b) resume is per sentence, not per word: pause does not record the character offset inside the
+   sentence, so `speakCurrent` re-speaks the sentence from its first character. Fix: keep the last
+   `onRange` character offset and speak the remainder from the next word boundary, with `spokenFrom`
+   added when mapping the highlight, plus a pure helper (e.g. `Resume.remainder(text, offset)`) and a
+   harness check so the offset maths is testable without a device.
+2. **The voice is bad.** The build uses the phone's default system TTS engine and its default Arabic
+   voice (on One UI that is Samsung's). `VoicePicker.kt` lists the engine's voices and stores the chosen
+   name, but a fresh install has none. Online voice is off (Worker URL empty in `RemoteConfig`), and no
+   on-device neural engine is bundled (`speechEngine` is null). Options to verify before choosing:
+   Google Speech Services ar-XA (free, 0 MB), Piper Arabic Kareem ar_JO medium (MIT, ~60-75 MB),
+   sherpa-onnx VITS Arabic (Apache-2.0, same size class). Coqui XTTS v2 is out (non-commercial, ~1.8 GB).
