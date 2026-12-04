@@ -50,22 +50,6 @@ object Ocr {
             it.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
         }
 
-        fun page(r: PdfRenderer, index: Int): String {
-            r.openPage(index).use { p ->
-                val w = 1600
-                val h = (w.toFloat() * p.height / p.width).toInt()
-                val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                bmp.eraseColor(Color.WHITE)
-                p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                evenLight(bmp)
-                api.setImage(bmp)
-                val plain = api.getUTF8Text().orEmpty()
-                val t = try { repaired(w) ?: plain } catch (e: Throwable) { plain }
-                api.clear(); bmp.recycle()
-                return t
-            }
-        }
-
         /** One OCR pass that returns both the page text and the word boxes the page view highlights.
          *  Boxes are scaled to PDF page pixels so PageView can map them at any drawn width.
          *
@@ -139,47 +123,6 @@ object Ocr {
                 api.clear(); bmp.recycle()
                 return PageResult(text, kept)
             }
-        }
-
-        /** Rebuilds the page text word by word, repairing low-confidence Arabic words. Lines are
-         *  reordered into reading order first: on an unevenly lit page the engine reads whole
-         *  blocks out of turn, and the sentence it serves next is from the wrong part of the page. */
-        private fun repaired(renderW: Int): String? {
-            val it = api.resultIterator ?: return null
-            val W = TessBaseAPI.PageIteratorLevel.RIL_WORD
-            val L = TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE
-            val words = ArrayList<Triple<Int, String, Float>>()   // engine line, word, confidence
-            val boxes = HashMap<Int, IntArray>()           // engine line -> left, top, right, bottom
-            var line = 0
-            var first = true
-            it.begin()
-            do {
-                val w = it.getUTF8Text(W) ?: continue
-                if (!first && it.isAtBeginningOf(L)) line++
-                first = false
-                words.add(Triple(line, OcrRepair.word(ctx, w.trim(), it.confidence(W)), it.confidence(W)))
-                val b = runCatching { it.getBoundingRect(W) }.getOrNull() ?: continue
-                val u = boxes.getOrPut(line) { intArrayOf(b.left, b.top, b.right, b.bottom) }
-                u[0] = minOf(u[0], b.left); u[1] = minOf(u[1], b.top)
-                u[2] = maxOf(u[2], b.right); u[3] = maxOf(u[3], b.bottom)
-            } while (it.next(W))
-            it.delete()
-            val lines = boxes.entries.sortedBy { it.key }
-                .map { (k, u) -> k to LineOrder.Line(u[1], u[3], u[0], u[2]) }
-            val reading = LineOrder.order(lines.map { it.second }, renderW)
-            val dict = OcrRepair.dictionary(ctx)
-            val sb = StringBuilder()
-            var firstLine = true
-            for (li in reading) {
-                val engineLine = lines[li].first
-                val lineWords = words.filter { it.first == engineLine }.map { it.second to it.third }
-                if (lineWords.isEmpty()) continue
-                val joined = OcrRepair.joinSplit(lineWords, dict, { it.first }, { it.second }, { a, b, m -> m to minOf(a.second, b.second) })
-                if (!firstLine) sb.append('\n')
-                firstLine = false
-                sb.append(joined.joinToString(" ") { it.first })
-            }
-            return sb.toString()
         }
 
         /** Evens out the paper under the print before Tesseract reads it: a scanned page photographed
