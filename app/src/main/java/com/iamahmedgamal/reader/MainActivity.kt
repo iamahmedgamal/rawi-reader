@@ -243,6 +243,12 @@ class MainActivity : ComponentActivity() {
         }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(st.chapterTitle, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                // one tap back to the first sentence, for when a book resumes somewhere in the middle
+                TextButton({ Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", 0) } }) {
+                    Icon(Icons.Default.FirstPage, contentDescription = null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.from_start), style = MaterialTheme.typography.labelLarge)
+                }
                 if (st.sentCount > 0) {
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(progress = { (st.sentIdx + 1f) / st.sentCount }, Modifier.fillMaxWidth())

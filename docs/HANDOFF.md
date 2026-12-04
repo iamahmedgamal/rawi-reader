@@ -77,8 +77,9 @@ highlighted), `VoicePicker` (system TTS voices).
 - **Build paused by request (2026-12-04 14:04).** The 0.1.5 fixes are on the branch and pass their
   tests, but no APK has been built since, so `Ocr.kt`, `OcrService.kt` and `Importer.kt` have not been
   through `:app:compileReleaseKotlin` yet. First step when building resumes: compile, then package.
-- **Where reading starts.** A fresh import starts at chapter 0, sentence 0 (doc ids are random per
-  import, so an old position cannot leak into a new import). The reader also restores the saved
+- **Where reading starts.** A fresh import starts at chapter 0, sentence 0: `Store.add` writes progress
+  0:0 for every new book, and there is a "start from the beginning" button under the chapter title
+  (sends `ACTION_CHAPTER` 0). Neither has been compiled yet while the build is paused. The reader also restores the saved
   position of the last document and plays it (`openLast` -> `openDoc(play=true)` -> `store.progress`),
   which is why a book reopened mid-listen shows "Pages 1-8" with text from the middle. Front matter
   inside the first 8 pages (cover, title) is skipped now; a scanned table of contents still gets read,

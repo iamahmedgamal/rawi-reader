@@ -53,6 +53,7 @@
     <string name="voice_none">لا يوجد صوت مطابق</string>
     <string name="voice_note">الأصوات تأتي من محرك النطق في الهاتف.</string>
     <string name="voice_quality">%1$d</string>
+    <string name="from_start">من البداية</string>
     <string name="page_view">الصفحة</string>
     <string name="page_none">هذا الكتاب بلا صور صفحات</string>
 </resources>

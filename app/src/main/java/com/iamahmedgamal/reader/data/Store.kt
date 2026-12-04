@@ -20,6 +20,9 @@ class Store(private val ctx: Context) {
         File(dir, "$id.meta").writeText(
             JSONObject().put("title", title).put("n", chapters.size).put("at", System.currentTimeMillis()).toString()
         )
+        // a book just imported has not been listened to: it opens at its first sentence, whatever a
+        // leftover position with the same id would say
+        saveProgress(id, 0, 0)
         return doc
     }
 
