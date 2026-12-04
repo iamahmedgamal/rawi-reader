@@ -108,9 +108,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun importSharedText(text: String, subject: String?) {
-        val url = Regex("https?://\\S+").find(text)?.value
-        // A shared link usually comes with a headline; if the text is mostly a URL, treat it as an article.
-        if (url != null && text.length - url.length < 200) run(url_ = url) else run(text_ = text, title = subject)
+        // A shared link usually comes with a headline; ShareText decides article link or plain text.
+        when (val r = com.iamahmedgamal.reader.extract.ShareText.route(text)) {
+            is com.iamahmedgamal.reader.extract.ShareText.Route.Link -> run(url_ = r.url)
+            is com.iamahmedgamal.reader.extract.ShareText.Route.Plain -> run(text_ = r.text, title = subject)
+        }
     }
 
     private fun importUri(uri: Uri, mime: String?) = run(uri_ = uri, mime = mime)

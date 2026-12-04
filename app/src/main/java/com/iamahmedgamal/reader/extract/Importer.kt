@@ -29,6 +29,8 @@ class Importer(private val ctx: Context, private val store: Store) {
     }
 
     fun fromUrl(url: String): Doc {
+        val kind = ImportKinds.linkKind(url)
+        if (kind != ImportKind.UNSUPPORTED) return fromFileLink(url, kind)
         val html = download(url)
         val article = Readability4J(url, html).parse()
         val body = article.articleContent?.let { el ->
@@ -40,8 +42,8 @@ class Importer(private val ctx: Context, private val store: Store) {
         return store.add(title, Text.chapterize(ArabicFix.normalize(Text.clean(text)), title))
     }
 
-    fun fromUri(uri: Uri, mimeHint: String?): Doc {
-        val name = displayName(uri)
+    fun fromUri(uri: Uri, mimeHint: String?, nameHint: String? = null): Doc {
+        val name = nameHint ?: displayName(uri)
         val mime = mimeHint ?: ctx.contentResolver.getType(uri) ?: ""
         val lower = name.lowercase()
         val title = name.substringBeforeLast('.').ifBlank { "Document" }
@@ -50,7 +52,7 @@ class Importer(private val ctx: Context, private val store: Store) {
             mime.contains("epub") || lower.endsWith(".epub") -> fromEpub(uri, title)
             mime.contains("wordprocessingml") || lower.endsWith(".docx") -> fromDocx(uri, title)
             mime.startsWith("text/") || lower.endsWith(".txt") || lower.endsWith(".md") ->
-                fromText(open(uri).readBytes().toString(Charsets.UTF_8), title)
+                fromText(TextDecoding.decode(open(uri).use { it.readBytes() }), title)
             else -> throw ImportException("unsupported file type ($mime)")
         }
     }
@@ -126,32 +128,9 @@ class Importer(private val ctx: Context, private val store: Store) {
             var e = z.nextEntry
             while (e != null) { if (!e.isDirectory) files[e.name] = z.readBytes(); e = z.nextEntry }
         }
-        val container = files["META-INF/container.xml"]?.toString(Charsets.UTF_8)
-            ?: throw ImportException("not a valid EPUB")
-        val opfPath = Regex("full-path=\"([^\"]+)\"").find(container)?.groupValues?.get(1)
-            ?: throw ImportException("EPUB has no package file")
-        val opf = Jsoup.parse(files[opfPath]!!.toString(Charsets.UTF_8), "", org.jsoup.parser.Parser.xmlParser())
-        val base = opfPath.substringBeforeLast('/', "")
-        val manifest = opf.select("manifest > item").associate { it.attr("id") to it.attr("href") }
-        val bookTitle = opf.selectFirst("metadata > dc|title, metadata > title")?.text()?.takeIf { it.isNotBlank() } ?: title
-        val chapters = ArrayList<Chapter>()
-        for (ref in opf.select("spine > itemref")) {
-            val href = manifest[ref.attr("idref")] ?: continue
-            val path = java.net.URLDecoder.decode(if (base.isEmpty()) href else "$base/$href", "UTF-8")
-            val bytes = files[path] ?: continue
-            val doc = Jsoup.parse(bytes.toString(Charsets.UTF_8))
-            val text = doc.select("p, h1, h2, h3, h4, li, blockquote").joinToString("\n") { it.text() }
-            if (text.trim().length < 40) continue
-            val h = doc.selectFirst("h1, h2")?.text()?.takeIf { it.isNotBlank() }
-                ?: "${bookTitle} (${chapters.size + 1})"
-            chapters.addAll(chunkLong(h, ArabicFix.normalize(Text.clean(text))))
-        }
-        if (chapters.isEmpty()) throw ImportException("no readable text in EPUB")
-        return store.add(bookTitle, chapters)
+        val book = EpubReader.read(files, title)
+        return store.add(book.title, book.chapters)
     }
-
-    private fun chunkLong(title: String, text: String): List<Chapter> =
-        if (text.length <= 12000) listOf(Chapter(title, text)) else Text.chapterize(text, title)
 
     private fun fromDocx(uri: Uri, title: String): Doc {
         var xml: String? = null
@@ -159,20 +138,36 @@ class Importer(private val ctx: Context, private val store: Store) {
             var e = z.nextEntry
             while (e != null) { if (e.name == "word/document.xml") { xml = z.readBytes().toString(Charsets.UTF_8); break }; e = z.nextEntry }
         }
-        val x = xml ?: throw ImportException("not a valid Word file")
-        val doc = Jsoup.parse(x, "", org.jsoup.parser.Parser.xmlParser())
-        val text = doc.select("w|p").joinToString("\n") { p -> p.select("w|t").joinToString("") { it.text() } }
-        if (text.isBlank()) throw ImportException("empty document")
+        val text = DocxReader.text(xml ?: throw ImportException("not a valid Word file"))
         return store.add(title, Text.chapterize(ArabicFix.normalize(Text.clean(text)), title))
     }
 
-    private fun download(url: String): String {
+    private fun connect(url: String): HttpURLConnection {
         val c = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15000; readTimeout = 20000; instanceFollowRedirects = true
             setRequestProperty("User-Agent", "Mozilla/5.0 (Android) Reader/0.1")
             setRequestProperty("Accept-Language", "ar,en;q=0.8")
         }
         if (c.responseCode !in 200..299) throw ImportException("server answered ${c.responseCode}")
-        return c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+        return c
+    }
+
+    private fun download(url: String): String {
+        val c = connect(url)
+        val bytes = c.inputStream.use { it.readBytes() }
+        val cs = Regex("charset=([\\w-]+)", RegexOption.IGNORE_CASE).find(c.contentType.orEmpty())?.groupValues?.get(1)
+            ?.let { runCatching { java.nio.charset.Charset.forName(it) }.getOrNull() }
+        return if (cs != null) String(bytes, cs) else TextDecoding.decode(bytes)
+    }
+
+    /** A link straight to a PDF, EPUB or Word file: fetch it and import it like a picked file. */
+    private fun fromFileLink(url: String, kind: ImportKind): Doc {
+        val ext = when (kind) { ImportKind.PDF -> "pdf"; ImportKind.EPUB -> "epub"; ImportKind.DOCX -> "docx"; else -> "txt" }
+        val name = java.net.URLDecoder.decode(url.substringBefore('#').substringBefore('?').substringAfterLast('/'), "UTF-8")
+        val tmp = java.io.File(ctx.cacheDir, "link-${System.nanoTime()}.$ext")
+        try {
+            connect(url).inputStream.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+            return fromUri(Uri.fromFile(tmp), null, name.ifBlank { "link.$ext" })
+        } finally { tmp.delete() } // every importer keeps its own copy
     }
 }
