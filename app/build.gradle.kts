@@ -32,7 +32,11 @@ android {
             testProguardFiles("proguard-rules.pro")
         }
         release {
-            isMinifyEnabled = false
+            // Shrinking stays off by default so a plain release build is reproducible and fast; pass
+            // -Pminify to produce the small build that goes to a phone by message (size matters there).
+            isMinifyEnabled = project.hasProperty("minify")
+            isShrinkResources = project.hasProperty("minify")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     compileOptions {
