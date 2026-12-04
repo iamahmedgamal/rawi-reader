@@ -61,6 +61,7 @@ const say = (t) => { pout.textContent = t; };
 for (const btn of document.querySelectorAll("button[data-pdf]")) {
   btn.addEventListener("click", () => {
     pendingOp = btn.dataset.pdf;
+    ocrOp = null; // one file input serves both sections; the last click decides
     pfile.accept = pendingOp === "images" ? "image/*" : "application/pdf";
     pfile.multiple = pendingOp === "merge" || pendingOp === "images";
     pfile.value = "";
@@ -70,26 +71,28 @@ for (const btn of document.querySelectorAll("button[data-pdf]")) {
 
 pfile.addEventListener("change", async () => {
   const files = [...pfile.files];
-  if (files.length === 0 || !pendingOp) return;
+  const op = pendingOp;
+  pendingOp = null;
+  if (files.length === 0 || !op) return;
   try {
     say("جار العمل…");
     const read = (f) => f.arrayBuffer().then((b) => new Uint8Array(b));
-    if (pendingOp === "merge") {
+    if (op === "merge") {
       save(await P.merge(await Promise.all(files.map(read))), "merged.pdf");
       say("تم الدمج");
-    } else if (pendingOp === "split") {
+    } else if (op === "split") {
       const bytes = await read(files[0]);
       const rs = P.parseRanges(document.getElementById("ranges").value, await P.pageCount(bytes));
       const parts = await P.split(bytes, rs);
       parts.forEach((p, i) => save(p, `pages-${rs[i][0]}-${rs[i][1]}.pdf`));
       say(`تم التقسيم إلى ${parts.length} ملف`);
-    } else if (pendingOp === "unlock") {
+    } else if (op === "unlock") {
       save(await P.unlock(await read(files[0])), "unlocked.pdf");
       say("تم فك القفل");
-    } else if (pendingOp === "images") {
+    } else if (op === "images") {
       save(await P.imagesToPdf(await Promise.all(files.map(read))), "images.pdf");
       say("تم إنشاء PDF");
-    } else if (pendingOp === "text") {
+    } else if (op === "text") {
       const text = await extractText(await read(files[0]));
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
@@ -97,7 +100,7 @@ pfile.addEventListener("change", async () => {
       a.click();
       URL.revokeObjectURL(a.href);
       say(text.length > 0 ? `تم الاستخراج (${text.length} حرف)` : "لا توجد طبقة نص في هذا الملف");
-    } else if (pendingOp === "compress") {
+    } else if (op === "compress") {
       const bytes = await read(files[0]);
       const slim = await P.compressLight(bytes);
       save(slim, "smaller.pdf");
@@ -147,6 +150,7 @@ const ofile = document.getElementById("pfile");
 for (const btn of document.querySelectorAll("button[data-ocr]")) {
   btn.addEventListener("click", () => {
     ocrOp = btn.dataset.ocr;
+    pendingOp = null;
     ofile.accept = ocrOp === "pdf" ? "application/pdf" : "image/*";
     ofile.multiple = false;
     ofile.value = "";
@@ -155,13 +159,15 @@ for (const btn of document.querySelectorAll("button[data-ocr]")) {
 }
 
 ofile.addEventListener("change", async () => {
-  if (!ocrOp || ofile.files.length === 0) return;
+  const op = ocrOp;
+  ocrOp = null;
+  if (!op || ofile.files.length === 0) return;
   try {
     oout.textContent = "جار تحميل النموذج…";
     const T = await loadTesseract();
     const file = ofile.files[0];
     let sources;
-    if (ocrOp === "pdf") {
+    if (op === "pdf") {
       const bytes = new Uint8Array(await file.arrayBuffer());
       sources = await renderPages(bytes, 10, 2);
     } else {

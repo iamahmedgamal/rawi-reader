@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import com.googlecode.tesseract.android.TessBaseAPI
@@ -13,6 +15,7 @@ import com.iamahmedgamal.reader.extract.OcrRepair
 import com.iamahmedgamal.reader.extract.PageAlign
 import com.iamahmedgamal.reader.extract.PageFlow
 import com.iamahmedgamal.reader.extract.PageImage
+import java.io.ByteArrayInputStream
 import java.io.File
 
 /**
@@ -24,12 +27,37 @@ object OcrTool {
 
     class OcrError(message: String) : Exception(message)
 
-    /** A photo or scan (JPEG, PNG) as Arabic text. */
+    /** A photo or scan (JPEG, PNG) as Arabic text, at a size the phone can hold. */
     fun image(ctx: Context, bytes: ByteArray): String {
-        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: throw OcrError("cannot read this image")
-        val text = bitmap(ctx, bmp)
-        bmp.recycle()
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0) throw OcrError("cannot read this image")
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= 1600) sample *= 2
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+            ?: throw OcrError("cannot read this image")
+        val upright = upright(bytes, decoded)
+        val text = bitmap(ctx, upright)
+        if (upright !== decoded) decoded.recycle()
+        upright.recycle()
         return finish(ctx, listOf(text))
+    }
+
+    /** A phone photo carries its rotation in EXIF; a sideways page reads as garbage, so apply it. */
+    private fun upright(bytes: ByteArray, bmp: Bitmap): Bitmap {
+        val orientation = runCatching {
+            ExifInterface(ByteArrayInputStream(bytes)).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        val m = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
+            else -> return bmp
+        }
+        return runCatching { Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true) }.getOrDefault(bmp)
     }
 
     /** Up to [maxPages] pages of a PDF, rendered at reading resolution. */
