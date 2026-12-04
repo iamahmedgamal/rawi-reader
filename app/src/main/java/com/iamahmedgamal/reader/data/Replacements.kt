@@ -22,9 +22,15 @@ object Replacements {
         if (from.isEmpty()) null else Regex("(?<![\\p{L}\\p{M}])" + Regex.escape(from) + "(?![\\p{L}\\p{M}])") to to
     }.also { cached = it }
 
-    fun apply(ctx: Context, s: String): String {
+    fun apply(ctx: Context, s: String): String = applyRules(rules(ctx), s)
+
+    /** The active rules, for callers that apply them off the main thread. */
+    fun activeRules(ctx: Context): List<Pair<Regex, String>> = rules(ctx)
+
+    /** Pure core: the same substitution without touching the filesystem. */
+    fun applyRules(rules: List<Pair<Regex, String>>, s: String): String {
         var out = s
-        for ((re, to) in rules(ctx)) out = re.replace(out, java.util.regex.Matcher.quoteReplacement(to))
+        for ((re, to) in rules) out = re.replace(out, java.util.regex.Matcher.quoteReplacement(to))
         return out
     }
 }

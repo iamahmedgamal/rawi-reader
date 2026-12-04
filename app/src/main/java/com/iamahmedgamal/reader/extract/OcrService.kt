@@ -63,7 +63,14 @@ class OcrService : Service() {
                             for (p in next until end) {
                                 // per-page decision: use the PDF's own text where the page has it, OCR only where it does not
                                 val own = try { layer?.let { stripper.startPage = p + 1; stripper.endPage = p + 1; stripper.getText(it) } } catch (e: Throwable) { null }
-                                raw.add(if (own != null && !Ocr.looksScanned(own, 1)) ArabicFix.fix(Text.clean(own)) else engine.page(r, p))
+                                if (own != null && !Ocr.looksScanned(own, 1)) {
+                                    raw.add(ArabicFix.fix(Text.clean(own)))
+                                    store.saveBoxes(id, p + 1, emptyList()) // a text page has no boxes to highlight
+                                } else {
+                                    val pr = engine.pageAndWords(r, p)
+                                    raw.add(pr.text)
+                                    store.saveBoxes(id, p + 1, pr.words) // for the page view
+                                }
                                 Ocr.progress.value = OcrProgress(id, p + 1, total)
                                 getSystemService(NotificationManager::class.java).notify(2, note(p + 1, total))
                             }

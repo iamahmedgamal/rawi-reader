@@ -6,10 +6,6 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
-data class Chapter(val title: String, val text: String)
-data class Doc(val id: String, val title: String, val chapters: List<Chapter>)
-data class DocMeta(val id: String, val title: String, val chapterCount: Int, val createdAt: Long)
-data class Progress(val chapter: Int, val sentence: Int)
 
 /** Plain files + SharedPreferences. No database, no network, nothing paid. */
 class Store(private val ctx: Context) {
@@ -60,7 +56,7 @@ class Store(private val ctx: Context) {
 
     fun delete(id: String) {
         File(dir, "$id.json").delete(); File(dir, "$id.meta").delete()
-        prefs.edit().remove("p_$id").remove("ocr_$id").apply()
+        prefs.edit().remove("p_$id").remove("ocr_$id").remove("o_$id").remove("f_$id").apply()
         sourcePdf(id).delete()
     }
 
@@ -77,6 +73,25 @@ class Store(private val ctx: Context) {
     var lastDocId: String?
         get() = prefs.getString("last", null)
         set(v) { prefs.edit().putString("last", v).apply() }
+
+    /** When the book was last opened; the library lists the most recent first. */
+    fun openedAt(id: String): Long = prefs.getLong("o_$id", 0L)
+    fun touch(id: String) { prefs.edit().putLong("o_$id", System.currentTimeMillis()).apply() }
+
+    fun folder(id: String): String = prefs.getString("f_$id", "") ?: ""
+    fun setFolder(id: String, name: String) { prefs.edit().apply { if (name.isBlank()) remove("f_$id") else putString("f_$id", name.trim()) }.apply() }
+
+    /** 0 follows the phone, 1 light, 2 dark, 3 pure black (saves battery on OLED). */
+    var theme: Int
+        get() = prefs.getInt("theme", 0)
+        set(v) { prefs.edit().putInt("theme", v).apply() }
+
+    var voice: String?
+        get() = prefs.getString("voice", null)
+        set(v) { prefs.edit().apply { if (v == null) remove("voice") else putString("voice", v) }.apply() }
+    var favVoices: Set<String>
+        get() = prefs.getStringSet("fav_voices", emptySet()) ?: emptySet()
+        set(v) { prefs.edit().putStringSet("fav_voices", HashSet(v)).apply() }
 
     var rate: Float
         get() = prefs.getFloat("rate", 1f)

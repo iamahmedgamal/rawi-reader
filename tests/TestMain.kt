@@ -1,0 +1,180 @@
+import com.iamahmedgamal.reader.player.Bookmark
+import com.iamahmedgamal.reader.player.BookmarkCodec
+import com.iamahmedgamal.reader.data.Replacements
+import com.iamahmedgamal.reader.extract.ChapterPages
+import com.iamahmedgamal.reader.extract.Json
+import com.iamahmedgamal.reader.extract.LangSplit
+import com.iamahmedgamal.reader.extract.NumberWords
+import com.iamahmedgamal.reader.extract.PageAlign
+import com.iamahmedgamal.reader.extract.PageBoxes
+import com.iamahmedgamal.reader.extract.Paragraphs
+import com.iamahmedgamal.reader.extract.SpokenText
+import com.iamahmedgamal.reader.extract.Text
+import com.iamahmedgamal.reader.player.AudioCache
+import com.iamahmedgamal.reader.player.AudioFiles
+import com.iamahmedgamal.reader.player.PlaybackPlan
+import com.iamahmedgamal.reader.player.PositionCodec
+import com.iamahmedgamal.reader.player.Position
+import com.iamahmedgamal.reader.player.ProviderPolicy
+import com.iamahmedgamal.reader.player.ProxyClient
+import com.iamahmedgamal.reader.player.ProxyThrottle
+import com.iamahmedgamal.reader.player.Transport
+import com.iamahmedgamal.reader.player.WordTimings
+
+var failed = 0
+fun ck(name: String, cond: Boolean, extra: String = "") {
+    if (cond) println("PASS $name $extra") else { println("FAIL $name $extra"); failed++ }
+}
+
+class FakeT(var get: String?, var post: String?) : Transport {
+    val urls = ArrayList<String>()
+    val posts = ArrayList<String>()
+    override fun get(url: String): String? { urls.add(url); return get }
+    override fun post(url: String, body: String): String? { posts.add(body); return post }
+}
+
+fun main() {
+    // ---- cache keys and the Worker parity vector
+    val settings = AudioCache.settings(1f, 0f, "", "ar", "inworld-tts-2")
+    ck("settings format", settings == "rate=1.00;pitch=0.00;style=;lang=ar;model=inworld-tts-2", settings)
+    val key = AudioCache.key("ar-1", settings, "نص عربي بسيط")
+    ck("worker parity vector", key == "23467cc6879bc708f2f89e8cb5bdf13e412b475a2e06c129c571fe0d3f9f17a4", key)
+    ck("key 64 hex", key.length == 64 && key.all { it in "0123456789abcdef" })
+    ck("normalization", AudioCache.normalize("نص  عربي\nبسيط") == "نص عربي بسيط")
+    ck("punctuation", AudioCache.normalize("قال، ثم؟") == "قال, ثم?")
+    ck("harakat dropped", AudioCache.normalize("كَتَبَ") == "كتب")
+    ck("lang changes key", AudioCache.key("v", AudioCache.settings(1f, 0f, "", "ar", "m"), "t") !=
+        AudioCache.key("v", AudioCache.settings(1f, 0f, "", "arz", "m"), "t"))
+    ck("ext per provider", AudioCache.extFor("inworld") == "ogg" && AudioCache.extFor(null) == "mp3")
+    ck("ogg path", AudioFiles.path("ab12", "ogg") == "audio/ab/ab12.ogg")
+    ck("timings path", AudioFiles.timingsPath("ab12") == "audio/ab/ab12.timings.json")
+    ck("partial path", AudioFiles.partialPath("ab12", "ogg") == "audio/ab/ab12.ogg.part")
+
+    // ---- eviction
+    val sizes = listOf("a" to 600L, "b" to 600L, "c" to 600L)
+    ck("evicts oldest", AudioFiles.evict(sizes, 1200, emptySet()) == listOf("a"))
+    ck("keeps current chapter", AudioFiles.evict(sizes, 600, setOf("a")) == listOf("b", "c"))
+    ck("nothing to evict", AudioFiles.evict(sizes, 5000, emptySet()).isEmpty())
+    ck("usable size", AudioFiles.usable(2000) && !AudioFiles.usable(500))
+
+    // ---- paragraphs
+    val text = Text.sentences((1..12).joinToString(" ") { "هذه جملة رقم $it في هذا النص الطويل." }).joinToString(" ")
+    val paras = Paragraphs.split(3, text)
+    ck("paragraphs exist", paras.isNotEmpty(), "(${paras.size})")
+    ck("paragraph ids", paras.map { it.id } == paras.indices.map { "3:$it" })
+    ck("paragraph sizes", paras.all { it.text.length <= Paragraphs.TARGET_MAX + 60 }, paras.map { it.text.length }.toString())
+    ck("sentences covered once", paras.sumOf { it.sentenceCount } == Text.sentences(text).size)
+    ck("text made of sentences", paras.all { p ->
+        val mine = Text.sentences(text).subList(p.sentenceStart, p.sentenceStart + p.sentenceCount).joinToString(" ")
+        p.text == mine
+    })
+    ck("paraOf", Paragraphs.paraOf(paras, 0)?.sentenceStart == 0)
+    ck("empty chapter", Paragraphs.split(0, "   ").isEmpty())
+
+    // ---- page alignment and boxes
+    val words = listOf(
+        PageAlign.Word("هذه", 10, 20, 60, 40),
+        PageAlign.Word("جملة", 70, 20, 120, 40),
+        PageAlign.Word("رقم", 130, 20, 170, 40),
+        PageAlign.Word("٤", 180, 20, 200, 40),
+        PageAlign.Word("في", 10, 50, 40, 70),
+        PageAlign.Word("هذا", 50, 50, 90, 70),
+    )
+    val boxes = PageAlign.boxesForSentence("هذه جملة رقم ٤ في هذا", words)
+    ck("align covers all", boxes == listOf(0, 1, 2, 3, 4, 5), "$boxes")
+    ck("align skips noise", PageAlign.boxesForSentence("جملة رقم", words) == listOf(1, 2))
+    ck("align harakat tolerant", PageAlign.boxesForSentence("هَذِهِ جُمْلَة", words) == listOf(0, 1))
+    ck("align none", PageAlign.boxesForSentence("كلام مختلف تماما", words).isEmpty())
+    val round = PageBoxes.decode(PageBoxes.encode(words))
+    ck("boxes roundtrip", round == words, "$round")
+    ck("boxes tolerate junk", PageBoxes.decode("bad line\n1,2,3,4\tكلمة\n").size == 1)
+    ck("boxes empty", PageBoxes.decode("").isEmpty())
+
+    // ---- chapter pages
+    ck("range scanned", ChapterPages.range(0, 20, true) == 1..8)
+    ck("range last", ChapterPages.range(2, 20, true) == 17..20)
+    ck("range text book", ChapterPages.range(0, 20, false) == null)
+    ck("chapter of page", ChapterPages.chapterOf(9, 20, true) == 1 && ChapterPages.chapterOf(0, 20, true) == -1)
+    ck("page in chapter", ChapterPages.pageInChapter(0, 0, 10, 20) == 1)
+
+    // ---- provider policy
+    val online = ProviderPolicy.State(ProviderPolicy.Kind.ONLINE_CACHED, true)
+    val onDev = ProviderPolicy.State(ProviderPolicy.Kind.ON_DEVICE, true)
+    val sys = ProviderPolicy.State(ProviderPolicy.Kind.SYSTEM, true)
+    fun cond(net: Boolean = true, hit: Boolean = false, onlineOk: Boolean = true, metered: Boolean = false, meteredOk: Boolean = false) =
+        ProviderPolicy.Conditions(networkOk = net, cacheHit = hit, onlineAllowed = onlineOk, meteredNetwork = metered, onlineOnMeteredOk = meteredOk)
+    val ar = LangSplit.Lang.AR
+    ck("cache hit offline", ProviderPolicy.choose(ar, listOf(online, onDev, sys), cond(net = false, hit = true)).let {
+        it.kind == ProviderPolicy.Kind.ONLINE_CACHED && !it.needsNetwork && it.reason == ProviderPolicy.Reason.CACHE_HIT })
+    ck("online primary", ProviderPolicy.choose(ar, listOf(online, onDev, sys), cond()).let {
+        it.kind == ProviderPolicy.Kind.ONLINE_CACHED && it.needsNetwork })
+    ck("no network -> on-device", ProviderPolicy.choose(ar, listOf(online, onDev, sys), cond(net = false)).let {
+        it.kind == ProviderPolicy.Kind.ON_DEVICE && it.reason == ProviderPolicy.Reason.ON_DEVICE_FALLBACK })
+    ck("not allowed -> on-device", ProviderPolicy.choose(ar, listOf(online, onDev, sys), cond(onlineOk = false)).kind == ProviderPolicy.Kind.ON_DEVICE)
+    ck("metered blocked", ProviderPolicy.choose(ar, listOf(online, onDev, sys), cond(metered = true)).kind == ProviderPolicy.Kind.ON_DEVICE)
+    ck("metered allowed", ProviderPolicy.choose(ar, listOf(online, onDev, sys), cond(metered = true, meteredOk = true)).kind == ProviderPolicy.Kind.ONLINE_CACHED)
+    ck("online not ready", ProviderPolicy.choose(ar, listOf(ProviderPolicy.State(ProviderPolicy.Kind.ONLINE_CACHED, false), onDev, sys), cond()).kind == ProviderPolicy.Kind.ON_DEVICE)
+    ck("nothing ready -> system", ProviderPolicy.choose(ar, listOf(ProviderPolicy.State(ProviderPolicy.Kind.ONLINE_CACHED, false), ProviderPolicy.State(ProviderPolicy.Kind.ON_DEVICE, false), sys), cond(net = false)).kind == ProviderPolicy.Kind.SYSTEM)
+    ck("on-device cannot read", ProviderPolicy.choose(ar, listOf(online, ProviderPolicy.State(ProviderPolicy.Kind.ON_DEVICE, true, covers = false), sys), cond(net = false)).let {
+        it.kind == ProviderPolicy.Kind.SYSTEM && it.reason == ProviderPolicy.Reason.ON_DEVICE_CANNOT_READ })
+    ck("cooldown blocks retry", !ProviderPolicy.retryOnline(1_000L, 30_000L))
+    ck("cooldown passes", ProviderPolicy.retryOnline(1_000L, 70_000L))
+    ck("no failure retries", ProviderPolicy.retryOnline(null, 0L))
+
+    // ---- playback plan
+    val plan = PlaybackPlan.plan(paras, emptySet(), 0)
+    ck("plan fetches current first", plan.mustFetchFirst == paras[0].id && !plan.readyToPlay)
+    ck("plan prefetch window", plan.prefetch.size == minOf(3, paras.size - 1), "${plan.prefetch.size} of ${paras.size}")
+    val hit = PlaybackPlan.plan(paras, setOf(paras[0].id), 0)
+    ck("plan plays cached", hit.readyToPlay && hit.steps.first().action == PlaybackPlan.Action.PLAY_CACHED)
+    ck("window for 90s", PlaybackPlan.windowFor(90) == 4)
+    ck("empty plan", PlaybackPlan.plan(emptyList(), emptySet(), 0).current == null)
+
+    // ---- throttle
+    ck("ms spacing", ProxyThrottle.spacingMs(ProxyThrottle.Provider.MICROSOFT) == 1200L)
+    ck("gemini spacing", ProxyThrottle.spacingMs(ProxyThrottle.Provider.GEMINI) == 20_000L)
+    ck("backoff ladder", (1..4).map { ProxyThrottle.backoffMs(it) } == listOf(1000L, 2000L, 4000L, 8000L))
+    ck("backoff ends", ProxyThrottle.backoffMs(5) == null)
+    ck("switch after three", ProxyThrottle.switchProviderAfter(3) && !ProxyThrottle.switchProviderAfter(2))
+    ck("cache healthy 80", ProxyThrottle.cacheHealthy(80, 20) && !ProxyThrottle.cacheHealthy(79, 21))
+
+    // ---- position and bookmarks
+    val pos = Position(2, 5, 1, 0, 100, 1000, language = "ar")
+    ck("position roundtrip", PositionCodec.decode(PositionCodec.encode(pos)) == pos, PositionCodec.encode(pos))
+    ck("v1 position decodes", PositionCodec.decode("3:7") == Position(3, 7))
+    val bms = listOf(Bookmark(1, 2, "بداية"), Bookmark(3, 4))
+    ck("bookmarks roundtrip", BookmarkCodec.decode(BookmarkCodec.encode(bms)) == bms)
+
+    // ---- worker client
+    val t = FakeT("""{"book":"b","page":1,"paragraphs":[{"id":"1:0","key":"k","ext":"ogg","present":true}]}""", null)
+    ck("manifest parsed", ProxyClient.manifest(t, "https://w/", "b", 1) == listOf(ProxyClient.ParaStatus("1:0", true)))
+    ck("manifest url", t.urls[0] == "https://w/manifest?book=b&page=1", t.urls[0])
+    val t2 = FakeT(null, """{"results":[{"id":"1:0","key":"kk","ext":"ogg","status":"generated"}]}""")
+    val res = ProxyClient.enqueue(t2, "https://w", "b", 1, "Youssef", settings, listOf("1:0" to "نص"), "inworld")
+    ck("enqueue parsed", res == listOf(ProxyClient.EnqueueResult("1:0", "generated", "kk", "ogg")), "$res")
+    ck("provider in body", t2.posts[0].contains("\"provider\":\"inworld\""))
+    ck("escaped body", ProxyClient.enqueueBody("b", 0, "v", "s", listOf("i" to "قال \"لي\"")).contains("\\\""))
+    ck("timings url", ProxyClient.timingsUrl("https://w/", "Youssef", "kk") == "https://w/timings?voice=Youssef&key=kk")
+    ck("json escape", Json.escape("a\"b\nc") == "a\\\"b\\nc", Json.escape("a\"b\nc"))
+    ck("json parse", Json.parse("""{"a":[1,true,"x"]}""")?.obj()?.get("a")?.arr()?.size == 3)
+
+    // ---- word timings
+    val wt = WordTimings.parse("""{"words":["نص","عربي"],"starts":[0,210],"ends":[200,480]}""")
+    ck("timings parse", wt?.size == 2 && wt[1].startMs == 210)
+    ck("timings index", wt != null && WordTimings.indexAt(wt, 250) == 1 && WordTimings.indexAt(wt, 0) == 0)
+    ck("timings garbage", WordTimings.parse("<html>") == null)
+
+    // ---- text pipeline
+    ck("numbers spelled", NumberWords.shouldSpell("صفحة 12") && !NumberWords.shouldSpell("plain english text"))
+    ck("number words", NumberWords.apply("عندي 3 كتب").contains("ثلاثة"), NumberWords.apply("عندي 3 كتب"))
+    ck("egyptian numbers", NumberWords.apply("عندي 2 كتب", egyNumbers = true).contains("اتنين"))
+    val rules = listOf(Regex("\\bمحمد\\b") to "مَحَمَّد")
+    ck("replacements pure", Replacements.applyRules(rules, "محمد هنا") == "مَحَمَّد هنا")
+    ck("spoken pipeline", SpokenText.finalize("جملة 5", rules, null, dialect = com.iamahmedgamal.reader.extract.PronDict.Dialect.MSA, egyNumbers = false).contains("خمسة"))
+    val runs = LangSplit.runs("hello مرحبا")
+    ck("lang split", runs.map { it.lang }.contains(LangSplit.Lang.AR), "$runs")
+    ck("sentences", Text.sentences("جملة أولى. جملة ثانية!").size == 2)
+
+    println(if (failed == 0) "ALL PASS" else "FAILURES: $failed")
+    if (failed > 0) kotlin.system.exitProcess(1)
+}

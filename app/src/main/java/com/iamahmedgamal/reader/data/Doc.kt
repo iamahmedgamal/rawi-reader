@@ -1,0 +1,7 @@
+package com.iamahmedgamal.reader.data
+
+/** The stored shape of a book: a title and its chapters. Pure, so the pipeline can be tested off-device. */
+data class Chapter(val title: String, val text: String)
+data class Doc(val id: String, val title: String, val chapters: List<Chapter>)
+data class DocMeta(val id: String, val title: String, val chapterCount: Int, val createdAt: Long)
+data class Progress(val chapter: Int, val sentence: Int)

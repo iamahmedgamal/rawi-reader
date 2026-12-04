@@ -31,11 +31,13 @@ object NumberWords {
             val g = groups[i]; if (g == 0) continue
             if (i == 0) { parts.add(below1000(g)); continue }
             val s = scales[i - 1]
+            val last = g % 100
             parts.add(when {
                 g == 1 -> s[0]
                 g == 2 -> s[1]
-                g in 3..10 -> below1000(g) + " " + s[2]
-                else -> below1000(g) + " " + s[3]
+                last in 3..10 -> below1000(g) + " " + s[2]
+                last >= 11 -> below1000(g) + " " + s[3]
+                else -> below1000(g) + " " + s[0]   // 100, 200, 301, 302...: counted noun stays singular
             })
         }
         return parts.joinToString(" و")
@@ -46,8 +48,30 @@ object NumberWords {
     private val timeRx = Regex("(?<![0-9٠-٩])([01]?[0-9]|2[0-3])[:٫]([0-5][0-9])(?![0-9٠-٩])")
     private val rx = Regex("([0-9٠-٩]+)(?:[.٫,]([0-9٠-٩]+))?\\s?([%٪])?")
 
+    /** True when the sentence holds digits or is Arabic: only then is spelling numbers worth it. */
+    fun shouldSpell(s: String): Boolean = Text.arabicRatio(s) > 0.3 || s.any { it in digitsMap }
+
+    /** Egyptian colloquial forms, applied to the standard spelling when the user asks for them. */
+    private val egy = listOf(
+        "اثنان" to "اتنين", "اثنين" to "اتنين", "مائتان" to "ميتين", "مئتان" to "ميتين",
+        "مائة" to "ميت", "ثلاثمائة" to "تلتمية", "أربعمائة" to "ربعمية", "خمسمائة" to "خمسمية",
+        "ستمائة" to "ستمية", "سبعمائة" to "سبعمية", "ثمانمائة" to "تمنمية", "تسعمائة" to "تسعمية",
+        "ألفان" to "ألفين", "مليونان" to "مليونين", "ملياران" to "مليارين",
+    )
+
+    private fun egyptian(s: String): String {
+        var out = s
+        for ((a, b) in egy) out = out.replace(a, b)
+        return out
+    }
+
     /** Replaces every number in an Arabic sentence with its words. Numbers too long to spell are left alone. */
-    fun apply(s: String): String = rx.replace(timeRx.replace(ascii(s)) { t ->
+    fun apply(s: String, egyNumbers: Boolean = false): String {
+        val spelled = applyStandard(s)
+        return if (egyNumbers) egyptian(spelled) else spelled
+    }
+
+    private fun applyStandard(s: String): String = rx.replace(timeRx.replace(ascii(s)) { t ->
         val h = spell(t.groupValues[1].toLong()); val m = t.groupValues[2].toInt()
         when (m) { 0 -> h; 15 -> "$h والربع"; 30 -> "$h والنصف"; else -> "$h و${spell(m.toLong())} دقيقة" }
     }) { m ->

@@ -33,6 +33,7 @@ object Reader {
     const val ACTION_CHAPTER = "reader.CHAPTER"
     const val ACTION_RATE = "reader.RATE"
     const val ACTION_TIMER = "reader.TIMER"
+    const val ACTION_VOICE = "reader.VOICE"
     const val ACTION_STOP = "reader.STOP"
     const val ACTION_REFIX = "reader.REFIX"
 

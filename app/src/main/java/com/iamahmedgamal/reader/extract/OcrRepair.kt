@@ -33,9 +33,11 @@ object OcrRepair {
     }
 
     /** Returns the repaired word, or the same word when confident, valid or unfixable. */
-    fun word(ctx: Context, w: String, conf: Float): String {
+    fun word(ctx: Context, w: String, conf: Float): String = word(w, conf, dict(ctx))
+
+    /** Pure core, testable without Android: same rules, dictionary passed in. */
+    fun word(w: String, conf: Float, d: Map<String, Int>): String {
         if (!arWord.matches(w) || w.length < 3) return w
-        val d = dict(ctx)
         if (w in d) return w
         // Alif maqsura (ى) printed where ya (ي) belongs: mid-word it never occurs; at the end only fix when the ya form is a known word
         if (w.contains('\u0649')) {
