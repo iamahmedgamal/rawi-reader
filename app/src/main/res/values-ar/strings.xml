@@ -27,6 +27,7 @@
     <string name="play">تشغيل</string>
     <string name="pause">إيقاف مؤقت</string>
     <string name="stop">إنهاء</string>
+    <string name="delete_ask">تحذف \"%1$s\"؟ النص والصفحات ومكانك في الكتاب هيتمسحوا.</string>
     <string name="next">التالي</string>
     <string name="previous">السابق</string>
 <string name="pages_range">صفحات %1$d-%2$d</string>

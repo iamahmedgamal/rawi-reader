@@ -43,6 +43,12 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties     # platform 35, build-
 # app
 gradle :app:compileDebugKotlin      # fast check
 gradle :app:assembleDebug           # real packaging check
+# installable APK for a phone (release is unsigned by default, so sign with the throwaway test key)
+gradle :app:assembleRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease
+apksigner sign --ks app/keys/test.jks --ks-pass pass:testpass123 --key-pass pass:testpass123 --ks-key-alias test \
+  --out app/build/outputs/apk/release/rawi-0.1-debug-signed.apk app/build/outputs/apk/release/app-release-unsigned.apk
+# 2026-12-05: 45,051,367 bytes (43 MiB), versionName 0.1.0 versionCode 1, signer CN=Reader Test, minSdk 24, targetSdk 35
+# lintVital has to be skipped here: it alone runs past the 2-minute command limit on this 1 GB box
 # pure logic suite (no Android device needed)
 kotlinc <module files> AndroidStubs.kt tests/TestMain.kt -include-runtime -d t.jar && java -jar t.jar
 # page rules and the chapter loop, against real Tesseract output from the samples in /tmp
@@ -250,6 +256,7 @@ Started 2026-12-04 night (lane G). What exists so far, all local and tested:
   cleaned pages and every body line kept. OCR output can be copied or saved as .txt.
 
 ## Review passes
+- Review pass 4 (UI, no device): deleting a book was one tap with no undo, which throws away the imported text, the OCR word boxes and the reading position; it now asks first, naming the book, in English and Arabic. The play/pause button, the control that matters most, had no accessibility label; it now announces play or pause. Everything else checked and already right: all 96 strings exist in both `values` and `values-ar` with none empty, every other icon button carries a label, the library has an empty state, and the sleep timer and voice controls are plain labelled buttons rather than unlabelled sliders.
 - Playback review pass 3 (no device): the playback notification now carries a Stop action (the shade could pause but not close the book) and shows where the reader is, chapter n of m and sentence k of j, so progress is readable without opening the app. Strings added in both English and Arabic.
 - Playback review pass 2 (no device): `ReadingService` now pauses when headphones are unplugged (`ACTION_AUDIO_BECOMING_NOISY`, receiver registered not-exported and unregistered in `onDestroy`), so the book does not start reading out loud on a bus; and a `START_STICKY` restart with no intent and no document loaded calls `stopSelf()` instead of leaving an idle notification in the shade forever.
 - Playback review pass (no device): two device-only bugs fixed in `ReadingService`. (1) With `queueAhead` the next sentence starts speaking before the engine reports the previous one done, so the word highlight was pointing into the sentence that had already been read; `onStart` now adopts the utterance that is actually speaking. (2) A phone call (`AUDIOFOCUS_LOSS_TRANSIENT`) paused playback but kept the partial wake lock held for up to six hours; it is released on the loss and re-acquired on `AUDIOFOCUS_GAIN`. Checked and already correct: manifest has `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK`, `POST_NOTIFICATIONS`, the service declares `foregroundServiceType="mediaPlayback"`, `MediaButtonReceiver` is registered, the notification channel is `IMPORTANCE_LOW` with prev/play/next, `POST_NOTIFICATIONS` is requested on 13+, and `setLanguage` reports `LANG_MISSING_DATA`/`LANG_NOT_SUPPORTED` into `voiceMissing`.

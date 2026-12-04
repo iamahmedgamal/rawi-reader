@@ -153,6 +153,7 @@ class MainActivity : ComponentActivity() {
     fun App() {
         var dialog by remember { mutableStateOf<String?>(null) }
         var rep by remember { mutableStateOf<String?>(null) }
+        var pendingDelete by remember { mutableStateOf<DocMeta?>(null) }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) importUri(uri, null)
         }
@@ -169,6 +170,12 @@ class MainActivity : ComponentActivity() {
             text = { OutlinedTextField(rep!!, { rep = it }, Modifier.fillMaxWidth().heightIn(min = 160.dp), placeholder = { Text(stringResource(R.string.replacements_hint)) }) },
             confirmButton = { TextButton({ com.iamahmedgamal.reader.data.Replacements.save(this@MainActivity, rep!!); rep = null }) { Text(stringResource(R.string.save)) } },
             dismissButton = { TextButton({ rep = null }) { Text(stringResource(R.string.cancel)) } })
+        // deleting a book throws away its text, its OCR boxes and its place; one stray tap must not do that
+        pendingDelete?.let { d -> AlertDialog(onDismissRequest = { pendingDelete = null },
+            title = { Text(stringResource(R.string.delete)) },
+            text = { Text(stringResource(R.string.delete_ask, d.title)) },
+            confirmButton = { TextButton({ store.delete(d.id); docs = store.list(); pendingDelete = null }) { Text(stringResource(R.string.delete)) } },
+            dismissButton = { TextButton({ pendingDelete = null }) { Text(stringResource(R.string.cancel)) } }) }
         Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.library)) },
             actions = {
                 IconButton({ startActivity(Intent(this@MainActivity, com.iamahmedgamal.reader.tools.ToolsActivity::class.java)) }) { Icon(Icons.Default.Build, stringResource(R.string.tools_title)) }
@@ -195,7 +202,7 @@ class MainActivity : ComponentActivity() {
                         ListItem(
                             headlineContent = { Text(d.title, maxLines = 2) },
                             supportingContent = { Text(stringResource(R.string.chapter_of, p.chapter + 1, d.chapterCount)) },
-                            trailingContent = { IconButton({ store.delete(d.id); docs = store.list() }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } },
+                            trailingContent = { IconButton({ pendingDelete = d }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } },
                             modifier = Modifier.clickable { Reader.open(this@MainActivity, d.id, play = true); screen = "reader" }
                         )
                         HorizontalDivider()
@@ -300,7 +307,8 @@ class MainActivity : ComponentActivity() {
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ Reader.send(this@MainActivity, Reader.ACTION_PREV) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, stringResource(R.string.previous), Modifier.size(36.dp)) }
                     FilledIconButton({ Reader.send(this@MainActivity, Reader.ACTION_TOGGLE) }, Modifier.size(72.dp)) {
-                        Icon(if (st.playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, Modifier.size(44.dp)) }
+                        Icon(if (st.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            stringResource(if (st.playing) R.string.pause else R.string.play), Modifier.size(44.dp)) }
                     IconButton({ Reader.send(this@MainActivity, Reader.ACTION_NEXT) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, stringResource(R.string.next), Modifier.size(36.dp)) }
                 }
             }
