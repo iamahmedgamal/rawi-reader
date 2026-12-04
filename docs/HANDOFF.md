@@ -81,7 +81,12 @@ highlighted), `VoicePicker` (system TTS voices).
    sentence. Word timings from cached online audio are parsed and served but not yet used by the
    service, because cached-audio playback is not wired into it yet.
 4. `PLAY.md` release steps are stale if they still mention Actions.
-5. The online voice is inert until remote settings name the Worker (`voiceWorkerUrl` in the remote
+5. **`ProviderPolicy` and `ProxyThrottle` are tested but not consulted by the service yet.** The
+   service uses the simple rule: cached clip on disk -> play it, otherwise the system voice. That is
+   the right rule while the online voice is off; when it is switched on, the policy (network, metered,
+   cooldown, on-device coverage) has to be connected at the same place, or a dead Worker will turn
+   every sentence into a timeout.
+6. The online voice is inert until remote settings name the Worker (`voiceWorkerUrl` in the remote
    config JSON, empty today). With it set, the service downloads the current paragraph and the next
    two off the main thread, then plays them; without it, nothing leaves the phone and the system
    voice reads everything. There is no dashboard section publishing that URL yet.
