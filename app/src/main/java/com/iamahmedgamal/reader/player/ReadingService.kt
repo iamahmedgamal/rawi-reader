@@ -67,6 +67,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private var clipWord = -1
     private var clipFailedFor = -1
     private var fetching = false
+    private var onlineFailures = 0
+    private var lastOnlineFailureMs: Long? = null
     private val ocrPoll = object : Runnable {
         override fun run() {
             if (!playing || !waitingForOcr) return
@@ -392,6 +394,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
      */
     private fun prefetchAround(sentence: Int) {
         if (fetching) return
+        // a dead or spent online voice backs off (1, 2, 4... up to 15 min) instead of one attempt per sentence
+        if (!ProviderPolicy.retryOnlineAfter(onlineFailures, lastOnlineFailureMs, System.currentTimeMillis())) return
         val url = runCatching { RemoteConfig(this).current().voiceWorkerUrl }.getOrDefault("")
         if (url.isBlank()) return
         val v = store.voice ?: return
@@ -403,7 +407,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val settings = settingsFor(sentence)
         fetching = true
         Thread {
-            runCatching {
+            val res = runCatching {
                 val root = cacheRoot()
                 ClipFetcher(
                     baseUrl = url,
@@ -415,8 +419,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                     exists = { rel -> File(root, rel).let { it.isFile && AudioFiles.usable(it.length()) } },
                     provider = "inworld",
                 ).fetch(d.id, chIdx + 1, batch)
+            }.getOrNull()
+            val blocked = res == null || (res.isNotEmpty() && res.none { it.stored } && res.any { ClipFetcher.isBlocked(it.reason) })
+            main.post {
+                fetching = false
+                if (blocked) { onlineFailures++; lastOnlineFailureMs = System.currentTimeMillis() } else onlineFailures = 0
             }
-            main.post { fetching = false }
         }.start()
     }
 

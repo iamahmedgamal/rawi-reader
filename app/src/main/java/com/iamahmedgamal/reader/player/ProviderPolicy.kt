@@ -31,11 +31,14 @@ object ProviderPolicy {
         /** Mobile data: online voices may be restricted to Wi-Fi by the user. */
         val meteredNetwork: Boolean = false,
         val onlineOnMeteredOk: Boolean = false,
+        /** Every online provider's free daily quota is spent (see ProxyThrottle.nextProvider). */
+        val onlineQuotaExhausted: Boolean = false,
     )
 
     enum class Reason {
         CACHE_HIT, ONLINE_PRIMARY, ONLINE_NOT_ALLOWED, NO_NETWORK, METERED_BLOCKED,
         ONLINE_NOT_READY, ON_DEVICE_FALLBACK, ON_DEVICE_CANNOT_READ, SYSTEM_LAST_RESORT,
+        QUOTA_EXHAUSTED,
     }
 
     data class Decision(val kind: Kind, val needsNetwork: Boolean, val reason: Reason)
@@ -57,6 +60,7 @@ object ProviderPolicy {
         val onlineBlocker = when {
             !c.onlineAllowed -> Reason.ONLINE_NOT_ALLOWED
             !c.networkOk -> Reason.NO_NETWORK
+            c.onlineQuotaExhausted -> Reason.QUOTA_EXHAUSTED
             c.meteredNetwork && !c.onlineOnMeteredOk -> Reason.METERED_BLOCKED
             online?.ready != true -> Reason.ONLINE_NOT_READY
             else -> null
@@ -86,5 +90,28 @@ object ProviderPolicy {
     fun retryOnline(lastFailureAtMs: Long?, nowMs: Long, cooldownMs: Long = 60_000L): Boolean {
         if (lastFailureAtMs == null) return true
         return nowMs - lastFailureAtMs >= cooldownMs
+    }
+
+    /**
+     * Cooldown that grows with consecutive failures: 1, 2, 4, 8 minutes, capped at 15. A flat minute
+     * was fine for one hiccup but hammers a dead endpoint all evening. [failures] 0 means none.
+     */
+    fun cooldownMs(failures: Int): Long {
+        if (failures <= 0) return 0L
+        val minutes = 1L shl (failures - 1).coerceAtMost(4)
+        return minOf(minutes, 15L) * 60_000L
+    }
+
+    /** Same as [retryOnline] but with the growing cooldown for [failures] in a row. */
+    fun retryOnlineAfter(failures: Int, lastFailureAtMs: Long?, nowMs: Long): Boolean {
+        if (failures <= 0 || lastFailureAtMs == null) return true
+        return nowMs - lastFailureAtMs >= cooldownMs(failures)
+    }
+
+    /** Maps the extractor's language to the engine's; OTHER is read by nobody but system TTS. */
+    fun engineCoversLang(engine: SpeechEngine?, lang: LangSplit.Lang): Boolean = when (lang) {
+        LangSplit.Lang.AR -> engine?.covers(LangSplit2.AR) == true
+        LangSplit.Lang.LATIN -> engine?.covers(LangSplit2.LATIN) == true
+        LangSplit.Lang.OTHER -> false
     }
 }

@@ -78,4 +78,30 @@ class ClipFetcher(
         if (body.isBlank() || WordTimings.parse(body) == null) return
         write(AudioFiles.timingsPath(key), body.toByteArray(Charsets.UTF_8))
     }
+
+    /**
+     * Fetch a longer run of paragraphs in Worker-sized batches of [maxPerCall]. Stops at the first
+     * batch where the Worker is unreachable or rate limiting, so a dead or spent endpoint costs one
+     * request instead of one per batch. Results keep paragraph order.
+     */
+    fun fetchAhead(book: String, page: Int, paras: List<Paragraphs.Para>, maxParas: Int = 15): List<Result> {
+        val out = ArrayList<Result>()
+        for (batch in paras.take(maxParas).chunked(maxPerCall)) {
+            val got = fetch(book, page, batch)
+            out.addAll(got)
+            if (got.isNotEmpty() && got.none { it.stored } && got.any { isBlocked(it.reason) }) break
+        }
+        return out
+    }
+
+    companion object {
+        // word starts only: "generated" contains "rate" and must not count
+        private val BLOCKED = Regex("""\b(rate|quota|throttl|429)""")
+
+        /** Reasons that mean "stop asking for now": unreachable, rate limited or quota spent. */
+        fun isBlocked(reason: String): Boolean {
+            val r = reason.lowercase()
+            return r == "worker unreachable" || BLOCKED.containsMatchIn(r)
+        }
+    }
 }
