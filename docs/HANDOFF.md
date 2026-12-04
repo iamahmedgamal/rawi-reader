@@ -167,3 +167,23 @@ Short, ordered list of things no amount of local building can prove:
 6. **A long session**: thirty minutes with the screen off, audio focus changes, and the sleep timer.
 7. **Cache size on a real device** after a few chapters, and that eviction never deletes the chapter
    being read.
+
+### Watermark rule vs repeated real content (found 2026-12-04 evening, measured, NOT fixed yet)
+
+A mixed-content synthetic book (/tmp/mix: 10 pages, running header, body, per-page footnote) through
+the real service path shows two edges of `PageFlow.dropWatermarks`:
+
+1. **It eats repeated real content.** A cluster is any short line (<= 80 chars) seen on >= 4 pages
+   of an 8-page batch, whatever it says. The footnote "هامش: ملاحظة المؤلف عن صفحة رقم N في هذا
+   الكتاب." survives OCR on all 10 pages but is dropped on 8 of them (the last batch of 2 pages
+   never reaches the 3-page minimum, so pages 9-10 keep it). Short body sentences repeated across
+   pages are also dropped (one sentence lost on each of pages 4, 5, 6 of the synthetic book).
+2. **It misses furniture in small batches.** The running header is dropped in the 8-page batch but
+   read aloud on pages 9-10, so the last short chapter of a book keeps its headers.
+
+Direction, unimplemented: a cluster that is mostly known Arabic words is content, not furniture -
+the garbled footers this rule was built for read as non-words (نانا, لآلا) or Latin junk. Gate the
+cluster drop on a dictionary check (the full `ar_freq` list via `OcrRepair`, which needs the dict
+threaded into `PageFlow`, or `OcrScore.common`, which is pure but thin: it scores the footnote 40%
+known, the header 0%, the footer junk ~20%). Measure on every fixture set before shipping: the
+12-page and 40-page books must keep their zero-real-words-lost property and their footer dropping.
