@@ -15,7 +15,7 @@ record. Read this first if you are picking the project up cold.
 | Packaging (debug variant) | NOT checked here | the debug variant runs the shrinker and needs more than this box's 1 GB of RAM |
 | Sleep timer, resume, library rules | works as logic, NOT on a device | `tests/PhaseOneCheck.kt` 29 checks: `SleepTimer` (minutes, end of chapter, fires once, mode replacement), `Library` (order, continue reading, folders, resume clamp). Wired into `ReadingService`/`openDoc` |
 | Import routing and formats | works as logic, NOT on a device | `tests/ImportCheck.kt` 42 checks: file kind, link kind (a link to a .pdf/.epub/.docx is fetched as a file, not read as an article), share-sheet text routing (headline + link, tracking params, trailing punctuation), text decoding (UTF-8, BOM, UTF-16, Windows-1256 Arabic .txt, which used to come out as replacement characters), EPUB (spine order, URL-encoded paths, fragments, long chapters), DOCX (run spacing, tabs, line breaks) |
-| Page rules (watermark, Latin noise, page joins, front matter, punctuation junk) | works | `tests/PageFlowTest.kt`, 32 checks green; measured on real Tesseract output in `tests/OcrSampleCheck.kt` |
+| Page rules (watermark, Latin noise, page joins, front matter, punctuation junk) | works | `tests/PageFlowTest.kt`, 35 checks green; measured on real Tesseract output in `tests/OcrSampleCheck.kt` |
 | Page lighting before OCR | works, measured | `PageImage`: word error 39.9% -> 11.8% on 12 degraded page images, unchanged (1.2%) on clean ones; `tests/PageImageCheck.kt` |
 | OCR line order | works, measured | `LineOrder`: blocks on unevenly lit pages came back read out of turn; sorting lines by position takes degraded pages from 11.6% word errors to 4.7%, clean pages unchanged at 1.3%, a two-column page (clean and degraded) keeps its right column first. Wired into `Ocr.Engine.page`/`pageAndWords`; `tests/LineOrderCheck.kt` |
 | OCR split words | works, measured | `OcrRepair.joinSplit`: a word broken in two by the engine is rejoined from the dictionary; degraded pages 4.7% -> 3.7%, clean pages untouched (no pair merged); `tests/OcrJoinCheck.kt` |
@@ -170,30 +170,32 @@ Short, ordered list of things no amount of local building can prove:
 7. **Cache size on a real device** after a few chapters, and that eviction never deletes the chapter
    being read.
 
-### Watermark rule vs repeated real content (found 2026-12-04 evening, measured, NOT fixed yet)
+### Watermark rule vs repeated real content (found 2026-12-04 evening, FIXED same night)
 
-A mixed-content synthetic book (/tmp/mix: 10 pages, running header, body, per-page footnote) through
-the real service path shows two edges of `PageFlow.dropWatermarks`:
+A mixed-content synthetic book (`tests/fixtures/mixed`: 10 pages, running header, body, per-page
+footnote) through the real service path showed two edges of `PageFlow.dropWatermarks`: it ate the
+repeated footnote, and it kept the running header in the last short batch of pages.
 
-1. **It eats repeated real content.** A cluster is any short line (<= 80 chars) seen on >= 4 pages
-   of an 8-page batch, whatever it says. The footnote "هامش: ملاحظة المؤلف عن صفحة رقم N في هذا
-   الكتاب." survives OCR on all 10 pages but is dropped on 8 of them (the last batch of 2 pages
-   never reaches the 3-page minimum, so pages 9-10 keep it). Short body sentences repeated across
-   pages are also dropped (one sentence lost on each of pages 4, 5, 6 of the synthetic book).
-2. **It misses furniture in small batches.** The running header is dropped in the 8-page batch but
-   read aloud on pages 9-10, so the last short chapter of a book keeps its headers.
+Fix: `dropWatermarks(pages, knownWords)` takes the shipped `ar_freq` dictionary (keyed via
+`PageFlow.key`, loaded by `tests/Known.kt` in the harnesses and by `Ocr`/`OcrService`/`Importer`
+in the app). A recurring short line is rescued (kept as content) only when ALL of these hold:
 
-Direction, unimplemented: a cluster that is mostly known Arabic words is content, not furniture -
-the garbled footers this rule was built for read as non-words (نانا, لآلا) or Latin junk. Gate the
-cluster drop on a dictionary check (the full `ar_freq` list via `OcrRepair`, which needs the dict
-threaded into `PageFlow`, or `OcrScore.common`, which is pure but thin: it scores the footnote 40%
-known, the header 0%, the footer junk ~20%). Measure on every fixture set before shipping: the
-12-page and 40-page books must keep their zero-real-words-lost property and their footer dropping.
+1. it sits below the top edge of the page (`where >= 2`; a repeated line at the top is a running
+   header and is never rescued),
+2. the dictionary is present,
+3. it has at least 3 DISTINCT known words of 3+ letters, and at least half its tokens are known.
 
-**Parked (2026-12-04 21:09):** the dictionary gate for the watermark rule. A first attempt (optional
-`knownWords` set on `PageFlow.dropWatermarks`, wired through Ocr/OcrService/Importer) did not rescue
-the footnote cluster even though 9 of its 10 words are in the dictionary; `rescued()` returned false
-for reasons not yet found. Work-in-progress diff kept outside the repo; tree reverted to c4fd911.
+The distinct-words rule is what keeps junk out: the garbled footer "لا نانا نا نان نان..." is full
+of the 3-letter dictionary word "نان" repeated, and a first version of the gate rescued it for
+exactly that reason. Two real bugs hid behind it: a local class member named `lines` shadowed the
+enclosing function's `lines`, so `rescued()` read the wrong list; and the first rescue rule counted
+repetitions of one word as real words.
+
+Measured after the fix, every suite green: ChapterFlowCheck clean + degraded ALL PASS;
+BookScaleCheck big + big-degraded ALL PASS (zero real words lost, no watermark survives);
+HighlightCheck big 99%, big-degraded 100%, clean 100%, degraded 98%; the mixed book keeps its
+footnote on all 10 pages and drops the header on all 10. `tests/PageFlowTest.kt` (35 checks)
+covers the footnote rescue, the header non-rescue, and the junk-footer non-rescue.
 
 ## Planned: tools layer (scope decision, Ahmed 2026-12-04 21:06)
 The audio reader and a PDF/image/Arabic-text tools suite (merge, split, compress, unlock, PDF to

@@ -31,7 +31,7 @@ fun main(args: Array<String>) {
     var next = 0
     while (next < pages.size) {
         val end = minOf(next + perChapter, pages.size)
-        var batch = PageFlow.dropWatermarks(pages.subList(next, end))
+        var batch = PageFlow.dropWatermarks(pages.subList(next, end), Known.words)
         if (next == 0) batch = PageFlow.dropFrontMatter(batch)
         val text = PageFlow.joinPages(batch.map { PageFlow.cleanOcr(it) })
         val (done, rest) = PageFlow.splitTrailing(if (carry.isBlank()) text else "$carry $text")
@@ -56,7 +56,7 @@ fun main(args: Array<String>) {
     check("no empty chapter", chapters.none { it.isBlank() || it == "." })
 
     // nothing of the book's own words may go missing on the way through
-    val kept = PageFlow.dropWatermarks(pages).map { PageFlow.cleanOcr(it) }
+    val kept = PageFlow.dropWatermarks(pages, Known.words).map { PageFlow.cleanOcr(it) }
     val sourceWords = kept.joinToString(" ").split(Regex("\\s+")).filter { it.isNotEmpty() }.toMutableList()
     val outWords = all.split(Regex("\\s+")).filter { it.isNotEmpty() }
     var lost = 0

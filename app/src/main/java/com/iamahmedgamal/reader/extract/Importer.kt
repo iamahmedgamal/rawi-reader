@@ -101,8 +101,9 @@ class Importer(private val ctx: Context, private val store: Store) {
                 pageTexts.add(stripper.getText(d))
             }
             // running headers/footers (first or last lines repeating on 3+ pages) and bare page-number lines
+            val knownWords = OcrRepair.dictionary(ctx).keys.mapTo(HashSet()) { PageFlow.key(it) }
             val raw = StringBuilder()
-            for (t in Ocr.dropWatermarks(pageTexts)) raw.append(Ocr.dropPageLines(t)).append("\n\n")
+            for (t in Ocr.dropWatermarks(pageTexts, knownWords)) raw.append(Ocr.dropPageLines(t)).append("\n\n")
             val fixed = ArabicFix.fix(Text.clean(raw.toString()))
             return store.add(title, Text.chapterize(joinWrappedLines(fixed), title), id)
         }

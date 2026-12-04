@@ -111,6 +111,28 @@ fun main() {
             "وفي سنة ١٩٩٦ كتب أول صفحة\nثم في سنة ١٩٩٧ أغلق الدفتر"))
     ck("contents skipped before chapter one", PageFlow.dropFrontMatter(listOf(cover, contents, prose)).first() == prose)
 
+    // ---- a repeated footnote is content, a repeated header is furniture (dictionary rescue)
+    val dict = Known.words
+    val footPages = (1..5).map { i ->
+        "هامش ثابت في أعلى كل صفحة من صفحات هذا الكتاب\n" +
+            "بدأ الرجل يومه مبكرا في اليوم رقم $i وجلس أمام النافذة ينظر إلى الشارع وهو يفكر في أمره\n" +
+            "وكان الضوء يتسلل من بين الستائر فيملأ الغرفة على مهل ثم رن الهاتف مرة واحدة فلم يرد له $i\n" +
+            "وفي المساء قرأ صفحتين من الكتاب ثم أغلق دفتره ونام نوما هادئا حتى الصباح رقم $i\n" +
+            "هامش: ملاحظة المؤلف عن هذا الموضع من الكتاب"
+    }
+    val rescued = PageFlow.dropWatermarks(footPages, dict)
+    ck("repeated footnote rescued by dictionary", rescued.all { it.contains("ملاحظة المؤلف") }, rescued[0])
+    ck("repeated header never rescued", rescued.none { it.contains("أعلى كل صفحة") })
+
+    // a garbled footer full of one repeated dictionary fragment stays dropped even with the dictionary on
+    val junkPages = (1..5).map { i ->
+        "بدأ الرجل يومه مبكرا في اليوم رقم $i وجلس أمام النافذة ينظر إلى الشارع وهو يفكر في أمره\n" +
+            "وكان الضوء يتسلل من بين الستائر فيملأ الغرفة على مهل ثم رن الهاتف مرة واحدة فلم يرد له $i\n" +
+            "لا نانا نا نان نان نا نان نانا.نا"
+    }
+    val junkKept = PageFlow.dropWatermarks(junkPages, dict)
+    ck("junk footer not rescued by dictionary", junkKept.none { it.contains("نان") }, junkKept[0])
+
     println(if (failed == 0) "ALL PASS" else "$failed FAILED")
     if (failed > 0) kotlin.system.exitProcess(1)
 }

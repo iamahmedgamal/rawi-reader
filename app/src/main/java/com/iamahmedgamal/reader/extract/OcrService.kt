@@ -45,6 +45,8 @@ class OcrService : Service() {
 
     private fun work() {
         val store = Store(this)
+        // dictionary for the watermark rule's real-words rescue; keyed the way PageFlow keys line words
+        val knownWords = OcrRepair.dictionary(this).keys.mapTo(HashSet()) { PageFlow.key(it) }
         Ocr.Engine(this).use { engine ->
             for (id in store.pendingOcr()) {
                 val pdf = store.sourcePdf(id)
@@ -78,7 +80,7 @@ class OcrService : Service() {
                             // drop the watermark and running footer first; the front-matter check needs
                             // the page's own line structure, which cleaning joins into one flow, so it
                             // runs before cleaning, and only on the first batch
-                            var pages = Ocr.dropRepeatedEdges(raw)
+                            var pages = Ocr.dropRepeatedEdges(raw, knownWords)
                             if (next == 0) pages = PageFlow.dropFrontMatter(pages)
                             val text = PageFlow.joinPages(pages.map { Ocr.clean(it) })
                             // a sentence still unfinished at the end of the batch continues in the next chapter

@@ -78,13 +78,29 @@ object PageFlow {
      *
      * Any position is considered, not only the first and last lines: a rotated watermark often lands
      * mid-page, and a footer sometimes sits above the last body line.
+     *
+     * The recurrence rule also fires on real content when a book repeats a short line (a footnote
+     * with fixed wording, a refrain). When [knownWords] (a dictionary keyed like [key]) is given, a
+     * recurring line at the bottom or middle of the page whose words are mostly known is kept: the
+     * garbled footers this rule exists for read as non-words or junk. The top edge never rescues:
+     * a short line repeated there is a running header.
      */
-    fun dropWatermarks(pages: List<String>): List<String> {
+    fun dropWatermarks(pages: List<String>, knownWords: Set<String> = emptySet()): List<String> {
         if (pages.isEmpty()) return pages
         val lines = pages.map { pg -> pg.lines().map { it.trim() }.filter { it.isNotEmpty() } }
         val need = maxOf(3, (pages.size * 2 + 4) / 5)
         // a cluster keeps every reading of the line it has seen, so one bad reading cannot split it
-        class Cluster(val where: Int) { val lines = ArrayList<List<String>>(); val pagesSeen = HashSet<Int>() }
+        class Cluster(val where: Int) {
+            val readings = ArrayList<List<String>>(); val pagesSeen = HashSet<Int>()
+            fun rescued(dict: Set<String>): Boolean =
+                where >= 2 && dict.isNotEmpty() &&
+                    readings.any { toks ->
+                        // junk footers are full of short dictionary hits (لا, نا); real lines have several real words of 3+ letters
+                        // and junk repeats one fragment (نان نان نان), where real text has different words
+                        val real = toks.filter { it.length >= 3 && it in dict }
+                        real.toSet().size >= 3 && real.size * 2 >= toks.size
+                    }
+        }
         val clusters = ArrayList<Cluster>()
         val perPage = ArrayList<MutableList<Cluster?>>()
         for ((pi, ls) in lines.withIndex()) {
@@ -93,9 +109,9 @@ object PageFlow {
                 val toks = if (l.length <= EDGE_MAX) lineTokens(l) else emptyList()
                 if (toks.isEmpty()) { row.add(null); continue }
                 val where = positionClass(li, ls.size)
-                val hit = clusters.firstOrNull { c -> c.where == where && c.lines.any { sameLine(it, toks) } }
+                val hit = clusters.firstOrNull { c -> c.where == where && c.readings.any { sameLine(it, toks) } }
                     ?: Cluster(where).also { clusters.add(it) }
-                if (hit.lines.size < 12) hit.lines.add(toks)
+                if (hit.readings.size < 12) hit.readings.add(toks)
                 hit.pagesSeen.add(pi)
                 row.add(hit)
             }
@@ -104,7 +120,7 @@ object PageFlow {
         return lines.mapIndexed { pi, ls ->
             ls.filterIndexed { li, l ->
                 val c = perPage[pi][li]
-                !(isWatermarkLine(l) || (c != null && c.pagesSeen.size >= need))
+                !(isWatermarkLine(l) || (c != null && c.pagesSeen.size >= need && !c.rescued(knownWords)))
             }.joinToString("\n")
         }
     }
