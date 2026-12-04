@@ -185,7 +185,19 @@ ofile.addEventListener("change", async () => {
     // across pages: running headers, footers and watermarks go; real repeated prose stays
     const cleaned = sources.length > 1 ? dropWatermarks(pages.map((ls) => ls.join("\n")), known) : pages.map((ls) => ls.join("\n"));
     oout.textContent = cleaned.filter((t) => t !== "").join("\n\n") || "(لا نص)";
+    document.getElementById("oactions").style.display = "flex";
   } catch (e) {
     oout.textContent = "فشل: " + (e.message || e);
   }
+});
+
+document.getElementById("ocopy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(oout.textContent); } catch (e) { /* clipboard blocked: the text is selectable anyway */ }
+});
+document.getElementById("osave").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([oout.textContent], { type: "text/plain;charset=utf-8" }));
+  a.download = "ocr.txt";
+  a.click();
+  URL.revokeObjectURL(a.href);
 });

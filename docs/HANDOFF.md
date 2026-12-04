@@ -237,3 +237,6 @@ Started 2026-12-04 night (lane G). What exists so far, all local and tested:
   user-password unlock stays out of the browser scope.
   Browser OCR measured (docs/OCR-BROWSER.md): Tesseract.js 5.1.1, 0.00 % WER clean, 2.56 %
   degraded (one garbage line dropped), ~2 s per page - on par with the on-device engine.
+  Multi-page scans: the app's watermark rules ported (`web/js/ocr-pages.js`) over the app's own
+  36k-word list; on a 3-page scanned PDF in Chrome the running header was gone from all three
+  cleaned pages and every body line kept. OCR output can be copied or saved as .txt.
