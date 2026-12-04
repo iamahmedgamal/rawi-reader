@@ -8,7 +8,7 @@ record. Read this first if you are picking the project up cold.
 | Thing | State | How it was checked |
 | --- | --- | --- |
 | Pure logic (extraction, alignment, text pipeline, audio keys, playback plan, position) | works | `tests/TestMain.kt`, every assertion green |
-| Audio cache Worker (routes, caps, timings) | works | `node --test worker/test.mjs`, 24 tests green, mock storage |
+| Audio cache Worker (routes, caps, timings, per-user daily cap) | works | `node --test worker/test.mjs`, 31 tests green, mock storage |
 | Whole app module | compiles | local Gradle + Android SDK 35 + JDK 17, `:app:compileReleaseKotlin` (the debug variant OOMs on this box) |
 | Anything on a real phone | NOT checked | no device or emulator run since the rebuild |
 | Packaging (release APK, resources, dex) | works | `:app:assembleRelease` builds a 45 MB APK; re-checked after the page-view work |
@@ -142,11 +142,11 @@ book word lost.
    service, because cached-audio playback is not wired into it yet.
 4. ~~`PLAY.md` release steps are stale if they still mention Actions.~~ Checked 2026-12-04: no
    Actions or CI mentions left in `PLAY.md`.
-5. **`ProviderPolicy` and `ProxyThrottle` are tested but not consulted by the service yet.** The
-   service uses the simple rule: cached clip on disk -> play it, otherwise the system voice. That is
-   the right rule while the online voice is off; when it is switched on, the policy (network, metered,
-   cooldown, on-device coverage) has to be connected at the same place, or a dead Worker will turn
-   every sentence into a timeout.
+5. **`ProviderPolicy` and `ProxyThrottle` are consulted by the service since the lane F merge, but only
+   in the simple cached-or-system-voice regime** (the online voice is still off, item 6): `speakCurrent`
+   picks its source through `ProviderPolicy.sourceFor` and honors its backoff, and the Worker enforces a
+   per-user daily cap next to the global one. Still unwired: on-device coverage as an input to the policy
+   (lane F continues this).
 6. The online voice is inert until remote settings name the Worker (`voiceWorkerUrl` in the remote
    config JSON, empty today). With it set, the service downloads the current paragraph and the next
    two off the main thread, then plays them; without it, nothing leaves the phone and the system
@@ -200,5 +200,21 @@ covers the footnote rescue, the header non-rescue, and the junk-footer non-rescu
 ## Planned: tools layer (scope decision, Ahmed 2026-12-04 21:06)
 The audio reader and a PDF/image/Arabic-text tools suite (merge, split, compress, unlock, PDF to
 text, Arabic OCR, image tools, text tools) will live in ONE app and ONE website, local processing
-only, free libraries only. Not started; the reader comes first. Keep `extract/` (PDF open, OCR,
+only, free libraries only. Keep `extract/` (PDF open, OCR,
 import) free of reader-specific state so a tools layer can reuse it.
+
+Started 2026-12-04 night (lane G). What exists so far, all local and tested:
+
+- `tools/TextTools.kt` (pure): remove tashkeel (tatweel optional), normalize alef/yaa, digits
+  both ways (Latin, Arabic-Indic, Persian), number to Arabic words (reuses `extract/NumberWords`),
+  Hijri <-> Gregorian (tabular arithmetic calendar, can differ a day from Umalqura, the screen must
+  say so). `tests/ToolsCheck.kt` 21 checks green, including 1089 date round trips.
+- `tools/PdfTools.kt` on pdfbox-android (already a dependency, Apache-2.0): merge, split by page
+  ranges, unlock (empty-user-password and real password), text layer extraction (visual-order
+  Arabic repaired via `ArabicFix`), images to A4 PDF, compress-light (re-deflates raw content
+  streams, strips metadata; images are NOT re-encoded). Written against the aliases in
+  `tools/PdfEngine.kt` so the same code compiles on JVM PDFBox in `tests/PdfToolsCheck.kt`
+  (22 checks green; fat-stream fixture 1.36 MB -> 4.6 KB). Release compile green against
+  pdfbox-android.
+- Not yet: the Compose screens for these tools, Arabic OCR as a standalone tool, and the website
+  itself. Website scope one-pager awaiting Ahmed's approval: `docs/TOOLS-WEBSITE-PLAN.md`.
