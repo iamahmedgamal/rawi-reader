@@ -91,4 +91,7 @@
     <string name="tools_failed">Failed: %1$s</string>
     <string name="tools_size">%1$d KB → %2$d KB</string>
     <string name="tools_working">Working…</string>
+    <string name="tools_ocr">Arabic OCR</string>
+    <string name="tools_ocr_image">Scan an image</string>
+    <string name="tools_ocr_pdf">Scan a PDF (first 20 pages)</string>
 </resources>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title id="title">راوي للأدوات</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 16px; line-height: 1.7; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2em; }
+  textarea, input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; margin-top: 4px; }
+  textarea { min-height: 110px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid #888; background: none; cursor: pointer; }
+  button:active { transform: scale(0.98); }
+  .out { white-space: pre-wrap; border: 1px dashed #888; border-radius: 8px; padding: 8px; min-height: 1.5em; }
+  .note { font-size: 0.8rem; opacity: 0.7; }
+  .ymd { display: flex; gap: 8px; } .ymd label { flex: 1; }
+  footer { margin-top: 3em; font-size: 0.8rem; opacity: 0.6; }
+</style>
+</head>
+<body>
+  <h1 id="brand">راوي للأدوات</h1>
+  <p class="note">كل شيء يعمل على جهازك. لا يُرفع أي ملف أو نص إلى أي خادم.</p>
+
+  <h2>نص عربي</h2>
+  <textarea id="tin" placeholder="اكتب أو الصق النص هنا"></textarea>
+  <div class="row">
+    <button data-op="tashkeel">إزالة التشكيل</button>
+    <button data-op="tatweel">بلا تطويل</button>
+    <button data-op="normalize">توحيد الألف والياء</button>
+    <button data-op="east">أرقام إلى ٠١٢٣</button>
+    <button data-op="west">أرقام إلى 123</button>
+    <button data-op="words">الرقم كلمات</button>
+  </div>
+  <div class="out" id="tout"></div>
+
+  <h2>التواريخ (هجري)</h2>
+  <div class="ymd">
+    <label>السنة<input id="dy" inputmode="numeric"></label>
+    <label>الشهر<input id="dm" inputmode="numeric"></label>
+    <label>اليوم<input id="dd" inputmode="numeric"></label>
+  </div>
+  <div class="row">
+    <button id="tohijri">إلى هجري</button>
+    <button id="togreg">إلى ميلادي</button>
+  </div>
+  <div class="out" id="dout"></div>
+  <p class="note">تقويم حسابي: قد يختلف يوما عن التقويم الرسمي (أم القرى).</p>
+
+  <footer id="foot"></footer>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

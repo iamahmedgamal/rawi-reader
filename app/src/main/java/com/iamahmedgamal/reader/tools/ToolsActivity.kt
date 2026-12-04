@@ -56,10 +56,13 @@ class ToolsActivity : ComponentActivity() {
                     "text" -> TextToolsScreen()
                     "dates" -> DatesScreen()
                     "pdf" -> PdfScreen()
+                    "ocr" -> OcrScreen()
                     else -> {
                         FilledTonalButton({ screen = "text" }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.tools_text)) }
                         Spacer(Modifier.height(8.dp))
                         FilledTonalButton({ screen = "pdf" }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.tools_pdf)) }
+                        Spacer(Modifier.height(8.dp))
+                        FilledTonalButton({ screen = "ocr" }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.tools_ocr)) }
                         Spacer(Modifier.height(8.dp))
                         FilledTonalButton({ screen = "dates" }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.tools_dates)) }
                     }
@@ -129,6 +132,57 @@ class ToolsActivity : ComponentActivity() {
         Spacer(Modifier.height(8.dp))
         SelectionContainer { Text(result, style = MaterialTheme.typography.titleMedium) }
         Text(stringResource(R.string.tools_hijri_note), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp))
+    }
+
+    @Composable
+    fun OcrScreen() {
+        val ctx = LocalContext.current
+        val scope = rememberCoroutineScope()
+        var status by remember { mutableStateOf<String?>(null) }
+        var busy by remember { mutableStateOf(false) }
+        var outText by remember { mutableStateOf<String?>(null) }
+
+        fun read(uri: Uri): ByteArray = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw OcrTool.OcrError("cannot read this file")
+
+        fun run(job: () -> Unit) {
+            busy = true; status = null; outText = null
+            scope.launch(Dispatchers.IO) {
+                try { job() } catch (e: Exception) {
+                    status = ctx.getString(R.string.tools_failed, e.message ?: e.javaClass.simpleName)
+                }
+                busy = false
+            }
+        }
+
+        val txtSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+            val t = outText
+            if (uri != null && t != null) scope.launch(Dispatchers.IO) {
+                ctx.contentResolver.openOutputStream(uri)?.use { it.write(t.toByteArray()) }
+                status = ctx.getString(R.string.tools_saved)
+            }
+        }
+        val imagePick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) run { outText = OcrTool.image(ctx, read(uri)) }
+        }
+        val pdfPick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) run { outText = OcrTool.pdf(ctx, read(uri)) }
+        }
+
+        if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(R.string.tools_working)) }
+        status?.let { Text(it, Modifier.padding(vertical = 4.dp)) }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton({ imagePick.launch(arrayOf("image/*")) }, Modifier.fillMaxWidth(), enabled = !busy) {
+                Text(stringResource(R.string.tools_ocr_image) + " — " + stringResource(R.string.tools_pick_images)) }
+            FilledTonalButton({ pdfPick.launch(arrayOf("application/pdf")) }, Modifier.fillMaxWidth(), enabled = !busy) {
+                Text(stringResource(R.string.tools_ocr_pdf) + " — " + stringResource(R.string.tools_pick_pdf)) }
+        }
+        outText?.let { t ->
+            Spacer(Modifier.height(12.dp))
+            Button({ txtSaver.launch("ocr.txt") }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.tools_save)) }
+            Spacer(Modifier.height(8.dp))
+            SelectionContainer { Text(t.take(6000), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium) }
+        }
     }
 
     @Composable
