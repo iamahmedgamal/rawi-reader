@@ -175,6 +175,16 @@ fun main() {
     ck("lang split", runs.map { it.lang }.contains(LangSplit.Lang.AR), "$runs")
     ck("sentences", Text.sentences("جملة أولى. جملة ثانية!").size == 2)
 
+    // ---- chapter to page mapping (drives the page view)
+    val cp = com.iamahmedgamal.reader.extract.ChapterPages
+    ck("page range ch0", cp.range(0, 20, true) == 1..8, "${cp.range(0, 20, true)}")
+    ck("page range last", cp.range(2, 20, true) == 17..20, "${cp.range(2, 20, true)}")
+    ck("page range text book", cp.range(0, 20, false) == null)
+    ck("chapter of page", cp.chapterOf(9, 20, true) == 1 && cp.chapterOf(0, 20, true) == -1)
+    ck("page in chapter start", cp.pageInChapter(0, 0, 40, 20) == 1, "${cp.pageInChapter(0, 0, 40, 20)}")
+    ck("page in chapter end", cp.pageInChapter(0, 39, 40, 20) == 8, "${cp.pageInChapter(0, 39, 40, 20)}")
+    ck("page in chapter clamps", cp.pageInChapter(2, 0, 40, 20) == 17, "${cp.pageInChapter(2, 0, 40, 20)}")
+
     // ---- OCR scoring
     val qPlain = com.iamahmedgamal.reader.extract.OcrScore.quality("كان الرجل يجلس في البيت الطريق")
     val qHarakat = com.iamahmedgamal.reader.extract.OcrScore.quality("كَانَ الرَّجُلُ يَجْلِسُ فِي البَيْتِ الطَّرِيقُ")
