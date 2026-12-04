@@ -18,7 +18,7 @@ record. Read this first if you are picking the project up cold.
 | OCR line order | works, measured | `LineOrder`: blocks on unevenly lit pages came back read out of turn; sorting lines by position takes degraded pages from 11.6% word errors to 4.7%, clean pages unchanged at 1.3%, a two-column page (clean and degraded) keeps its right column first. Wired into `Ocr.Engine.page`/`pageAndWords`; `tests/LineOrderCheck.kt` |
 | OCR split words | works, measured | `OcrRepair.joinSplit`: a word broken in two by the engine is rejoined from the dictionary; degraded pages 4.7% -> 3.7%, clean pages untouched (no pair merged); `tests/OcrJoinCheck.kt` |
 | OCR ياء ending | works, measured | a final يا read with an extra hamza (خاليا as خالياء) drops the hamza at low read confidence; degraded pages 3.7% -> 2.7%, no fires on clean pages; `tests/OcrJoinCheck.kt` |
-| Reading text of a whole scanned book, chapter by chapter | works on a synthetic 12-page scan | `tests/ChapterFlowCheck.kt`: 2 chapters, the sentence cut at the page 8/9 boundary carried into chapter 2 and finished there, zero words of the book lost, paragraphs 144-237 chars |
+| Reading text of a whole scanned book, chapter by chapter | works on a synthetic 12-page scan | `tests/ChapterFlowCheck.kt`: 2 chapters, the sentence cut at the page 8/9 boundary carried into chapter 2 and finished there, zero words of the book lost, paragraphs 144-237 chars. The same loop over the phone-photo-quality OCR of the same pages (`tests/fixtures/degraded`) also passes every check |
 | OCR scoring and repair | measured on synthetic pages | `tests/FixtureCheck.kt` with the shipped dictionary, numbers in docs/OCR-FIXTURES.md |
 | OCR quality on real books | NOT re-checked | the six test PDFs are not reachable from here; see docs/OCR-FIXTURES.md |
 
@@ -109,8 +109,14 @@ joining and the ياء fix. What is left:
 1. "و وعد"-type pairs: a conjunction و read as its own confident word next to a real word. A merge
    rule gated on low confidence refused every fire (both fragments read at 93-95), and ungated it
    would glue a genuinely standalone و in real books. Left out on purpose.
-2. One dropped line fragment ("فقراها مرتين" came back as "فقر"). Needs a look at the TSV to see
-   whether the confidence filter threw the rest away.
+2. One dropped line fragment ("فقراها مرتين" came back as "فقر"). Checked the TSV: Tesseract itself
+   never emitted the rest of the words, at 87 confidence on the fragment, so no app-side filter or
+   repair can recover them. One case in the 406-word sample; left as engine loss.
+
+The whole-phone-photo path is verified end to end: the degraded OCR of the twelve sample pages is
+committed at `tests/fixtures/degraded/`, and `java -jar cf.jar tests/fixtures/degraded` runs the full
+chapter loop over it - two chapters, the carried sentence intact across the page 8/9 boundary, no
+book word lost.
 
 ## Open items
 

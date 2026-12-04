@@ -11,6 +11,10 @@ import java.io.File
  * The loop below mirrors OcrService.work() step for step (batch of 8 pages, watermarks, clean, join,
  * carry the unfinished sentence). It is a replica because OcrService needs Android to run; if the two
  * ever drift, this file is wrong, so keep it next to the service.
+ *
+ * Pass a directory to run the same loop over the degraded book: `java -jar cf.jar tests/fixtures/degraded`
+ * runs the phone-photo-quality OCR of the same twelve pages (lighting-corrected, line-ordered,
+ * split words rejoined) and every check passes there too.
  */
 var bad = 0
 fun check(name: String, cond: Boolean, extra: String = "") {
