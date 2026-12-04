@@ -25,6 +25,26 @@ object ChapterPages {
         return (page - 1) / perChapter
     }
 
+    /**
+     * The page a sentence sits on when chapters are not fixed blocks: [starts] holds the first page of
+     * every chapter (1-based, 0 where unknown). The sentence's progress through its chapter picks the page
+     * inside [start, nextStart-1]. Returns null when the chapter's own start is unknown, which the reader
+     * shows as "no page for this sentence" instead of a wrong page.
+     */
+    fun pageFromStarts(starts: List<Int>, chapter: Int, sentenceIndex: Int, sentenceCount: Int, pageCount: Int): Int? {
+        if (chapter < 0 || chapter >= starts.size) return null
+        val start = starts[chapter]
+        if (start <= 0 || pageCount <= 0) return null
+        val next = starts.drop(chapter + 1).firstOrNull { it > start } ?: (pageCount + 1)
+        val last = (next - 1).coerceAtMost(pageCount)
+        if (last < start) return null
+        val span = last - start + 1
+        if (sentenceCount <= 0) return start
+        val frac = sentenceIndex.toFloat() / sentenceCount
+        val offset = (frac * span).toInt().coerceIn(0, span - 1)
+        return (start + offset).coerceIn(start, last)
+    }
+
     /** The page a sentence most likely sits on inside a chapter: proportional to progress in it. */
     fun pageInChapter(chapter: Int, sentenceIndex: Int, sentenceCount: Int, pageCount: Int, perChapter: Int = PAGES_PER_CHAPTER): Int? {
         val r = range(chapter, pageCount, true, perChapter) ?: return null

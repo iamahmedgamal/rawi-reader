@@ -54,5 +54,22 @@ fun main() {
     // empty book
     ck("no pages means no chapters", Chaptering.of(emptyList(), 8, ::rangeTitle).isEmpty())
 
+
+    // ---- the page view after a heading split ----
+    // chapters start on pages 1, 9 and 21 of a 40-page book
+    val starts = listOf(1, 9, 21)
+    val p1 = com.iamahmedgamal.reader.extract.ChapterPages.pageFromStarts(starts, 0, 0, 10, 40)
+    ck("first sentence of the first chapter is on its first page", p1 == 1, "got $p1")
+    val pLast = com.iamahmedgamal.reader.extract.ChapterPages.pageFromStarts(starts, 0, 9, 10, 40)
+    ck("last sentence of the first chapter stays inside it", pLast == 8, "got $pLast")
+    val p2 = com.iamahmedgamal.reader.extract.ChapterPages.pageFromStarts(starts, 1, 0, 5, 40)
+    ck("second chapter starts on page 9", p2 == 9, "got $p2")
+    val p3 = com.iamahmedgamal.reader.extract.ChapterPages.pageFromStarts(starts, 2, 0, 4, 40)
+    ck("last chapter starts on page 21", p3 == 21, "got $p3")
+    val p3end = com.iamahmedgamal.reader.extract.ChapterPages.pageFromStarts(starts, 2, 3, 4, 40)
+    ck("last chapter ends near the end of the book", p3end != null && p3end >= 36 && p3end <= 40, "got $p3end")
+    ck("an unknown chapter start gives no page", com.iamahmedgamal.reader.extract.ChapterPages.pageFromStarts(listOf(0, 0), 0, 0, 4, 40) == null)
+    ck("a chapter index past the end gives no page", com.iamahmedgamal.reader.extract.ChapterPages.pageFromStarts(starts, 5, 0, 4, 40) == null)
+
     println(if (bad == 0) "ALL PASS" else "$bad FAILED")
 }

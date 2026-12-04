@@ -15,7 +15,7 @@ class Store(private val ctx: Context) {
     fun add(title: String, chapters: List<Chapter>, id: String = UUID.randomUUID().toString().take(12)): Doc {
         val doc = Doc(id, title, chapters)
         val arr = JSONArray()
-        chapters.forEach { arr.put(JSONObject().put("t", it.title).put("x", it.text)) }
+        chapters.forEach { arr.put(JSONObject().put("t", it.title).put("x", it.text).put("p", it.pageStart)) }
         File(dir, "$id.json").writeText(JSONObject().put("title", title).put("chapters", arr).toString())
         File(dir, "$id.meta").writeText(
             JSONObject().put("title", title).put("n", chapters.size).put("at", System.currentTimeMillis()).toString()
@@ -65,9 +65,56 @@ class Store(private val ctx: Context) {
         val j = JSONObject(File(dir, "$id.json").readText())
         val a = j.getJSONArray("chapters")
         Doc(id, j.getString("title"), (0 until a.length()).map {
-            Chapter(a.getJSONObject(it).getString("t"), a.getJSONObject(it).getString("x"))
+            Chapter(a.getJSONObject(it).getString("t"), a.getJSONObject(it).getString("x"), a.getJSONObject(it).optInt("p", 0))
         })
     }.getOrNull()
+
+    /** Drops the placeholder chapters a scanned import starts with, before the real ones are written. */
+    @Synchronized fun clearChapters(id: String) { writeChapters(id, emptyList()) }
+
+    /** Appends chapters as the OCR reads the book, keeping the ones already written. */
+    @Synchronized fun appendChapters(id: String, more: List<Chapter>) {
+        if (more.isEmpty()) return
+        writeChapters(id, (load(id)?.chapters ?: emptyList()) + more)
+    }
+
+    private fun writeChapters(id: String, chapters: List<Chapter>) {
+        runCatching {
+            val f = File(dir, "$id.json")
+            val j = JSONObject(f.readText())
+            val arr = JSONArray()
+            chapters.forEach { arr.put(JSONObject().put("t", it.title).put("x", it.text).put("p", it.pageStart)) }
+            j.put("chapters", arr)
+            f.writeText(j.toString())
+            File(dir, "$id.meta").writeText(
+                JSONObject().put("title", j.getString("title")).put("n", chapters.size)
+                    .put("at", File(dir, "$id.meta").let { m -> runCatching { JSONObject(m.readText()).getLong("at") }.getOrDefault(System.currentTimeMillis()) })
+                    .toString()
+            )
+        }
+    }
+
+    /** One page's cleaned OCR text, kept so the chapters can be rebuilt without reading the scan again. */
+    fun savePageText(id: String, page: Int, text: String) {
+        runCatching {
+            val d = File(File(dir, "pages").apply { mkdirs() }, id).apply { mkdirs() }
+            File(d, "$page.txt").writeText(text)
+        }
+    }
+
+    fun pageTexts(id: String): List<String> {
+        val d = File(File(dir, "pages"), id)
+        val files = d.listFiles() ?: return emptyList()
+        return files.filter { it.name.endsWith(".txt") }
+            .sortedBy { it.nameWithoutExtension.toIntOrNull() ?: Int.MAX_VALUE }
+            .map { runCatching { it.readText() }.getOrDefault("") }
+    }
+
+    /** Size of the scan kept for this book, in bytes; 0 when there is none. */
+    fun scanBytes(id: String): Long = sourcePdf(id).let { if (it.isFile) it.length() else 0L }
+
+    /** "Delete the scan, keep the text": drops the PDF only, the chapters and word boxes stay. */
+    fun dropScan(id: String): Boolean = runCatching { sourcePdf(id).delete() }.getOrDefault(false)
 
     fun delete(id: String) {
         File(dir, "$id.json").delete(); File(dir, "$id.meta").delete()

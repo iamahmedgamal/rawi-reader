@@ -58,7 +58,6 @@ class OcrService : Service() {
                         val total = r.pageCount
                         var next = store.ocrNext(id) ?: 0
                         var anyText = false
-                        var carry = ""
                         var lastChapter = -1
                         while (next < total) {
                             val end = minOf(next + Ocr.PAGES_PER_CHAPTER, total)
@@ -81,23 +80,25 @@ class OcrService : Service() {
                             // the page's own line structure, which cleaning joins into one flow, so it
                             // runs before cleaning, and only on the first batch
                             var pages = Ocr.dropRepeatedEdges(raw, knownWords)
-                            if (next == 0) pages = PageFlow.dropFrontMatter(pages)
-                            val text = PageFlow.joinPages(pages.map { Ocr.clean(it) })
-                            // a sentence still unfinished at the end of the batch continues in the next chapter
-                            val (done, rest) = PageFlow.splitTrailing(if (carry.isBlank()) text else carry + " " + text)
-                            carry = rest
-                            val body = done.trim()
-                            if (body.isNotBlank()) anyText = true
-                            val ch = next / Ocr.PAGES_PER_CHAPTER
-                            lastChapter = ch
-                            // a page range with no text (blank/cover) still needs a speakable placeholder so playback moves on
-                            store.updateChapter(id, ch, body.ifBlank { "." })
+                            if (next == 0) {
+                                pages = PageFlow.dropFrontMatter(pages)
+                                // the placeholder blocks the import created give way to the real chapters
+                                store.clearChapters(id)
+                            }
+                            val cleaned = pages.map { Ocr.clean(it) }
+                            cleaned.forEachIndexed { i, t -> store.savePageText(id, next + i + 1, t) }
+                            if (cleaned.any { it.isNotBlank() }) anyText = true
+                            // real chapters where the scan has headings (الفصل/الباب/الجزء), fixed blocks where it
+                            // has none; every chapter keeps its first page so the page view still finds its way
+                            val splits = Chaptering.of(cleaned, Ocr.PAGES_PER_CHAPTER) { a, b ->
+                                getString(R.string.pages_range, next + a, next + b)
+                            }
+                            store.appendChapters(id, splits.map {
+                                com.iamahmedgamal.reader.data.Chapter(it.title, it.text.trim().ifBlank { "." }, it.pageStart + next)
+                            })
+                            lastChapter = store.load(id)?.chapters?.lastIndex ?: -1
                             next = end
                             store.setOcrNext(id, if (next >= total) null else next)
-                        }
-                        if (carry.isNotBlank() && lastChapter >= 0) {
-                            val prev = store.load(id)?.chapters?.getOrNull(lastChapter)?.text.orEmpty().trim()
-                            store.updateChapter(id, lastChapter, (if (prev.isBlank() || prev == ".") carry else "$prev $carry").trim())
                         }
                         if (!anyText && (store.ocrNext(id) ?: 0) == 0 && total > 0 && store.load(id)?.chapters?.all { it.text.trim().let { t -> t.isEmpty() || t == "." } } == true) store.updateChapter(id, 0, getString(R.string.ocr_no_text))
                     }

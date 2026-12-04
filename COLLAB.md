@@ -20,6 +20,13 @@ background playback, the sleep timer.** Concretely: `player/` (`ReadingService.k
 `Ocr.kt`, `OcrService.kt`, `PageFlow.kt`, `PageImage.kt`, `Chaptering.kt`, `Text.kt`), `data/Store.kt`,
 `build.gradle.kts`, the manifest, signing, and everything under `tests/` that covers those.
 
+**Engine actions the UI lane can call (2026-12-05).** A scanned book keeps its PDF now, because the
+page view reads it. The engine exposes two calls so the UI can be honest about the cost:
+`Store.scanBytes(id)` (bytes the kept scan takes, 0 when there is none) and `Store.dropScan(id)` (deletes
+only the PDF, keeps the chapters and the word boxes). What the UI lane is asked to do with them: show the
+scan size on the book row, and above 80 MB warn once and offer a "delete the scan, keep the text" button
+that calls `dropScan`. A scan is never deleted silently, and never deleted except with the book itself.
+
 **Delivery for both lanes: patches only, never builds.** Nobody but the branch owner builds, packages or
 publishes an APK. That includes Dot: no Gradle, no signing, no releases. Send a patch against
 `reconstruct/2026-12-04` or a `collab/<topic>` branch, one purpose per commit.

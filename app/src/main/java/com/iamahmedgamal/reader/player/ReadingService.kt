@@ -628,8 +628,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (!pdf.exists()) return 0
         if (pagesFor != d.id) { pageCount = com.iamahmedgamal.reader.extract.Ocr.pageCount(pdf); pagesFor = d.id }
         if (pageCount <= 0) return 0
+        // chapters that know their own first page (a scan split at its real headings) come first
+        com.iamahmedgamal.reader.extract.ChapterPages.pageFromStarts(
+            d.chapters.map { it.pageStart }, chIdx, sIdx, sentences.size, pageCount
+        )?.let { return it }
         val per = com.iamahmedgamal.reader.extract.ChapterPages.PAGES_PER_CHAPTER
-        // only scanned imports are read in fixed page blocks; anything else has no page view
+        // otherwise only scanned imports read in fixed page blocks have a page view
         if (d.chapters.size != (pageCount + per - 1) / per) return 0
         return com.iamahmedgamal.reader.extract.ChapterPages.pageInChapter(chIdx, sIdx, sentences.size, pageCount) ?: 0
     }
