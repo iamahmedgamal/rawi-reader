@@ -123,8 +123,16 @@ object PageFlow {
         val numbered = lines.count { endsWithNumber.containsMatchIn(it) }
         val leaders = lines.count { leaderDots.containsMatchIn(it) }
         val short = lines.count { it.length <= 60 }
-        val stops = lines.sumOf { l -> l.count { it == '.' || it == '؟' || it == '!' } }
-        return (numbered * 100 / lines.size) >= 50 && short * 100 / lines.size >= 70 && (numbered + leaders) >= 4 && stops <= 2
+        // Measured on real OCR of a scanned contents page: the engine often reads a dotted leader
+        // as full stops and an Arabic-Indic page number as Latin digits, slashes or nothing at all,
+        // so stops are counted after the leaders are stripped, and a page whose lines are mostly
+        // chapter entries counts even when the numbers were lost.
+        val stops = lines.sumOf { l -> l.replace(leaderDots, "").count { it == '.' || it == '؟' || it == '!' } }
+        val chapter = lines.count { it.contains("الفصل") }
+        val shortPct = short * 100 / lines.size
+        if (shortPct < 70 || stops > 2) return false
+        return (numbered * 100 / lines.size) >= 50 && (numbered + leaders) >= 4 ||
+            (chapter * 100 / lines.size) >= 60 && (numbered + leaders) >= 1
     }
 
     /**

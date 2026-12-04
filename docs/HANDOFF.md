@@ -88,11 +88,13 @@ highlighted), `VoicePicker` (system TTS voices).
    already reads the right column first, then the left, in order, exactly as Arabic reads. Cropping
    the columns apart gave the same text with more junk, so nothing is needed here. `OcrScore.gutterOf`
    stays unused.
-2. Skip a scanned table of contents at the start: done. `PageFlow.isTocPage` flags a page in the
-   first 8 whose lines are mostly short entries ending in a page number (ASCII and Arabic-Indic
-   digits, `[0-9٠-٩]` after a measured regex miss), and `dropFrontMatter` skips it along with the
-   cover and title pages. A page of prose and a page of pure numbers both stay. Tested in
-   `tests/PageFlowTest.kt`.
+2. Skip a scanned table of contents at the start: done. `PageFlow.looksLikeContents` flags a page
+   whose lines are mostly short entries ending in a page number, or mostly chapter entries when the
+   numbers were lost. Verified against real OCR of two synthetic scanned contents pages
+   (`tests/TocScanCheck.kt`): a clean scan comes back with the Arabic-Indic digits mangled into
+   Latin digits and slashes (detected by the number rule), and a degraded one loses most numbers
+   and reads the dotted leaders as full stops (detected by the chapter-entry rule after leaders are
+   stripped from the stop count). None of the twelve scanned body pages is flagged.
 3. Skew: measured, and rotating a page back made OCR worse (41.6% vs 36.9%), so it stays out until a
    real sample says otherwise.
 
