@@ -34,6 +34,10 @@ fun main() {
     ck("only the split pair joins",
         join(listOf("قال" to 90f, "الو" to 85f, "قت" to 85f), d) == listOf("قال", "الوقت"))
 
+    // a final ya-alef read with an extra hamza, at low confidence, drops the hamza
+    ck("خالياء fixed when unsure", OcrRepair.word("خالياء", 40f, d) == "خاليا")
+    ck("خالياء kept when confident", OcrRepair.word("خالياء", 90f, d) == "خالياء")
+
     if (failed > 0) { println("FAILED $failed"); kotlin.system.exitProcess(1) }
     println("ALL PASS")
 }

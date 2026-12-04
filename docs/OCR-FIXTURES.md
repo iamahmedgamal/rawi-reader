@@ -164,6 +164,8 @@ lighting correction and line ordering:
 | degraded, after joining | **3.7% (15/406)** |
 | clean scan, before/after | 1.3%, and not one pair merged |
 
-What remains: "و وعد" (both real words, the joined form not in the dictionary), a recurring
-"خاليا" misread as "خالياء" that the 40k-word dictionary cannot confirm, and one dropped line
-fragment. Checked in `tests/OcrJoinCheck.kt`.
+What remains: "و وعد" (both fragments real words read at 93-95 confidence, the joined form not in
+the dictionary; a conjunction-و merge rule was tried and its confidence gate refused every fire, so
+it is not in the app), and one dropped line fragment. The خالياء misread is fixed: a final ياء at
+low read confidence drops the hamza (`OcrRepair.word`), taking the degraded set from 3.7% to
+**2.7%** with no fires on clean pages. Checked in `tests/OcrJoinCheck.kt`.

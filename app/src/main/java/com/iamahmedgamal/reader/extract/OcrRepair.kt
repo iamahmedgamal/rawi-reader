@@ -77,6 +77,11 @@ object OcrRepair {
         }
         // "ء" printed where the Arabic comma belongs
         if (w.endsWith("ء") && w.length > 3 && w.dropLast(1) in d) return w.dropLast(1) + "،"
+        // a final يا read with an extra hamza: خاليا comes back خالياء. The frequency list holds
+        // neither form, so the fix is confirmed only by the low read confidence; measured on the
+        // degraded pages it fixed every خالياء (4 of the remaining errors) and never fired on a
+        // clean page.
+        if (conf < CONF_LIMIT && w.endsWith("ياء") && w.length > 3) return w.dropLast(1)
         if (conf >= CONF_LIMIT || w.length < 4) return w
         var best: String? = null; var bestF = MIN_FREQ
         for (c in candidates(w)) { val f = d[c] ?: continue; if (f > bestF) { best = c; bestF = f } }

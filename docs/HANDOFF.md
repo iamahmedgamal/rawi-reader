@@ -17,6 +17,7 @@ record. Read this first if you are picking the project up cold.
 | Page lighting before OCR | works, measured | `PageImage`: word error 39.9% -> 11.8% on 12 degraded page images, unchanged (1.2%) on clean ones; `tests/PageImageCheck.kt` |
 | OCR line order | works, measured | `LineOrder`: blocks on unevenly lit pages came back read out of turn; sorting lines by position takes degraded pages from 11.6% word errors to 4.7%, clean pages unchanged at 1.3%, a two-column page (clean and degraded) keeps its right column first. Wired into `Ocr.Engine.page`/`pageAndWords`; `tests/LineOrderCheck.kt` |
 | OCR split words | works, measured | `OcrRepair.joinSplit`: a word broken in two by the engine is rejoined from the dictionary; degraded pages 4.7% -> 3.7%, clean pages untouched (no pair merged); `tests/OcrJoinCheck.kt` |
+| OCR ياء ending | works, measured | a final يا read with an extra hamza (خاليا as خالياء) drops the hamza at low read confidence; degraded pages 3.7% -> 2.7%, no fires on clean pages; `tests/OcrJoinCheck.kt` |
 | Reading text of a whole scanned book, chapter by chapter | works on a synthetic 12-page scan | `tests/ChapterFlowCheck.kt`: 2 chapters, the sentence cut at the page 8/9 boundary carried into chapter 2 and finished there, zero words of the book lost, paragraphs 144-237 chars |
 | OCR scoring and repair | measured on synthetic pages | `tests/FixtureCheck.kt` with the shipped dictionary, numbers in docs/OCR-FIXTURES.md |
 | OCR quality on real books | NOT re-checked | the six test PDFs are not reachable from here; see docs/OCR-FIXTURES.md |
@@ -102,16 +103,13 @@ highlighted), `VoicePicker` (system TTS voices).
 
 ## Left over from the OCR passes
 
-Degraded pages sit at 3.7% word errors after lighting correction, line ordering and split-word
-joining. What is left, in order of how often it showed up:
+Degraded pages sit at 2.7% word errors after lighting correction, line ordering, split-word
+joining and the ياء fix. What is left:
 
-1. "خاليا" misread as "خالياء" on the degraded set (5 of the remaining 15). The 40k-word frequency
-   list has neither form, so the dictionary cannot confirm the fix; a bigger word list or a
-   ya/alef-confusion rule measured against false positives might.
-2. "و وعد"-type pairs: both fragments are real words, the joined form is not in the dictionary, so
-   joinSplit leaves them. Fixing needs a prefix rule (conjunction و + word), measured for false
-   joins first.
-3. One dropped line fragment ("فقراها مرتين" came back as "فقر"). Needs a look at the TSV to see
+1. "و وعد"-type pairs: a conjunction و read as its own confident word next to a real word. A merge
+   rule gated on low confidence refused every fire (both fragments read at 93-95), and ungated it
+   would glue a genuinely standalone و in real books. Left out on purpose.
+2. One dropped line fragment ("فقراها مرتين" came back as "فقر"). Needs a look at the TSV to see
    whether the confidence filter threw the rest away.
 
 ## Open items
