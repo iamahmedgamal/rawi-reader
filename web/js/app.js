@@ -38,3 +38,63 @@ document.getElementById("togreg").addEventListener("click", () => {
   const g = hijriToGregorian(num("dy"), num("dm"), num("dd"));
   dout.textContent = `${g.y}/${g.m}/${g.d} م`;
 });
+
+// ---- PDF tools ----
+
+import * as P from "./pdf-tools.js";
+
+const pfile = document.getElementById("pfile");
+const pout = document.getElementById("pout");
+let pendingOp = null;
+
+function save(bytes, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+const say = (t) => { pout.textContent = t; };
+
+for (const btn of document.querySelectorAll("button[data-pdf]")) {
+  btn.addEventListener("click", () => {
+    pendingOp = btn.dataset.pdf;
+    pfile.accept = pendingOp === "images" ? "image/*" : "application/pdf";
+    pfile.multiple = pendingOp === "merge" || pendingOp === "images";
+    pfile.value = "";
+    pfile.click();
+  });
+}
+
+pfile.addEventListener("change", async () => {
+  const files = [...pfile.files];
+  if (files.length === 0 || !pendingOp) return;
+  try {
+    say("جار العمل…");
+    const read = (f) => f.arrayBuffer().then((b) => new Uint8Array(b));
+    if (pendingOp === "merge") {
+      save(await P.merge(await Promise.all(files.map(read))), "merged.pdf");
+      say("تم الدمج");
+    } else if (pendingOp === "split") {
+      const bytes = await read(files[0]);
+      const rs = P.parseRanges(document.getElementById("ranges").value, await P.pageCount(bytes));
+      const parts = await P.split(bytes, rs);
+      parts.forEach((p, i) => save(p, `pages-${rs[i][0]}-${rs[i][1]}.pdf`));
+      say(`تم التقسيم إلى ${parts.length} ملف`);
+    } else if (pendingOp === "unlock") {
+      save(await P.unlock(await read(files[0])), "unlocked.pdf");
+      say("تم فك القفل");
+    } else if (pendingOp === "images") {
+      save(await P.imagesToPdf(await Promise.all(files.map(read))), "images.pdf");
+      say("تم إنشاء PDF");
+    } else if (pendingOp === "compress") {
+      const bytes = await read(files[0]);
+      const slim = await P.compressLight(bytes);
+      save(slim, "smaller.pdf");
+      say(`${Math.round(bytes.length / 1024)} ك.ب ← ${Math.round(slim.length / 1024)} ك.ب`);
+    }
+  } catch (e) {
+    say("فشل: " + (e.message || e));
+  }
+});
