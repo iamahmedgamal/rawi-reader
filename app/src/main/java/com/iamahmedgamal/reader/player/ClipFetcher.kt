@@ -22,6 +22,8 @@ class ClipFetcher(
     private val rename: (String, String) -> Unit,
     private val exists: (String) -> Boolean,
     private val provider: String = "",
+    /** Random install id so the Worker can count generation per user; never a name or account. */
+    private val clientId: String = "",
 ) {
     /** What happened for one paragraph. [reason] is for logs and the UI, never for control flow. */
     data class Result(val paraId: String, val key: String, val ext: String, val stored: Boolean, val reason: String)
@@ -45,7 +47,7 @@ class ClipFetcher(
         if (missing.isEmpty()) return out.values.toList()
 
         val asked = missing.map { (p, _) -> p.id to p.text }
-        val results = ProxyClient.enqueue(transport, baseUrl, book, page, voice, settings, asked, provider)
+        val results = ProxyClient.enqueue(transport, baseUrl, book, page, voice, settings, asked, provider, clientId)
             ?: run {
                 for ((p, key) in missing) out[p.id] = Result(p.id, key, "", false, "worker unreachable")
                 return out.values.toList()
@@ -77,5 +79,31 @@ class ClipFetcher(
         val body = runCatching { transport.get(ProxyClient.timingsUrl(baseUrl, voice, key)) }.getOrNull() ?: return
         if (body.isBlank() || WordTimings.parse(body) == null) return
         write(AudioFiles.timingsPath(key), body.toByteArray(Charsets.UTF_8))
+    }
+
+    /**
+     * Fetch a longer run of paragraphs in Worker-sized batches of [maxPerCall]. Stops at the first
+     * batch where the Worker is unreachable or rate limiting, so a dead or spent endpoint costs one
+     * request instead of one per batch. Results keep paragraph order.
+     */
+    fun fetchAhead(book: String, page: Int, paras: List<Paragraphs.Para>, maxParas: Int = 15): List<Result> {
+        val out = ArrayList<Result>()
+        for (batch in paras.take(maxParas).chunked(maxPerCall)) {
+            val got = fetch(book, page, batch)
+            out.addAll(got)
+            if (got.isNotEmpty() && got.none { it.stored } && got.any { isBlocked(it.reason) }) break
+        }
+        return out
+    }
+
+    companion object {
+        // word starts only: "generated" contains "rate" and must not count
+        private val BLOCKED = Regex("""\b(rate|quota|throttl|429|user_capped)""")
+
+        /** Reasons that mean "stop asking for now": unreachable, rate limited or quota spent. */
+        fun isBlocked(reason: String): Boolean {
+            val r = reason.lowercase()
+            return r == "worker unreachable" || BLOCKED.containsMatchIn(r)
+        }
     }
 }

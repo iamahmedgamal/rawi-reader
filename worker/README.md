@@ -9,8 +9,10 @@ no build step.
 - `GET /manifest?book=ID&page=N` -> `{book,page,paragraphs:[{id,key,ext,present}]}` — `present` is
   checked against R2 on every call, so it is never stale.
 - `POST /enqueue` `{book?, page?, voice, provider?, settings?|rate/pitch/style/lang/model, paragraphs:[{id,text}]}`
-  -> `{results:[{id,key,ext,status}], used, cap}` where status is `cached` | `generated` | `failed` |
-  `off` | `capped` | `too_long`. At most 5 paragraphs per request.
+  -> `{results:[{id,key,ext,status}], used, cap, userUsed, userCap}` where status is `cached` | `generated` | `failed` |
+  `off` | `capped` | `user_capped` | `too_long`. At most 5 paragraphs per request.
+  Optional body field `client` (8-64 chars of A-Za-z0-9_-) identifies the user; without it the caller IP is used.
+  Each user gets `USER_DAILY_CHAR_CAP` generated chars per day (default 4000); cache hits are free.
 - `GET /audio/{voice}/{key[0:2]}/{key}.{ext}` -> bytes from R2 with an immutable cache header.
 - `GET /timings?voice=..&key=..` -> `{words:[..],starts:[ms],ends:[ms]}` for one paragraph, or 404
   when that paragraph has no timings (cached before timings existed, or a provider that sent none).
@@ -51,7 +53,7 @@ no build step.
 
 ## Tests
 ```bash
-node --test test.mjs   # 17 tests, mock R2 bucket and mock TTS provider, no network
+node --test test.mjs   # 31 tests, mock R2 bucket and mock TTS provider, no network
 ```
 
 ## Free-tier ceilings (from the spec)

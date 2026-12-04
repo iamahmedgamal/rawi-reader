@@ -81,6 +81,9 @@ const usageKey = (day) => `usage/${day}.json`;
 const MAX_PER_REQUEST = 5;
 // Free credit is finite (~40k characters), so the daily ceiling is a hard stop, not a warning.
 const DEFAULT_DAILY_CHAR_CAP = 20000;
+// Per-user ceiling so one install cannot spend the shared daily credit. Cache hits cost nothing.
+const DEFAULT_USER_DAILY_CHAR_CAP = 4000;
+const userUsageKey = (day, who) => `usage/user/${day}/${who}.json`;
 
 async function readIndex(env, book) {
   if (!book) return {};
@@ -113,6 +116,29 @@ async function readUsage(env, day) {
 
 async function writeUsage(env, day, chars) {
   await env.AUDIO.put(usageKey(day), JSON.stringify({ day, chars }), {
+    httpMetadata: { contentType: 'application/json' },
+  });
+}
+
+// Who is asking, as a short opaque id. The app sends a random install id in the body; without it
+// the connecting address is used, and without that everyone shares "anon". The raw value is never
+// stored, only the first 16 hex chars of its SHA-256.
+export async function userIdOf(body, request) {
+  const given = typeof body?.client === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(body.client) ? body.client : '';
+  const ip = request?.headers?.get?.('cf-connecting-ip') || '';
+  const raw = given ? `c:${given}` : ip ? `ip:${ip}` : 'anon';
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+}
+
+async function readUserUsage(env, day, who) {
+  const obj = await env.AUDIO.get(userUsageKey(day, who));
+  if (!obj) return 0;
+  try { return Number(JSON.parse(await obj.text()).chars) || 0; } catch { return 0; }
+}
+
+async function writeUserUsage(env, day, who, chars) {
+  await env.AUDIO.put(userUsageKey(day, who), JSON.stringify({ day, chars }), {
     httpMetadata: { contentType: 'application/json' },
   });
 }
@@ -241,6 +267,9 @@ export default {
       const cap = Number(env.DAILY_CHAR_CAP ?? DEFAULT_DAILY_CHAR_CAP);
       const day = dayOf(env);
       let used = await readUsage(env, day);
+      const who = await userIdOf(body, request);
+      const userCap = Number(env.USER_DAILY_CHAR_CAP ?? DEFAULT_USER_DAILY_CHAR_CAP);
+      let userUsed = await readUserUsage(env, day, who);
       const exts = [...new Set(providers.map(p => extOf(p.name)).concat('mp3'))];
 
       for (const p of body.paragraphs.slice(0, MAX_PER_REQUEST)) {
@@ -253,6 +282,8 @@ export default {
             status = 'off';                      // the switch wins over everything
           } else if (p.text.length > INWORLD_MAX_CHARS) {
             status = 'too_long';                 // never split: see INWORLD_MAX_CHARS
+          } else if (userUsed + p.text.length > userCap) {
+            status = 'user_capped';              // this install's share for today is spent; others unaffected
           } else if (used + p.text.length > cap) {
             status = 'capped';                   // daily ceiling: stop, do not spend the last credit
           } else {
@@ -268,7 +299,9 @@ export default {
                 });
               }
               used += out.chars ?? p.text.length;
+              userUsed += out.chars ?? p.text.length;
               await writeUsage(env, day, used);
+              await writeUserUsage(env, day, who, userUsed);
               status = 'generated';
             } else {
               status = 'failed';
@@ -286,7 +319,7 @@ export default {
         index[String(page ?? '')] = bucket;
         await writeIndex(env, book, index);
       }
-      return Response.json({ results, used, cap });
+      return Response.json({ results, used, cap, userUsed, userCap });
     }
 
     // GET /timings?voice=..&key=.. -> stored word timings for one paragraph, 404 when absent

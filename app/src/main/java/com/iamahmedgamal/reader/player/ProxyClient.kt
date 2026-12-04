@@ -40,12 +40,13 @@ object ProxyClient {
         return WordTimings.parse(body)
     }
 
-    fun enqueueBody(book: String, page: Int, voice: String, settings: String, paragraphs: List<Pair<String, String>>, provider: String = ""): String {
+    fun enqueueBody(book: String, page: Int, voice: String, settings: String, paragraphs: List<Pair<String, String>>, provider: String = "", client: String = ""): String {
         val items = paragraphs.joinToString(",") { (id, text) ->
             """{"id":"${Json.escape(id)}","text":"${Json.escape(text)}"}"""
         }
         val prov = if (provider.isBlank()) "" else """"provider":"${Json.escape(provider)}","""
-        return """{"book":"${Json.escape(book)}","page":$page,"voice":"${Json.escape(voice)}",$prov"settings":"${Json.escape(settings)}","paragraphs":[$items]}"""
+        val who = if (client.isBlank()) "" else """"client":"${Json.escape(client)}","""
+        return """{"book":"${Json.escape(book)}","page":$page,"voice":"${Json.escape(voice)}",$prov$who"settings":"${Json.escape(settings)}","paragraphs":[$items]}"""
     }
 
     /** Paragraph statuses for a page, or null when the Worker is unreachable or answers garbage. */
@@ -60,8 +61,8 @@ object ProxyClient {
     }
 
     /** Results of an enqueue call, or null when it failed. */
-    fun enqueue(t: Transport, baseUrl: String, book: String, page: Int, voice: String, settings: String, paragraphs: List<Pair<String, String>>, provider: String = ""): List<EnqueueResult>? {
-        val body = t.post("${base(baseUrl)}/enqueue", enqueueBody(book, page, voice, settings, paragraphs, provider)) ?: return null
+    fun enqueue(t: Transport, baseUrl: String, book: String, page: Int, voice: String, settings: String, paragraphs: List<Pair<String, String>>, provider: String = "", client: String = ""): List<EnqueueResult>? {
+        val body = t.post("${base(baseUrl)}/enqueue", enqueueBody(book, page, voice, settings, paragraphs, provider, client)) ?: return null
         val arr = Json.parse(body)?.obj()?.get("results")?.arr() ?: return null
         return arr.mapNotNull { v ->
             val o = v.obj() ?: return@mapNotNull null
