@@ -213,3 +213,11 @@ through the same service path:
 The end-to-end step adds watermark dropping, front matter and page joining, so it costs about two
 points on both books; the cover page is dropped as front matter on purpose. A listener on a
 phone-photo book hears about four wrong or missing words in every hundred.
+
+Where the end-to-end points go: nowhere recoverable. Diffing heard vs print word by word on the
+12-page books, every remaining error is in the engine's own output, not the page rules: misreads it
+was confident about (قليلا as قليلاء five times, قال as كال, حدث as 102, السابعه as الشابعه 7),
+words it never emitted (ببطء on page 2, كرسيه on page 12 - both absent from the engine's raw text
+on those pages while present on their neighbours), and شا+ي left split by design (a one-letter
+neighbour is never glued). The page rules drop zero real words on these books, which is what the
+"no word of the book lost" checks in ChapterFlowCheck and BookScaleCheck assert.
