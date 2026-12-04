@@ -1,0 +1,47 @@
+# Collaborating on Rawi
+
+For an outside contributor working through GitHub. Short version: take the UI, leave the reading engine
+alone, and deliver a patch or a branch. The owner of this branch builds and tests everything before it
+lands, because nothing here can run on a phone in the build box.
+
+## What is open, and safe to take without colliding
+
+Each of these is a separate job with its own files, so two people can work at once.
+
+| Area | Files | Notes |
+| --- | --- | --- |
+| Library screen polish | `app/src/main/java/com/iamahmedgamal/reader/MainActivity.kt`, library section around lines 150-215 | Book rows, progress, empty state, sorting, folders |
+| Reading screen visual design | same file, `ReaderScreen` around lines 230-310 | Type scale, spacing, dark mode, the page view frame |
+| Onboarding | new screen plus `strings.xml` | First-run: how to import, why the voice needs a download, why battery limits matter |
+| Settings screen | new screen, `data/Store.kt` read-only for new keys | Voice, rate, theme, OCR quality |
+| Arabic copy | `app/src/main/res/values-ar/strings.xml` | Every key must exist in both `values` and `values-ar`, none empty. Egyptian colloquial, the way the app already speaks |
+| Accessibility | `MainActivity.kt`, `VoicePicker.kt` | Labels on icon buttons, focus order, RTL correctness, font scaling at 200 % |
+| Unit tests | `tests/` | Pure JVM harnesses, no device. Follow the existing pattern: a `main()` that prints PASS/FAIL and ends with `ALL PASS` |
+| Docs | `docs/` | Setup, OCR numbers, the device checklist |
+
+## What stays with the owner of this branch
+
+Please do not change these without asking first; they are the parts where a small edit breaks reading
+silently:
+
+- `player/` reading engine: `ReadingService.kt`, `PlaybackPlan.kt`, `SleepTimer.kt`, `Position.kt`, `WordHighlight.kt`
+- `extract/`: `Importer.kt`, `Ocr.kt`, `OcrService.kt`, `PageFlow.kt`, `PageImage.kt`, `Text.kt`
+- voice wiring: `VoicePicker.kt`, `ProviderPolicy.kt`, `data/RemoteConfig.kt`, the Worker
+- `data/Store.kt` schema for existing keys, `build.gradle.kts`, the manifest, anything signing related
+
+## How to deliver
+
+1. Branch from `reconstruct/2026-12-04`, name it `collab/<topic>` (for example `collab/library-polish`).
+   Never push to `main` or to `reconstruct/2026-12-04` itself.
+2. A patch file against `reconstruct/2026-12-04` is just as good as a branch, and easier to review.
+3. One purpose per commit, a plain sentence for the message, no reformatting of untouched code.
+4. Do not bump `versionCode` or `versionName`, do not touch the signing config, do not add dependencies
+   without asking, and do not run builds: the owner builds, tests and merges.
+5. UI text goes in both strings files. Kotlin stays plain and readable, matching the file you are in.
+6. If a change needs engine support, open an issue describing the behaviour you need instead of editing
+   the engine.
+
+## What happens to your work
+
+Every delivery gets built and run through the JVM harnesses (`tests/`), and UI work gets a visual check
+before it merges. Expect comments on anything that changes reading behaviour or adds a dependency.
