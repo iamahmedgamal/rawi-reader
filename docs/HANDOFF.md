@@ -123,24 +123,23 @@ book word lost.
 
 ## Open items
 
-- **Build paused by request (2026-12-04 14:04).** The 0.1.5 fixes are on the branch and pass their
-  tests, but no APK has been built since, so `Ocr.kt`, `OcrService.kt` and `Importer.kt` have not been
-  through `:app:compileReleaseKotlin` yet. First step when building resumes: compile, then package.
 - **Where reading starts.** A fresh import starts at chapter 0, sentence 0: `Store.add` writes progress
   0:0 for every new book, and there is a "start from the beginning" button under the chapter title
-  (sends `ACTION_CHAPTER` 0). Neither has been compiled yet while the build is paused. The reader also restores the saved
+  (sends `ACTION_CHAPTER` 0). The reader also restores the saved
   position of the last document and plays it (`openLast` -> `openDoc(play=true)` -> `store.progress`),
   which is why a book reopened mid-listen shows "Pages 1-8" with text from the middle. Front matter
   inside the first 8 pages (cover, title) is skipped now, and a scanned table of contents is too.
 
 
-1. Packaging build (`assembleDebug`) and a device run. Everything after the rebuild is compile-level.
+1. Packaging build and a device run. `:app:assembleRelease` builds a 45 MB APK at tip `925a97d`;
+   nothing after the rebuild has run on a device.
 2. Offline Supertonic engine is out of the build until its dependency and config setter names are
    verified (see docs/BATCH-DAY.md).
 3. The page view highlights the spoken word when the engine reports a position, and falls back to the
    sentence. Word timings from cached online audio are parsed and served but not yet used by the
    service, because cached-audio playback is not wired into it yet.
-4. `PLAY.md` release steps are stale if they still mention Actions.
+4. ~~`PLAY.md` release steps are stale if they still mention Actions.~~ Checked 2026-12-04: no
+   Actions or CI mentions left in `PLAY.md`.
 5. **`ProviderPolicy` and `ProxyThrottle` are tested but not consulted by the service yet.** The
    service uses the simple rule: cached clip on disk -> play it, otherwise the system voice. That is
    the right rule while the online voice is off; when it is switched on, the policy (network, metered,
