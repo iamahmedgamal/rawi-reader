@@ -27,4 +27,8 @@ PNG embedding verified: `embedPng` works in node and in real Chrome (probe: 120x
 995-byte PDF). An earlier "embedPng hangs" scare was a hand-copied base64 fixture that was corrupt;
 fixtures are now written by the encoder, never typed.
 
-Not yet: OCR in-browser (Tesseract.js, quality unmeasured), deploy config for the free subdomain.
+- `docs/OCR-BROWSER.md`: Tesseract.js 5.1.1 measured in real Chrome on real page images:
+  0.00 % WER on a clean render (2.1 s), 2.56 % on a degraded scan once one speckle-garbage line
+  is dropped (2.0 s) - on par with the app's on-device engine.
+
+Not yet: the OCR page itself in web/, deploy config for the free subdomain.

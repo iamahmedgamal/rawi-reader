@@ -235,3 +235,5 @@ Started 2026-12-04 night (lane G). What exists so far, all local and tested:
   tashkeel and Hijri conversion run in a real browser, PNG embed verified there. The earlier
   "embedPng hangs" was a corrupt hand-copied base64 fixture, not pdf-lib. PDF.js cannot SAVE, so
   user-password unlock stays out of the browser scope.
+  Browser OCR measured (docs/OCR-BROWSER.md): Tesseract.js 5.1.1, 0.00 % WER clean, 2.56 %
+  degraded (one garbage line dropped), ~2 s per page - on par with the on-device engine.
