@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaPlayer
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -26,7 +27,9 @@ import com.iamahmedgamal.reader.MainActivity
 import com.iamahmedgamal.reader.R
 import com.iamahmedgamal.reader.data.Doc
 import com.iamahmedgamal.reader.data.Store
+import com.iamahmedgamal.reader.extract.Paragraphs
 import com.iamahmedgamal.reader.extract.Text
+import java.io.File
 import java.util.Locale
 
 /**
@@ -57,6 +60,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private var wordIdx = -1
     private var pagesFor = ""
     private var pageCount = 0
+    private var paras: List<Paragraphs.Para> = emptyList()
+    private var clipPlayer: MediaPlayer? = null
+    private var clipTimings: List<WordTimings.Word>? = null
+    private var clipWord = -1
+    private var clipFailedFor = -1
     private val ocrPoll = object : Runnable {
         override fun run() {
             if (!playing || !waitingForOcr) return
@@ -149,6 +157,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         }
         waitingForOcr = text.isBlank()
         sentences = Text.sentences(text)
+        paras = Paragraphs.split(idx, text)
         sIdx = sentence.coerceIn(0, (sentences.size - 1).coerceAtLeast(0))
         save(); publish()
     }
@@ -195,7 +204,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private var queuedIdx = -1
 
-    private fun interrupt() { gen++; queuedIdx = -1; wordIdx = -1; tts?.stop() }
+    private fun interrupt() { gen++; queuedIdx = -1; wordIdx = -1; tts?.stop(); stopClip() }
 
     /** The engine says which character of the sentence it is speaking; map it to a page word. */
     private fun onRange(id: String, start: Int) {
@@ -222,6 +231,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun speakCurrent() {
         if (waitingForOcr) { publish(); main.removeCallbacks(ocrPoll); main.postDelayed(ocrPoll, 3000); return }
         val s = sentences.getOrNull(sIdx) ?: run { advanceChapter(); return }
+        val clip = cachedClipFor(sIdx)
+        if (clip != null && playClip(clip)) return
         val engine = tts ?: return
         val loc = if (Text.arabicRatio(s) > 0.3) Locale("ar") else Locale.ENGLISH
         val r = engine.setLanguage(loc)
@@ -346,6 +357,100 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                 ).build()
         )
         getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification())
+    }
+
+    // ---- cached paragraph audio -------------------------------------------------
+
+    /** Where downloaded paragraph audio lives; the Worker's paths are relative to this. */
+    private fun cacheRoot(): File = File(filesDir, "voice").apply { mkdirs() }
+
+    /** The online voice's model id, part of the cache key. */
+    private val model = "inworld-tts-2"
+
+    /** Cached audio for the sentence's paragraph, when the device already has it. */
+    private fun cachedClipFor(sentence: Int): CachedAudio.Clip? {
+        if (clipFailedFor == sentence) return null
+        val v = store.voice ?: return null
+        if (v.isBlank()) return null
+        val lang = if (Text.arabicRatio(sentences.getOrNull(sentence).orEmpty()) > 0.3) "ar" else "en"
+        // rate is applied on the player, not baked into the key: the audio is generated once at 1.00
+        val settings = AudioCache.settings(1f, 0f, "", lang, model)
+        val root = cacheRoot()
+        return CachedAudio.clipFor(paras, sentence, v, settings) { rel ->
+            val f = File(root, rel)
+            f.isFile && AudioFiles.usable(f.length())
+        }
+    }
+
+    /** Starts a cached clip. False means "not playable", and the caller speaks with the system voice. */
+    private fun playClip(c: CachedAudio.Clip): Boolean {
+        val file = File(cacheRoot(), c.path)
+        val mp = MediaPlayer()
+        return try {
+            mp.setAudioAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+            )
+            mp.setDataSource(file.absolutePath)
+            mp.prepare()
+            runCatching { mp.playbackParams = mp.playbackParams.setSpeed(rate) }
+            mp.setOnCompletionListener { main.post { onClipDone() } }
+            mp.setOnErrorListener { _, _, _ -> main.post { onClipFailed(sIdx) }; true }
+            mp.start()
+            clipPlayer = mp
+            clipTimings = loadTimings(c)
+            clipWord = -1
+            spokenText = sentences.getOrNull(sIdx).orEmpty()
+            startClipTicker()
+            publish()
+            true
+        } catch (e: Throwable) {
+            runCatching { mp.release() }
+            clipPlayer = null; clipTimings = null
+            clipFailedFor = sIdx
+            false
+        }
+    }
+
+    private fun loadTimings(c: CachedAudio.Clip): List<WordTimings.Word>? = runCatching {
+        val f = File(cacheRoot(), c.timingsPath)
+        if (!f.isFile) null else WordTimings.parse(f.readText())
+    }.getOrNull()
+
+    private val clipTicker = object : Runnable {
+        override fun run() {
+            val mp = clipPlayer ?: return
+            val at = runCatching { mp.currentPosition }.getOrDefault(0)
+            val w = WordHighlight.indexAtMs(clipTimings, at)
+            if (w != clipWord) { clipWord = w; wordIdx = w; publishState() }
+            main.postDelayed(this, 150)
+        }
+    }
+
+    private fun startClipTicker() { main.removeCallbacks(clipTicker); main.postDelayed(clipTicker, 150) }
+
+    private fun stopClip() {
+        main.removeCallbacks(clipTicker)
+        runCatching { clipPlayer?.stop() }
+        runCatching { clipPlayer?.release() }
+        clipPlayer = null
+        clipTimings = null
+        clipWord = -1
+    }
+
+    /** The clip reached its end: move on exactly as a finished utterance would. */
+    private fun onClipDone() {
+        stopClip()
+        if (!playing) return
+        sIdx++
+        if (sIdx >= sentences.size) advanceChapter() else speakCurrent()
+    }
+
+    /** The player failed mid-clip: fall back to the system voice for this sentence, once. */
+    private fun onClipFailed(sentence: Int) {
+        stopClip()
+        clipFailedFor = sentence
+        if (playing) speakCurrent() else publish()
     }
 
     /** 1-based page for the sentence being read, or 0 when this book has no page view. */

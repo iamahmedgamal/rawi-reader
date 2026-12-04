@@ -175,6 +175,74 @@ fun main() {
     ck("lang split", runs.map { it.lang }.contains(LangSplit.Lang.AR), "$runs")
     ck("sentences", Text.sentences("جملة أولى. جملة ثانية!").size == 2)
 
+    // ---- cached audio: which clip belongs to a sentence, and how it plays
+    val chapText = ("جملة أولى قصيرة. جملة ثانية أطول قليلا لتملأ الفقرة كلها. جملة ثالثة. جملة رابعة. ").repeat(3)
+    val cparas = com.iamahmedgamal.reader.extract.Paragraphs.split(0, chapText)
+    ck("paragraphs split", paras.isNotEmpty(), "${cparas.size}")
+    val voice = "ar-1"
+    val set = com.iamahmedgamal.reader.player.AudioCache.settings(1f, 0f, "", "ar", "inworld-tts-2")
+    val ca = com.iamahmedgamal.reader.player.CachedAudio
+    val k1 = com.iamahmedgamal.reader.player.AudioCache.key(voice, set, cparas[0].text)
+    ck("no clip when nothing cached", ca.clipFor(cparas, 0, voice, set, { false }) == null)
+    ck("no clip without a voice", ca.clipFor(cparas, 0, "", set, { true }) == null)
+    val c1 = ca.clipFor(cparas, 0, voice, set, { it.endsWith("$k1.ogg") })
+    ck("clip found by key", c1 != null && c1.key == k1 && c1.ext == "ogg", "$c1")
+    ck("clip timings beside audio", c1 != null && c1.timingsPath.endsWith("$k1.timings.json"), "${c1?.timingsPath}")
+    if (cparas.size > 1) {
+        val k2 = com.iamahmedgamal.reader.player.AudioCache.key(voice, set, cparas[1].text)
+        val c2 = ca.clipFor(cparas, cparas[1].sentenceStart, voice, set, { it.endsWith("$k2.mp3") })
+        ck("second paragraph uses its own key", c2 != null && c2.key == k2 && c2.ext == "mp3", "$c2")
+    }
+
+    class FakeSpeaker : com.iamahmedgamal.reader.player.ClipSession.Speaker {
+        val said = ArrayList<String>()
+        var stops = 0
+        override fun speak(text: String): Boolean { said.add(text); return true }
+        override fun stop() { stops++ }
+    }
+    class FakePlayer : com.iamahmedgamal.reader.player.ClipSession.ClipPlayer {
+        var ok = true
+        var posMs = 0
+        var played: String? = null
+        var stops = 0
+        override fun play(path: String): Boolean { played = path; return ok }
+        override fun stop() { stops++ }
+        override fun positionMs(): Int = posMs
+    }
+    val wt2 = listOf(
+        com.iamahmedgamal.reader.player.WordTimings.Word("نص", 0, 200),
+        com.iamahmedgamal.reader.player.WordTimings.Word("عربي", 210, 480),
+    )
+    val sp = FakeSpeaker(); val pl = FakePlayer()
+    val wordHits = ArrayList<Int>(); var finished = 0
+    val cs = com.iamahmedgamal.reader.player.ClipSession(sp, pl, { wt2 }, { wordHits.add(it) }, { finished++ })
+    val took = cs.start("نص عربي", c1)
+    ck("clip takes over from the voice", took && cs.usingClip && sp.said.isEmpty() && pl.played == c1?.path)
+    pl.posMs = 250
+    cs.tick()
+    ck("word follows the clip position", cs.wordIndex == 1 && wordHits.contains(1), "${wordHits}")
+    cs.clipDone(); cs.clipDone()
+    ck("finish reported once", finished == 1 && !cs.usingClip, "$finished")
+
+    val sp2 = FakeSpeaker(); val pl2 = FakePlayer().also { it.ok = false }
+    var f2 = 0
+    val cs2 = com.iamahmedgamal.reader.player.ClipSession(sp2, pl2, { wt2 }, {}, { f2++ })
+    val took2 = cs2.start("نص", c1)
+    ck("failed clip falls back to the voice", !took2 && !cs2.usingClip && sp2.said.size == 1)
+    cs2.clipDone()
+    ck("no finish when no clip played", f2 == 0)
+
+    val cs3 = com.iamahmedgamal.reader.player.ClipSession(FakeSpeaker(), FakePlayer(), { null })
+    val took3 = cs3.start("نص", c1)
+    ck("clip without timings still plays", took3 && cs3.usingClip && cs3.tick() == -1)
+
+    val sp4 = FakeSpeaker(); val pl4 = FakePlayer()
+    var f4 = 0
+    val cs4 = com.iamahmedgamal.reader.player.ClipSession(sp4, pl4, { wt2 }, {}, { f4++ })
+    cs4.start("نص", c1)
+    cs4.stop()
+    ck("stop silences both paths", pl4.stops == 1 && sp4.stops == 1 && f4 == 0)
+
     // ---- chapter to page mapping (drives the page view)
     val cp = com.iamahmedgamal.reader.extract.ChapterPages
     ck("page range ch0", cp.range(0, 20, true) == 1..8, "${cp.range(0, 20, true)}")

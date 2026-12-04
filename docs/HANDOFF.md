@@ -81,5 +81,23 @@ highlighted), `VoicePicker` (system TTS voices).
    sentence. Word timings from cached online audio are parsed and served but not yet used by the
    service, because cached-audio playback is not wired into it yet.
 4. `PLAY.md` release steps are stale if they still mention Actions.
-5. Scoring a vocalized page loses about 8 points of dictionary hit because the dictionary is
-   unvocalized; strip harakat before scoring.
+5. Nothing fetches paragraph audio from the Worker yet: the playback side is wired and unit-tested,
+   the download side is not. Until it is, every sentence goes to the system voice.
+
+## What still needs a device, in order
+
+Short, ordered list of things no amount of local building can prove:
+
+1. **Cached audio plays at all.** With at least one paragraph on disk, does it play, does the word
+   highlight follow it, does it advance to the next sentence, and does a corrupt file fall back to
+   the system voice instead of stalling.
+2. **The system voice path still behaves** after the clip work: play, pause, next, previous, speed,
+   sleep timer, lock-screen and headset buttons, resuming after a phone call.
+3. **The page view is right on a real scanned book**: correct page for the sentence, boxes over the
+   right words, no drift at the end of a chapter.
+4. **OCR import on a real scanned book**: background progress, resumability after a kill, and whether
+   the text is readable enough to listen to.
+5. **Every import path**: share sheet, PDF, EPUB, DOCX, TXT, and a link to an article.
+6. **A long session**: thirty minutes with the screen off, audio focus changes, and the sleep timer.
+7. **Cache size on a real device** after a few chapters, and that eviction never deletes the chapter
+   being read.
