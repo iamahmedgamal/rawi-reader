@@ -1,0 +1,80 @@
+# Handoff: where the app stands
+
+Written 2026-12-04 after a sandbox reset destroyed the working copy and the reconstruction from the
+record. Read this first if you are picking the project up cold.
+
+## What is verified, and how
+
+| Thing | State | How it was checked |
+| --- | --- | --- |
+| Pure logic (extraction, alignment, text pipeline, audio keys, playback plan, position) | works | `tests/TestMain.kt`, every assertion green |
+| Audio cache Worker (routes, caps, timings) | works | `node --test worker/test.mjs`, 24 tests green, mock storage |
+| Whole app module | compiles | local Gradle + Android SDK 35 + JDK 17, `:app:compileDebugKotlin` |
+| Anything on a real phone | NOT checked | no device or emulator run since the rebuild |
+| Packaging (APK, shrinker, proguard) | NOT checked | `assembleDebug` not run since the rebuild |
+| OCR quality on real books | NOT re-checked | the measured thresholds are recorded below, but the fixtures are gone |
+
+Nothing in this repo is deployed. There is no CI, no Actions workflow that fires on a push, and no
+account was created for any of it.
+
+## How to build and test locally
+
+```
+# once
+echo "sdk.dir=/path/to/android-sdk" > local.properties     # platform 35, build-tools 35
+# app
+gradle :app:compileDebugKotlin      # fast check
+gradle :app:assembleDebug           # real packaging check
+# pure logic suite (no Android device needed)
+kotlinc <module files> AndroidStubs.kt tests/TestMain.kt -include-runtime -d t.jar && java -jar t.jar
+# Worker
+cd worker && node --test test.mjs
+```
+
+`local.properties` is gitignored; it holds a machine path, never a secret.
+
+## Module map
+
+`extract/` — everything between a file and speakable text, all pure except the Android-facing bits:
+`Ocr` (Tesseract, text plus word boxes in one pass), `OcrScore`/`OcrRepair` (dictionary-hit scoring
+and low-confidence repair), `PageText` (page cleaning, repeated-edge dropping), `PageAlign` (sentence
+to word boxes), `PageBoxes` (on-disk box format), `Paragraphs` (paragraph splitting and ids),
+`ChapterPages` (page ranges to chapters), `Text`/`TextPrep`/`SpokenText`/`DialogueCues` (sentence
+splitting and the spoken form), `ArabicFix`, `NumberWords`, `PronDict`, `LangSplit`, `Importer`,
+`ImportKind`, `ReadingEstimate`, `Json`, `OcrService` (background OCR job).
+
+`player/` — `Reader` (state plus service commands), `ReadingService` (foreground playback),
+`PlaybackPlan` (which paragraph to fetch and what to prefetch), `ProviderPolicy` (online vs on-device
+choice and its reasons), `ProxyThrottle` (spacing, backoff, provider switch), `ProxyClient` (app side
+of the Worker), `AudioCache` (key and settings string, must match the Worker byte for byte),
+`AudioFiles` (local file layout, timings, eviction), `AudioPlan` (batch generation), `WordTimings`,
+`Position` (bookmarks), `SpeechEngine` (engine interface), `HttpTransport`, `AudioOutput`.
+
+`data/` — `Store` (files plus SharedPreferences: docs, progress, page boxes, voice, theme, rate),
+`Doc`, `Replacements`, `Updater`, `RemoteConfig`.
+
+Top level — `MainActivity` (library, import, reader screen), `PageView` (PDF page with the sentence
+highlighted), `VoicePicker` (system TTS voices).
+
+`worker/` — Cloudflare Worker plus R2: `/manifest`, `/enqueue`, `/audio/...`, `/timings`, `/health`.
+
+## Rules that shaped the code
+
+- Local only: no CI, no deploy, no account creation, free tier only.
+- Paragraphs are the cache unit (about 200-250 characters). Over 2000 units is refused, never split.
+- Cache keys must match between app and Worker exactly; settings include language and model.
+- Number formatting in keys is locale-free (an Arabic-locale phone would otherwise emit
+  Arabic-Indic digits and break parity).
+- OCR thresholds only mean anything with the 40k-word app dictionary loaded.
+- Book text and fixtures never get committed; committed tests use synthetic Arabic.
+- Play: `targetSdk 36` when it is bumped, SAF/MediaStore only, never `MANAGE_EXTERNAL_STORAGE`, and
+  no Play upload without the founder's explicit go-ahead.
+
+## Open items
+
+1. Packaging build (`assembleDebug`) and a device run. Everything after the rebuild is compile-level.
+2. Offline Supertonic engine is out of the build until its dependency and config setter names are
+   verified (see docs/BATCH-DAY.md).
+3. Word-level highlight is wired through storage and the Worker, but the page view still highlights
+   at sentence level; connecting `WordTimings.indexAt` to `PageView` is the remaining step.
+4. `PLAY.md` release steps are stale if they still mention Actions.

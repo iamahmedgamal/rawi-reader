@@ -102,3 +102,11 @@ Run on a real phone with a mix of one Arabic text PDF and one scanned Arabic PDF
   output is discarded instead of played.
 - `VoicePicker` shows system voices only; the online voice id is set in settings, per the spec
   (fixed before bulk generation).
+
+## 7. Parked on purpose (2026-12-04)
+
+- **Offline Supertonic engine is not in the build.** The file needs the sherpa-onnx dependency and
+  the exact config-setter names, neither of which is verified yet, and shipping code that cannot be
+  compiled is worse than not shipping it. When it comes back: add the dependency, verify the setter
+  names against the tarball or jar, then re-add the file. Until then the offline fallback is the
+  system voice, and the online voice is Inworld.

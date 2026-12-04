@@ -12,10 +12,13 @@ no build step.
   -> `{results:[{id,key,ext,status}], used, cap}` where status is `cached` | `generated` | `failed` |
   `off` | `capped` | `too_long`. At most 5 paragraphs per request.
 - `GET /audio/{voice}/{key[0:2]}/{key}.{ext}` -> bytes from R2 with an immutable cache header.
+- `GET /timings?voice=..&key=..` -> `{words:[..],starts:[ms],ends:[ms]}` for one paragraph, or 404
+  when that paragraph has no timings (cached before timings existed, or a provider that sent none).
 
 ## Bindings (wired at deploy time, not here)
-- `AUDIO`: R2 bucket. Keys are `audio/...` for files, `index/{book}.json` for the page index, and
-  `usage/YYYY-MM-DD.json` for the day's generated characters.
+- `AUDIO`: R2 bucket. Keys are `audio/...` for files, `timings/{voice}/{key}.json` for word timings,
+  `index/{book}.json` for the page index, and `usage/YYYY-MM-DD.json` for the day's generated
+  characters.
 - `PROVIDERS`: list of descriptors, e.g. `[{name:'inworld', lang:'ar', model:'inworld-tts-2'}]`.
 - `INWORLD_API_KEY`: the provider key, as a Worker secret. Never in code, never in the app.
 - `TTS_OFF`: set to `"1"` to stop all generation immediately (cached audio keeps serving).
@@ -26,7 +29,8 @@ no build step.
 
 ## Providers
 - `inworld`: POST `https://api.inworld.ai/tts/v1/voice`, OGG Opus 48 kHz 64 kbps, response
-  `audioContent` base64. Stored as `.ogg`. Body builder is exported as `inworldBody` and tested.
+  `audioContent` base64, plus `timestampInfo` when the request asks for `timestampType: WORD`.
+  Stored as `.ogg`; timings stored beside it. Body builder is exported as `inworldBody` and tested.
 - Anything else falls back to `.mp3`; the extension always comes from the provider that generated the
   file, and the answer carries it back so the app fetches exactly what exists.
 
@@ -53,3 +57,9 @@ node --test test.mjs   # 17 tests, mock R2 bucket and mock TTS provider, no netw
 ## Free-tier ceilings (from the spec)
 R2: 10 GB + 10M reads/month. Workers: 100k requests/day. Inworld: ~40k characters of free credit
 left, 2 concurrent requests, so `DAILY_CHAR_CAP` and `TTS_OFF` are the spend guards.
+
+## Tests
+`node --test test.mjs` — 24 tests, no network, mock R2 and an injected TTS. Covers the cache-key
+parity vector, normalization, provider body shape, timings parsing/storage/serving, the off switch,
+the daily cap, the too-long refusal, provider fallback, the 429 ladder, the five-paragraph limit, the
+manifest, the audio route and the error paths.
