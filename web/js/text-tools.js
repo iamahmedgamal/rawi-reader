@@ -121,3 +121,20 @@ function jdToHijri(jd) {
 
 export function gregorianToHijri(y, m, d) { return jdToHijri(gregorianToJd(y, m, d)); }
 export function hijriToGregorian(y, m, d) { return jdToGregorian(hijriToJd(y, m, d)); }
+
+/** True for a real Gregorian date (rejects 31 February, month 0, and non-integers). */
+export function validGregorian(y, m, d) {
+  if (![y, m, d].every(Number.isInteger)) return false;
+  if (y < 1 || y > 9999 || m < 1 || m > 12 || d < 1) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+/** True for a real Hijri date: converting it and converting back must land on the same day. */
+export function validHijri(y, m, d) {
+  if (![y, m, d].every(Number.isInteger)) return false;
+  if (y < 1 || y > 1600 || m < 1 || m > 12 || d < 1 || d > 30) return false;
+  const g = hijriToGregorian(y, m, d);
+  const back = gregorianToHijri(g.y, g.m, g.d);
+  return back.y === y && back.m === m && back.d === d;
+}

@@ -1,7 +1,7 @@
 import { SITE_NAME, SITE_NAME_AR } from "./config.js";
 import {
   removeTashkeel, normalizeLetters, digitsToEastern, digitsToWestern,
-  numberToWords, gregorianToHijri, hijriToGregorian,
+  numberToWords, gregorianToHijri, hijriToGregorian, validGregorian, validHijri,
 } from "./text-tools.js";
 
 document.getElementById("title").textContent = SITE_NAME_AR;
@@ -31,11 +31,15 @@ const num = (id) => Number(digitsToWestern(document.getElementById(id).value).tr
 const dout = document.getElementById("dout");
 
 document.getElementById("tohijri").addEventListener("click", () => {
-  const h = gregorianToHijri(num("dy"), num("dm"), num("dd"));
+  const [y, m, d] = [num("dy"), num("dm"), num("dd")];
+  if (!validGregorian(y, m, d)) { dout.textContent = "تاريخ ميلادي غير صحيح"; return; }
+  const h = gregorianToHijri(y, m, d);
   dout.textContent = `${h.y}/${h.m}/${h.d} هـ`;
 });
 document.getElementById("togreg").addEventListener("click", () => {
-  const g = hijriToGregorian(num("dy"), num("dm"), num("dd"));
+  const [y, m, d] = [num("dy"), num("dm"), num("dd")];
+  if (!validHijri(y, m, d)) { dout.textContent = "تاريخ هجري غير صحيح"; return; }
+  const g = hijriToGregorian(y, m, d);
   dout.textContent = `${g.y}/${g.m}/${g.d} م`;
 });
 

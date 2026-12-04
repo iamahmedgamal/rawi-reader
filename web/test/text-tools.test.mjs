@@ -70,3 +70,21 @@ test("hijri round trip", () => {
 test("known date", () => {
   assert.equal(gregorianToHijri(2026, 12, 4).y, 1448);
 });
+
+import { validGregorian, validHijri } from "../js/text-tools.js";
+
+test("date validation rejects impossible dates", () => {
+  assert.ok(validGregorian(2026, 12, 4));
+  assert.ok(validGregorian(2024, 2, 29)); // leap year
+  assert.ok(!validGregorian(2026, 2, 29));
+  assert.ok(!validGregorian(2026, 13, 1));
+  assert.ok(!validGregorian(2026, 0, 10));
+  assert.ok(!validGregorian(NaN, 1, 1));
+  assert.ok(!validGregorian(2026, 4, 31));
+});
+
+test("hijri validation round-trips", () => {
+  assert.ok(validHijri(1448, 6, 23));
+  assert.ok(!validHijri(1448, 13, 1));
+  assert.ok(!validHijri(1448, 6, 31));
+});
