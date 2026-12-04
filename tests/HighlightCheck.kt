@@ -20,8 +20,9 @@ fun check(name: String, cond: Boolean, extra: String = "") {
 
 fun main(args: Array<String>) {
     val dir = File(args.getOrElse(0) { "tests/fixtures/degraded" })
-    val pages = (1..12).map { File(dir, "raw/page%02d.txt".format(it)).readText() }
-    val boxes = (1..12).map { PageBoxes.decode(File(dir, "boxes/page%02d.txt".format(it)).readText()) }
+    val pageCount = File(dir, "boxes").listFiles()?.count { it.name.startsWith("page") } ?: 12
+    val pages = (1..pageCount).map { File(dir, "raw/page%02d.txt".format(it)).readText() }
+    val boxes = (1..pageCount).map { PageBoxes.decode(File(dir, "boxes/page%02d.txt".format(it)).readText()) }
     val perChapter = 8
 
     // same chapter loop as ChapterFlowCheck / OcrService.work()
