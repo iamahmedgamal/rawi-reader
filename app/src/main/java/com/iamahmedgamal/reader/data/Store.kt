@@ -110,6 +110,24 @@ class Store(private val ctx: Context) {
             .map { runCatching { it.readText() }.getOrDefault("") }
     }
 
+    fun hasPageTexts(id: String): Boolean = File(File(dir, "pages"), id).listFiles()?.any { it.name.endsWith(".txt") } == true
+
+    /**
+     * Rebuilds the chapter list from the page texts already saved, so a chaptering fix applies to a book
+     * that was OCR'd before the fix without reading the scan again. Returns the chapter count, 0 when the
+     * book has no saved pages.
+     */
+    @Synchronized fun rebuildChaptersFromPages(id: String): Int {
+        val pages = pageTexts(id)
+        if (pages.isEmpty()) return 0
+        val splits = com.iamahmedgamal.reader.extract.Chaptering.of(
+            pages, com.iamahmedgamal.reader.extract.Ocr.PAGES_PER_CHAPTER
+        ) { a, b -> ctx.getString(com.iamahmedgamal.reader.R.string.pages_range, a, b) }
+        if (splits.isEmpty()) return 0
+        writeChapters(id, splits.map { Chapter(it.title, it.text.trim().ifBlank { "." }, it.pageStart) })
+        return splits.size
+    }
+
     /** Size of the scan kept for this book, in bytes; 0 when there is none. */
     fun scanBytes(id: String): Long = sourcePdf(id).let { if (it.isFile) it.length() else 0L }
 

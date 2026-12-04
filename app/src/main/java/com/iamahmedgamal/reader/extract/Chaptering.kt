@@ -26,7 +26,7 @@ object Chaptering {
         if (starts.isEmpty()) {
             return (pages.indices step fallbackPages).map { from ->
                 val to = minOf(from + fallbackPages - 1, pages.lastIndex)
-                Split(rangeTitle(from + 1, to + 1), pages.subList(from, to + 1).joinToString("\n"), from + 1)
+                Split(rangeTitle(from + 1, to + 1), join(pages.subList(from, to + 1)), from + 1)
             }
         }
         if (!starts.containsKey(0)) starts[0] = rangeTitle(1, 1)
@@ -35,10 +35,32 @@ object Chaptering {
         for ((n, from) in ordered.withIndex()) {
             val to = ordered.getOrNull(n + 1)?.minus(1) ?: pages.lastIndex
             if (to < from) continue
-            val body = pages.subList(from, to + 1).joinToString("\n")
+            val body = join(pages.subList(from, to + 1))
             out.add(Split(starts.getValue(from), body, from + 1))
         }
         return out
+    }
+
+    /**
+     * Joins a chapter's pages. A page that ends mid-sentence continues on the next one, so those pages are
+     * joined with a space: joining every page with a line break cut sentences in two at the page boundary,
+     * which is heard as a broken sentence when the book is read aloud.
+     */
+    fun join(pages: List<String>): String {
+        val sb = StringBuilder()
+        for ((i, raw) in pages.withIndex()) {
+            val t = raw.trim()
+            if (t.isEmpty()) continue
+            if (sb.isNotEmpty()) sb.append(if (endsSentence(sb)) "\n" else " ")
+            sb.append(t)
+            if (i == pages.lastIndex) break
+        }
+        return sb.toString()
+    }
+
+    private fun endsSentence(sb: StringBuilder): Boolean {
+        val last = sb.trimEnd().lastOrNull() ?: return true
+        return last == '.' || last == '!' || last == '?' || last == '؟' || last == ':' || last == '،'
     }
 
     /** A line that opens a chapter. Short, and starts with a chapter word from [Text.headingRx]. */

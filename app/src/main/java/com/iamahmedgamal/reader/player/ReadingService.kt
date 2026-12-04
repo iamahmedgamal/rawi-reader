@@ -190,7 +190,13 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun openDoc(id: String, play: Boolean) {
         if (doc?.id == id) { if (play) playNow(); return }
         pauseNow()
-        val d = store.load(id) ?: return
+        var d = store.load(id) ?: return
+        // a book OCR'd before the heading chaptering was added still has block chapters and no page starts;
+        // rebuild it from the pages already saved instead of asking for the scan again
+        if (d.chapters.isNotEmpty() && d.chapters.all { it.pageStart == 0 } && store.hasPageTexts(id)) {
+            runCatching { store.rebuildChaptersFromPages(id) }
+            d = store.load(id) ?: d
+        }
         doc = d
         store.lastDocId = id
         val p = com.iamahmedgamal.reader.data.Library.clamp(store.progress(id), d.chapters.size) { c ->

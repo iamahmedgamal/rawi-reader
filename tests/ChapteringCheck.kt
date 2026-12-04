@@ -75,6 +75,14 @@ fun main(args: Array<String>) {
     ck("an unknown chapter start gives no page", com.iamahmedgamal.reader.extract.ChapterPages.pageFromStarts(listOf(0, 0), 0, 0, 4, 40) == null)
     ck("a chapter index past the end gives no page", com.iamahmedgamal.reader.extract.ChapterPages.pageFromStarts(starts, 5, 0, 4, 40) == null)
 
+
+    // ---- a sentence cut by the page break must not be cut in the text ----
+    val cut = Chaptering.of(listOf("وقال إن البحر لا يعطي كل يوم", "مثل ما أعطى أمس، ثم صمت."), 8, ::rangeTitle)
+    ck("a page ending mid-sentence continues on the next page", cut[0].text.contains("كل يوم مثل"), cut[0].text.take(60))
+    ck("no line break where the sentence runs on", !cut[0].text.contains("يوم\nمثل"))
+    val done = Chaptering.of(listOf("انتهى الكلام هنا.", "ثم بدأ كلام جديد."), 8, ::rangeTitle)
+    ck("a finished sentence keeps the page break", done[0].text.contains("هنا.\nثم"), done[0].text.take(60))
+
     println(if (bad == 0) "ALL PASS" else "$bad FAILED")
 }
 
