@@ -8,7 +8,8 @@ fun ck(name: String, c: Boolean, extra: String = "") { if (c) println("PASS $nam
 
 fun rangeTitle(a: Int, b: Int) = if (a == b) "صفحة $a" else "صفحات $a-$b"
 
-fun main() {
+fun main(args: Array<String>) {
+    if (args.isNotEmpty()) { realBook(java.io.File(args[0])); println(if (bad == 0) "ALL PASS" else "$bad FAILED"); return }
     // a book with two real headings
     val pages = listOf(
         "الفصل الأول\nكان الجار يجلس على كرسيه القديم ويفكر في كل ما مضى من أيامه الطويلة.",
@@ -50,6 +51,9 @@ fun main() {
     ck("a bare heading is a heading", Chaptering.isHeading("الفصل الأول"))
     ck("the word must stand alone", !Chaptering.isHeading("الفصلية كانت جميلة"))
     ck("an empty page is not a heading", !Chaptering.isHeading("   "))
+    // OCR leaves punctuation and quotes on heading lines; the chapter title must not carry them
+    val noisy = Chaptering.of(listOf("الفصل السابع '\nنص الفصل.", "تكملة."), 8, ::rangeTitle)
+    ck("a heading title is cleaned of OCR punctuation", noisy[0].title == "الفصل السابع", "[${noisy[0].title}]")
 
     // empty book
     ck("no pages means no chapters", Chaptering.of(emptyList(), 8, ::rangeTitle).isEmpty())
@@ -72,4 +76,16 @@ fun main() {
     ck("a chapter index past the end gives no page", com.iamahmedgamal.reader.extract.ChapterPages.pageFromStarts(starts, 5, 0, 4, 40) == null)
 
     println(if (bad == 0) "ALL PASS" else "$bad FAILED")
+}
+
+/** Chaptering over real OCR pages: how many chapters the headings give, against the fixed blocks. */
+fun realBook(dir: java.io.File) {
+    val pages = (dir.listFiles() ?: return).filter { it.name.endsWith(".txt") }
+        .sortedBy { it.name.replace(Regex("[^0-9]"), "").toIntOrNull() ?: 0 }
+        .map { it.readText() }
+    if (pages.isEmpty()) return
+    val splits = Chaptering.of(pages, 8, ::rangeTitle)
+    val blocks = (pages.indices step 8).count()
+    println("$dir.name: ${pages.size} pages -> ${splits.size} chapters from headings, $blocks fixed 8-page blocks")
+    splits.take(6).forEach { println("  page ${it.pageStart}: ${it.title}") }
 }

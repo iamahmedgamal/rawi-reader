@@ -21,7 +21,7 @@ object Chaptering {
         val starts = LinkedHashMap<Int, String>() // page index (0-based) -> title
         pages.forEachIndexed { i, text ->
             val head = text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() && isHeading(it) }
-            if (head != null) starts[i] = head.take(70)
+            if (head != null) starts[i] = head.take(70).trimEnd('"', '\'', '«', '»', '.', ',', '،', '؛', ':', '-', '_').trim()
         }
         if (starts.isEmpty()) {
             return (pages.indices step fallbackPages).map { from ->
