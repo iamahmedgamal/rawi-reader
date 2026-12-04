@@ -28,6 +28,7 @@ class PageView(context: Context) : View(context) {
     private var renderer: PdfRenderer? = null
     private var bitmap: Bitmap? = null
     private var pageIndex = -1
+    private var openFile: File? = null
     private val rects = ArrayList<RectF>()
     private val highlight = Paint().apply {
         color = Color.argb(70, 255, 196, 0)
@@ -41,12 +42,14 @@ class PageView(context: Context) : View(context) {
 
     /** Opens the book's PDF once; call with null when leaving the reader. */
     fun open(pdfFile: File?) {
+        if (pdfFile != null && pdfFile == openFile && renderer != null) return
         close()
         if (pdfFile == null || !pdfFile.exists()) return
         runCatching {
             val fd = ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY)
             pdf = fd
             renderer = PdfRenderer(fd)
+            openFile = pdfFile
         }
     }
 
@@ -55,6 +58,7 @@ class PageView(context: Context) : View(context) {
         runCatching { renderer?.close() }; renderer = null
         runCatching { pdf?.close() }; pdf = null
         pageIndex = -1
+        openFile = null
         rects.clear()
     }
 

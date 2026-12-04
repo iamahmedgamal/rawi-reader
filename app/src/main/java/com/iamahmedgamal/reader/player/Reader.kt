@@ -18,6 +18,10 @@ data class PlayState(
     val timerEndsAt: Long = 0L,
     val rate: Float = 1f,
     val voiceMissing: Boolean = false,
+    /** 1-based PDF page for the sentence being read; 0 when this book has no page view. */
+    val page: Int = 0,
+    /** Word of the current sentence being spoken, -1 when the engine gives no position. */
+    val word: Int = -1,
 )
 
 /** Shared state the UI observes. The service owns playback and writes here. */

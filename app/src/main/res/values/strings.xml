@@ -53,4 +53,6 @@
     <string name="voice_none">No voices match</string>
     <string name="voice_note">Voices come from the phone\'s text-to-speech engine.</string>
     <string name="voice_quality">%1$d</string>
+    <string name="page_view">Page</string>
+    <string name="page_none">This book has no page images</string>
 </resources>

@@ -228,6 +228,7 @@ class MainActivity : ComponentActivity() {
         var chapters by remember { mutableStateOf(false) }
         var timer by remember { mutableStateOf(false) }
         var voice by remember { mutableStateOf(false) }
+        var pageView by remember { mutableStateOf(false) }
         androidx.activity.compose.BackHandler { screen = "library"; docs = store.list() }
         Scaffold(topBar = {
             TopAppBar(
@@ -237,6 +238,7 @@ class MainActivity : ComponentActivity() {
                     IconButton({ chapters = true }) { Icon(Icons.Default.List, stringResource(R.string.chapters)) }
                     IconButton({ timer = true }) { Icon(Icons.Default.Bedtime, stringResource(R.string.sleep_timer)) }
                     IconButton({ voice = true }) { Icon(Icons.Default.RecordVoiceOver, stringResource(R.string.voice_title)) }
+                    IconButton({ pageView = !pageView }) { Icon(Icons.Default.PictureAsPdf, stringResource(R.string.page_view)) }
                 })
         }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -250,6 +252,24 @@ class MainActivity : ComponentActivity() {
                     Spacer(Modifier.height(12.dp))
                     Text(stringResource(R.string.no_voice), color = MaterialTheme.colorScheme.error)
                     TextButton({ startActivity(Intent("com.android.settings.TTS_SETTINGS")) }) { Text(stringResource(R.string.open_tts)) }
+                }
+                if (pageView) {
+                    if (st.page > 0) {
+                        val boxes = remember(st.docId, st.page, st.word, st.sentence) {
+                            val ws = st.docId?.let { store.boxes(it, st.page) }.orEmpty()
+                            com.iamahmedgamal.reader.player.WordHighlight.pick(st.sentence, ws, st.word)
+                        }
+                        androidx.compose.ui.viewinterop.AndroidView(
+                            factory = { c -> PageView(c) },
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(vertical = 6.dp),
+                            update = { v ->
+                                v.open(st.docId?.let { store.sourcePdf(it) })
+                                v.showPage(st.page)
+                                v.setHighlight(boxes.map { android.graphics.Rect(it.left, it.top, it.right, it.bottom) })
+                            })
+                    } else {
+                        Text(stringResource(R.string.page_none), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
+                    }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(st.sentence, fontSize = 22.sp, lineHeight = 36.sp, textAlign = TextAlign.Center, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)

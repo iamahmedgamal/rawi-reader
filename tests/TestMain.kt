@@ -175,6 +175,28 @@ fun main() {
     ck("lang split", runs.map { it.lang }.contains(LangSplit.Lang.AR), "$runs")
     ck("sentences", Text.sentences("جملة أولى. جملة ثانية!").size == 2)
 
+    // ---- page word highlight
+    val pageWords = listOf(
+        com.iamahmedgamal.reader.extract.PageAlign.Word("جملة", 10, 10, 50, 30),
+        com.iamahmedgamal.reader.extract.PageAlign.Word("أولى", 60, 10, 100, 30),
+        com.iamahmedgamal.reader.extract.PageAlign.Word("ثانية", 10, 40, 50, 60),
+    )
+    val pa = com.iamahmedgamal.reader.extract.PageAlign
+    ck("box for word", pa.boxForWord("جملة أولى ثانية", 1, pageWords) == 1, "${pa.boxForWord("جملة أولى ثانية", 1, pageWords)}")
+    ck("box for word missing", pa.boxForWord("كلمة غريبة", 0, pageWords) == null)
+    ck("box for word out of range", pa.boxForWord("جملة", 5, pageWords) == null)
+    ck("box for word from", pa.boxForWord("جملة أولى", 0, pageWords, from = 1) == null)
+    val wh = com.iamahmedgamal.reader.player.WordHighlight
+    ck("word index start", wh.indexAt("نص عربي بسيط", 0) == 0)
+    ck("word index second", wh.indexAt("نص عربي بسيط", 4) == 1, "${wh.indexAt("نص عربي بسيط", 4)}")
+    ck("word index before first", wh.indexAt("  نص", 0) == -1)
+    ck("word index end", wh.indexAt("نص عربي", 8) == 1)
+    ck("pick word", wh.pick("جملة أولى ثانية", pageWords, 1).singleOrNull()?.text == "أولى")
+    ck("pick sentence fallback", wh.pick("جملة أولى ثانية", pageWords, -1).size == 3, "${wh.pick("جملة أولى ثانية", pageWords, -1).size}")
+    ck("pick unknown word falls back", wh.pick("جملة أولى ثانية", pageWords, 9).size == 3)
+    ck("pick empty page", wh.pick("جملة", emptyList(), 0).isEmpty())
+    ck("pick timings ms", wh.indexAtMs(wt, 250) == 1 && wh.indexAtMs(null, 250) == -1)
+
     println(if (failed == 0) "ALL PASS" else "FAILURES: $failed")
     if (failed > 0) kotlin.system.exitProcess(1)
 }

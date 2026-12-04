@@ -26,6 +26,23 @@ object PageAlign {
         diacritics.replace(sentence, "").split(Regex("[^\\p{L}\\p{N}]+")).map { norm(it) }.filter { it.isNotEmpty() }
 
     /**
+     * Box index for the [wordIndex]-th word of [sentence], searching forward from [from] so a repeated
+     * word cannot jump the highlight backwards. Null when that word is not on this page, which the view
+     * treats as "keep the sentence highlight" rather than guessing a box.
+     */
+    fun boxForWord(sentence: String, wordIndex: Int, words: List<Word>, from: Int = 0): Int? {
+        val toks = tokens(sentence)
+        if (wordIndex < 0 || wordIndex >= toks.size || words.isEmpty()) return null
+        val target = toks[wordIndex]
+        var i = from.coerceIn(0, words.size)
+        while (i < words.size) {
+            if (norm(words[i].text) == target) return i
+            i++
+        }
+        return null
+    }
+
+    /**
      * Indices into [words] that spell [sentence], in reading order. Empty when nothing matches, which
      * the view treats as "no highlight on this page" rather than guessing.
      */

@@ -53,6 +53,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private var pendingPlay = false
     private var gen = 0
     private var waitingForOcr = false
+    private var spokenText = ""
+    private var wordIdx = -1
+    private var pagesFor = ""
+    private var pageCount = 0
     private val ocrPoll = object : Runnable {
         override fun run() {
             if (!playing || !waitingForOcr) return
@@ -98,6 +102,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String) {}
             override fun onDone(id: String) { main.post { onUtteranceDone(id) } }
+            override fun onRangeStart(id: String, start: Int, end: Int, frame: Int) { main.post { onRange(id, start) } }
             @Deprecated("deprecated") override fun onError(id: String) { main.post { onUtteranceDone(id) } }
         })
         ttsReady = true
@@ -190,7 +195,15 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private var queuedIdx = -1
 
-    private fun interrupt() { gen++; queuedIdx = -1; tts?.stop() }
+    private fun interrupt() { gen++; queuedIdx = -1; wordIdx = -1; tts?.stop() }
+
+    /** The engine says which character of the sentence it is speaking; map it to a page word. */
+    private fun onRange(id: String, start: Int) {
+        val g = id.substringBefore(':').toIntOrNull() ?: return
+        if (g != gen) return
+        val w = WordHighlight.indexAt(spokenText, start)
+        if (w != wordIdx) { wordIdx = w; publishState() }
+    }
 
     private fun spoken(s: String) = if (Text.arabicRatio(s) > 0.3) com.iamahmedgamal.reader.extract.NumberWords.apply(s) else s
 
@@ -215,7 +228,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val missing = r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED
         if (Reader.state.value.voiceMissing != missing) Reader.state.value = Reader.state.value.copy(voiceMissing = missing)
         save(); publish()
-        engine.speak(com.iamahmedgamal.reader.data.Replacements.apply(this, s).let { spoken(it) }, TextToSpeech.QUEUE_FLUSH, null, "$gen:$sIdx")
+        spokenText = com.iamahmedgamal.reader.data.Replacements.apply(this, s).let { spoken(it) }
+        wordIdx = -1
+        engine.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "$gen:$sIdx")
         queuedIdx = -1
         queueAhead(sIdx)
     }
@@ -225,7 +240,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (g != gen || !playing) return
         sIdx++
         if (sIdx >= sentences.size) advanceChapter()
-        else if (queuedIdx == sIdx) { save(); publish(); queuedIdx = -1; queueAhead(sIdx) } // already playing: it was queued behind the last one
+        else if (queuedIdx == sIdx) {
+            // already playing: it was queued behind the last one
+            spokenText = sentences.getOrNull(sIdx)?.let { sp -> spoken(com.iamahmedgamal.reader.data.Replacements.apply(this, sp)) }.orEmpty()
+            wordIdx = -1
+            save(); publish(); queuedIdx = -1; queueAhead(sIdx)
+        }
         else speakCurrent()
     }
 
@@ -292,7 +312,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     // ---- state, session, notification ---------------------------------------
 
-    private fun publish() {
+    private fun publishState() {
         val d = doc
         Reader.state.value = PlayState(
             docId = d?.id, title = d?.title.orEmpty(), chapterIdx = chIdx,
@@ -301,7 +321,14 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             sentIdx = sIdx, sentCount = sentences.size, sentence = sentences.getOrNull(sIdx).orEmpty(),
             playing = playing, timerEndsAt = timerEnd, rate = rate,
             voiceMissing = Reader.state.value.voiceMissing,
+            page = pageFor(),
+            word = wordIdx,
         )
+    }
+
+    private fun publish() {
+        publishState()
+        val d = doc
         session.setMetadata(
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, d?.chapters?.getOrNull(chIdx)?.title.orEmpty())
@@ -319,6 +346,19 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                 ).build()
         )
         getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification())
+    }
+
+    /** 1-based page for the sentence being read, or 0 when this book has no page view. */
+    private fun pageFor(): Int {
+        val d = doc ?: return 0
+        val pdf = store.sourcePdf(d.id)
+        if (!pdf.exists()) return 0
+        if (pagesFor != d.id) { pageCount = com.iamahmedgamal.reader.extract.Ocr.pageCount(pdf); pagesFor = d.id }
+        if (pageCount <= 0) return 0
+        val per = com.iamahmedgamal.reader.extract.ChapterPages.PAGES_PER_CHAPTER
+        // only scanned imports are read in fixed page blocks; anything else has no page view
+        if (d.chapters.size != (pageCount + per - 1) / per) return 0
+        return com.iamahmedgamal.reader.extract.ChapterPages.pageInChapter(chIdx, sIdx, sentences.size, pageCount) ?: 0
     }
 
     private fun act(action: String, icon: Int, title: String): NotificationCompat.Action {
