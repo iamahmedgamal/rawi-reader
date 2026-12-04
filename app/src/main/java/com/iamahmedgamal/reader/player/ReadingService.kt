@@ -75,8 +75,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         }
     }
     private var rate = 1f
-    private var timerEnd = 0L
-    private val timerRunnable = Runnable { pauseNow(); timerEnd = 0; publish() }
+    private val sleep = SleepTimer()
+    private val timerRunnable = Runnable { if (sleep.expired(System.currentTimeMillis())) pauseNow(); publish() }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -144,8 +144,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val d = store.load(id) ?: return
         doc = d
         store.lastDocId = id
-        val p = store.progress(id)
-        chIdx = p.chapter.coerceIn(0, d.chapters.size - 1)
+        val p = com.iamahmedgamal.reader.data.Library.clamp(store.progress(id), d.chapters.size) { c ->
+            Text.sentences(d.chapters[c].text).size
+        }
+        chIdx = p.chapter
         loadChapter(chIdx, p.sentence)
         if (play) playNow()
     }
@@ -199,7 +201,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private fun stopAll() {
         pauseNow()
-        main.removeCallbacks(timerRunnable); timerEnd = 0
+        main.removeCallbacks(timerRunnable); sleep.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -265,7 +267,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private fun advanceChapter() {
         val d = doc ?: return
-        if (chIdx + 1 < d.chapters.size) { loadChapter(chIdx + 1, 0); if (playing) speakCurrent() }
+        if (chIdx + 1 < d.chapters.size) {
+            val stop = sleep.shouldStopBefore(chIdx + 1, System.currentTimeMillis())
+            loadChapter(chIdx + 1, 0)
+            if (stop) pauseNow() else if (playing) speakCurrent()
+        }
         else { pauseNow(); loadChapter(0, 0) }
     }
 
@@ -292,8 +298,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private fun setTimer(min: Int) {
         main.removeCallbacks(timerRunnable)
-        timerEnd = if (min > 0) System.currentTimeMillis() + min * 60_000L else 0L
-        if (min > 0) main.postDelayed(timerRunnable, min * 60_000L)
+        if (min < 0) sleep.setEndOfChapter(chIdx) // -1: stop when this chapter ends
+        else {
+            sleep.setMinutes(min, System.currentTimeMillis())
+            if (min > 0) main.postDelayed(timerRunnable, min * 60_000L)
+        }
         publish()
     }
 
@@ -333,7 +342,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             chapterTitle = d?.chapters?.getOrNull(chIdx)?.title.orEmpty(),
             chapterTitles = d?.chapters?.map { it.title } ?: emptyList(),
             sentIdx = sIdx, sentCount = sentences.size, sentence = sentences.getOrNull(sIdx).orEmpty(),
-            playing = playing, timerEndsAt = timerEnd, rate = rate,
+            playing = playing, timerEndsAt = if (sleep.endOfChapter) -1L else System.currentTimeMillis().let { n -> sleep.remainingMs(n).let { r -> if (r > 0) n + r else 0L } }, rate = rate,
             voiceMissing = Reader.state.value.voiceMissing,
             page = pageFor(),
             word = wordIdx,

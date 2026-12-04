@@ -281,6 +281,7 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(st.sentence, fontSize = 22.sp, lineHeight = 36.sp, textAlign = TextAlign.Center, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
                 }
+                if (st.timerEndsAt < 0) Text(stringResource(R.string.timer_end_chapter), style = MaterialTheme.typography.labelMedium)
                 if (st.timerEndsAt > 0) {
                     val mins = ((st.timerEndsAt - System.currentTimeMillis()) / 60000).coerceAtLeast(0) + 1
                     Text(stringResource(R.string.minutes, mins.toInt()), style = MaterialTheme.typography.labelMedium)
@@ -312,9 +313,9 @@ class MainActivity : ComponentActivity() {
         if (timer) AlertDialog(onDismissRequest = { timer = false }, confirmButton = {},
             title = { Text(stringResource(R.string.sleep_timer)) },
             text = { Column {
-                listOf(0, 15, 30, 45, 60, 90).forEach { m ->
+                listOf(0, -1, 15, 30, 45, 60, 90).forEach { m ->
                     TextButton({ timer = false; Reader.send(this@MainActivity, Reader.ACTION_TIMER) { putExtra("min", m) } }) {
-                        Text(if (m == 0) stringResource(R.string.timer_off) else stringResource(R.string.minutes, m)) }
+                        Text(if (m == 0) stringResource(R.string.timer_off) else if (m < 0) stringResource(R.string.timer_end_chapter) else stringResource(R.string.minutes, m)) }
                 }
             } })
     }
