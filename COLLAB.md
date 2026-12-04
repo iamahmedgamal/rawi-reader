@@ -4,6 +4,26 @@ For an outside contributor working through GitHub. Short version: take the UI, l
 alone, and deliver a patch or a branch. The owner of this branch builds and tests everything before it
 lands, because nothing here can run on a phone in the build box.
 
+## The split, as it stands (2026-12-05)
+
+The reader is a two-lane job now. Stay in your lane; the two lanes do not edit the same files.
+
+**Dot's lane: the reader UI and Arabic localisation.** Screens, layout, typography, dark mode, RTL,
+accessibility, and every user-visible Arabic string. Concretely: `MainActivity.kt` (the composables
+only, the library and reader screens), `VoicePicker.kt`, `values-ar/strings.xml`, `values/strings.xml`,
+and new screens you add for onboarding or settings. If a screen needs something from the engine that is
+not in `PlayState` yet, ask for the field instead of reaching into the service.
+
+**The engine lane (owner of this branch): import, OCR, chaptering, the playback service, resume,
+background playback, the sleep timer.** Concretely: `player/` (`ReadingService.kt`, `PlaybackPlan.kt`,
+`SleepTimer.kt`, `Position.kt`, `Resume.kt`, `WordHighlight.kt`, `Reader.kt`), `extract/` (`Importer.kt`,
+`Ocr.kt`, `OcrService.kt`, `PageFlow.kt`, `PageImage.kt`, `Chaptering.kt`, `Text.kt`), `data/Store.kt`,
+`build.gradle.kts`, the manifest, signing, and everything under `tests/` that covers those.
+
+**Delivery for both lanes: patches only, never builds.** Nobody but the branch owner builds, packages or
+publishes an APK. That includes Dot: no Gradle, no signing, no releases. Send a patch against
+`reconstruct/2026-12-04` or a `collab/<topic>` branch, one purpose per commit.
+
 ## What is open, and safe to take without colliding
 
 Each of these is a separate job with its own files, so two people can work at once.

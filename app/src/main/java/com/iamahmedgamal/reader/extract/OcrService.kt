@@ -103,7 +103,9 @@ class OcrService : Service() {
                     }
                 }
                 try { layer?.close() } catch (e: Throwable) {}
-                store.sourcePdf(id).delete()
+                // the source PDF stays: the page view reads it, and deleting it here took the page view
+                // away from every scanned book the moment its OCR finished. Store.delete still removes it
+                // with the book itself.
             }
         }
         Ocr.progress.value = OcrProgress()
