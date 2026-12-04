@@ -82,6 +82,15 @@ highlighted), `VoicePicker` (system TTS voices).
 - Play: `targetSdk 36` when it is bumped, SAF/MediaStore only, never `MANAGE_EXTERNAL_STORAGE`, and
   no Play upload without the founder's explicit go-ahead.
 
+## Next, in order
+
+1. Two-column pages: `OcrScore.gutterOf` exists but nothing uses it; a page with two columns read as
+   one line mixes the columns. Needs a real two-column sample before changing anything.
+2. Skip a scanned table of contents at the start (front matter skipping today only drops pages with
+   almost no text).
+3. Skew: measured, and rotating a page back made OCR worse (41.6% vs 36.9%), so it stays out until a
+   real sample says otherwise.
+
 ## Open items
 
 - **Build paused by request (2026-12-04 14:04).** The 0.1.5 fixes are on the branch and pass their

@@ -84,7 +84,10 @@ fun main() {
 
     // ---- reading starts at the first page that holds prose
     val cover = "رواية تجريبية للاختبار"
-    val prose = "بدأ الرجل يومه مبكرا وجلس أمام النافذة ينظر إلى الشارع الخالي وهو يفكر في ما سيقوله لصاحبه حين يأتي بعد قليل من الوقت"
+    // a real book page holds a few hundred letters; the front-matter rule only skips pages far below that
+    val prose = "بدأ الرجل يومه مبكرا وجلس أمام النافذة ينظر إلى الشارع الخالي وهو يفكر في ما سيقوله لصاحبه حين يأتي بعد قليل من الوقت. " +
+        "وكان الضوء يتسلل من بين الستائر فيملأ الغرفة على مهل، ثم رن الهاتف مرة واحدة فلم يرد وتابع نظره إلى الطريق. " +
+        "وفي المساء قرأ صفحتين ثم أغلق الكتاب ونام."
     ck("cover page skipped", PageFlow.dropFrontMatter(listOf(cover, prose)).first() == prose)
     ck("prose first page untouched", PageFlow.dropFrontMatter(listOf(prose, prose)).size == 2)
     ck("two front matter pages skipped", PageFlow.dropFrontMatter(listOf(cover, cover, prose)).first() == prose)
