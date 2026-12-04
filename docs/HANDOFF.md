@@ -3,6 +3,10 @@
 Written 2026-12-04 after a sandbox reset destroyed the working copy and the reconstruction from the
 record. Read this first if you are picking the project up cold.
 
+Nothing in this repo has run on a phone: the box that builds it has no device and no emulator, so every
+reader feature below is compile-checked and logic-tested only. `docs/DEVICE-TEST.md` is the five-minute
+checklist that closes that gap on a real phone, one item per reader feature, with what "pass" looks like.
+
 ## What is verified, and how
 
 | Thing | State | How it was checked |
