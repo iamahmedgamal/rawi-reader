@@ -107,3 +107,49 @@ pfile.addEventListener("change", async () => {
     say("فشل: " + (e.message || e));
   }
 });
+
+// ---- OCR (Tesseract.js from a CDN, cleanup rules from ocr-rules.js) ----
+
+import { pageText } from "./ocr-rules.js";
+
+const oout = document.getElementById("oout");
+let tesseractLoaded = null;
+
+function loadTesseract() {
+  if (tesseractLoaded) return tesseractLoaded;
+  tesseractLoaded = new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+    s.onload = () => resolve(window.Tesseract);
+    s.onerror = () => reject(new Error("tesseract.js could not load"));
+    document.head.appendChild(s);
+  });
+  return tesseractLoaded;
+}
+
+let ocrOp = null;
+const ofile = document.getElementById("pfile");
+
+for (const btn of document.querySelectorAll("button[data-ocr]")) {
+  btn.addEventListener("click", () => {
+    ocrOp = btn.dataset.ocr;
+    ofile.accept = "image/*";
+    ofile.multiple = false;
+    ofile.value = "";
+    ofile.click();
+  });
+}
+
+ofile.addEventListener("change", async () => {
+  if (!ocrOp || ofile.files.length === 0) return;
+  try {
+    oout.textContent = "جار تحميل النموذج…";
+    const T = await loadTesseract();
+    const { data } = await T.recognize(ofile.files[0], "ara", {
+      logger: (m) => { oout.textContent = m.status + " " + Math.round((m.progress || 0) * 100) + "%"; },
+    });
+    oout.textContent = pageText(data.lines || []) || "(لا نص)";
+  } catch (e) {
+    oout.textContent = "فشل: " + (e.message || e);
+  }
+});
