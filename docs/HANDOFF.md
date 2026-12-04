@@ -12,7 +12,8 @@ record. Read this first if you are picking the project up cold.
 | Whole app module | compiles | local Gradle + Android SDK 35 + JDK 17, `:app:compileDebugKotlin` |
 | Anything on a real phone | NOT checked | no device or emulator run since the rebuild |
 | Packaging (APK, shrinker, proguard) | NOT checked | `assembleDebug` not run since the rebuild |
-| OCR quality on real books | NOT re-checked | the measured thresholds are recorded below, but the fixtures are gone |
+| OCR scoring and repair | measured on synthetic pages | `tests/FixtureCheck.kt` with the shipped dictionary, numbers in docs/OCR-FIXTURES.md |
+| OCR quality on real books | NOT re-checked | the six test PDFs are not reachable from here; see docs/OCR-FIXTURES.md |
 
 Nothing in this repo is deployed. There is no CI, no Actions workflow that fires on a push, and no
 account was created for any of it.
@@ -75,6 +76,9 @@ highlighted), `VoicePicker` (system TTS voices).
 1. Packaging build (`assembleDebug`) and a device run. Everything after the rebuild is compile-level.
 2. Offline Supertonic engine is out of the build until its dependency and config setter names are
    verified (see docs/BATCH-DAY.md).
-3. Word-level highlight is wired through storage and the Worker, but the page view still highlights
-   at sentence level; connecting `WordTimings.indexAt` to `PageView` is the remaining step.
+3. The page view highlights the spoken word when the engine reports a position, and falls back to the
+   sentence. Word timings from cached online audio are parsed and served but not yet used by the
+   service, because cached-audio playback is not wired into it yet.
 4. `PLAY.md` release steps are stale if they still mention Actions.
+5. Scoring a vocalized page loses about 8 points of dictionary hit because the dictionary is
+   unvocalized; strip harakat before scoring.
