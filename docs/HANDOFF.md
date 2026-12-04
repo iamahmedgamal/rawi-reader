@@ -88,8 +88,11 @@ highlighted), `VoicePicker` (system TTS voices).
    already reads the right column first, then the left, in order, exactly as Arabic reads. Cropping
    the columns apart gave the same text with more junk, so nothing is needed here. `OcrScore.gutterOf`
    stays unused.
-2. Skip a scanned table of contents at the start (front matter skipping today only drops pages with
-   almost no text).
+2. Skip a scanned table of contents at the start: done. `PageFlow.isTocPage` flags a page in the
+   first 8 whose lines are mostly short entries ending in a page number (ASCII and Arabic-Indic
+   digits, `[0-9٠-٩]` after a measured regex miss), and `dropFrontMatter` skips it along with the
+   cover and title pages. A page of prose and a page of pure numbers both stay. Tested in
+   `tests/PageFlowTest.kt`.
 3. Skew: measured, and rotating a page back made OCR worse (41.6% vs 36.9%), so it stays out until a
    real sample says otherwise.
 
@@ -103,8 +106,7 @@ highlighted), `VoicePicker` (system TTS voices).
   (sends `ACTION_CHAPTER` 0). Neither has been compiled yet while the build is paused. The reader also restores the saved
   position of the last document and plays it (`openLast` -> `openDoc(play=true)` -> `store.progress`),
   which is why a book reopened mid-listen shows "Pages 1-8" with text from the middle. Front matter
-  inside the first 8 pages (cover, title) is skipped now; a scanned table of contents still gets read,
-  and there is no "start from the beginning" control yet.
+  inside the first 8 pages (cover, title) is skipped now, and a scanned table of contents is too.
 
 
 1. Packaging build (`assembleDebug`) and a device run. Everything after the rebuild is compile-level.

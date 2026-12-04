@@ -109,14 +109,34 @@ object PageFlow {
         }
     }
 
+    private val endsWithNumber = Regex("(?<![0-9٠-٩])[0-9٠-٩]{1,4}\\s*$")
+    private val leaderDots = Regex("\\.{2,}|…+|·{2,}|_{2,}")
+
     /**
-     * Drops the front matter a scanned book opens with: a cover, a title page, a copyright page.
+     * True for a scanned table of contents: a run of short lines, most of them ending in a page
+     * number, with almost no sentence punctuation. A page of prose that happens to hold dates or
+     * numbers does not qualify, because its lines do not end in a bare number.
+     */
+    fun looksLikeContents(text: String): Boolean {
+        val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.size < 6) return false
+        val numbered = lines.count { endsWithNumber.containsMatchIn(it) }
+        val leaders = lines.count { leaderDots.containsMatchIn(it) }
+        val short = lines.count { it.length <= 60 }
+        val stops = lines.sumOf { l -> l.count { it == '.' || it == '؟' || it == '!' } }
+        return (numbered * 100 / lines.size) >= 50 && short * 100 / lines.size >= 70 && (numbered + leaders) >= 4 && stops <= 2
+    }
+
+    /**
+     * Drops the front matter a scanned book opens with: a cover, a title page, a copyright page, a
+     * table of contents.
      * Only leading pages, and only while they hold next to no prose, so a book whose first page is
      * already chapter one is untouched, and a short first chapter is never thrown away.
      */
     fun dropFrontMatter(pages: List<String>, minLetters: Int = 120): List<String> {
         var start = 0
-        while (start < pages.size && pages[start].count { it.isLetter() } < minLetters) start++
+        while (start < pages.size &&
+            (pages[start].count { it.isLetter() } < minLetters || looksLikeContents(pages[start]))) start++
         return if (start == 0 || start >= pages.size) pages else pages.subList(start, pages.size)
     }
 

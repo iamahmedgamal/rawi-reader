@@ -94,6 +94,23 @@ fun main() {
     ck("all-short book keeps its pages", PageFlow.dropFrontMatter(listOf(cover, cover)).size == 2)
     ck("blank page skipped", PageFlow.dropFrontMatter(listOf("", prose)).first() == prose)
 
+    // ---- a scanned table of contents is front matter, not chapter one
+    val contents = listOf(
+        "المقدمة ٧",
+        "الفصل الأول: البداية ١٥",
+        "الفصل الثاني: الطريق ٣٢",
+        "الفصل الثالث: العودة ٤٨",
+        "الفصل الرابع: النهاية ٦١",
+        "خاتمة ٧٩",
+    ).joinToString("\n")
+    ck("contents page recognised", PageFlow.looksLikeContents(contents))
+    ck("prose is not contents", !PageFlow.looksLikeContents(prose))
+    ck("a page of numbers is not contents", !PageFlow.looksLikeContents(
+        "في سنة ١٩٩٠ كان الجو باردا جدا\nثم في سنة ١٩٩١ جاء المطر مبكرا\nوفي سنة ١٩٩٢ تأخر الحصاد\n" +
+            "ثم في سنة ١٩٩٣ عاد الناس إلى الحقول\nوفي سنة ١٩٩٤ تحسن الحال كثيرا\nثم في سنة ١٩٩٥ رحل عن القرية\n" +
+            "وفي سنة ١٩٩٦ كتب أول صفحة\nثم في سنة ١٩٩٧ أغلق الدفتر"))
+    ck("contents skipped before chapter one", PageFlow.dropFrontMatter(listOf(cover, contents, prose)).first() == prose)
+
     println(if (failed == 0) "ALL PASS" else "$failed FAILED")
     if (failed > 0) kotlin.system.exitProcess(1)
 }
