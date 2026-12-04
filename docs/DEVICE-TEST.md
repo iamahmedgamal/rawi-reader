@@ -17,6 +17,11 @@ permission.
 
 ## Install
 
+The quickest way is the test build on the repo's releases page:
+https://github.com/iamahmedgamal/rawi-reader/releases/tag/reader-0.1.0-d1faf55 (private repo, so open it signed in as the owner).
+The APK is signed with the throwaway test key, so it installs over earlier test builds but not over a Play
+install. To build it yourself:
+
 ```
 export JAVA_HOME=<jdk 17>; ANDROID_HOME=<sdk>
 gradle :app:assembleRelease
