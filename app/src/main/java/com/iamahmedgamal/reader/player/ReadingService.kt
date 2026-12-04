@@ -28,6 +28,7 @@ import com.iamahmedgamal.reader.R
 import com.iamahmedgamal.reader.data.Doc
 import com.iamahmedgamal.reader.data.RemoteConfig
 import com.iamahmedgamal.reader.data.Store
+import com.iamahmedgamal.reader.extract.LangSplit
 import com.iamahmedgamal.reader.extract.Paragraphs
 import com.iamahmedgamal.reader.extract.Text
 import java.io.File
@@ -69,6 +70,13 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private var fetching = false
     private var onlineFailures = 0
     private var lastOnlineFailureMs: Long? = null
+    /** Day (local) on which the Worker said this install's share is spent; online is off until the next day. */
+    private var quotaSpentDay: Long? = null
+    private val speechEngine: SpeechEngine? = null // no on-device engine installed yet
+    private val clientId: String by lazy {
+        val p = getSharedPreferences("voice", MODE_PRIVATE)
+        p.getString("cid", null) ?: java.util.UUID.randomUUID().toString().replace("-", "").also { p.edit().putString("cid", it).apply() }
+    }
     private val ocrPoll = object : Runnable {
         override fun run() {
             if (!playing || !waitingForOcr) return
@@ -239,7 +247,16 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val s = sentences.getOrNull(sIdx) ?: run { advanceChapter(); return }
         val clip = cachedClipFor(sIdx)
         if (clip != null && playClip(clip)) return
-        prefetchAround(sIdx) // speak with the system voice now, have the audio for next time
+        val source = ProviderPolicy.sourceFor(
+            lang = if (Text.arabicRatio(s) > 0.3) LangSplit.Lang.AR else LangSplit.Lang.LATIN,
+            onlineConfigured = onlineConfigured(),
+            engine = speechEngine,
+            cacheHit = false,
+            backingOff = !ProviderPolicy.retryOnlineAfter(onlineFailures, lastOnlineFailureMs, System.currentTimeMillis()),
+            quotaSpent = quotaSpentDay == todayKey(),
+        )
+        // speak with the fallback voice now, and have the online audio for next time when that is allowed
+        if (source.kind == ProviderPolicy.Kind.ONLINE_CACHED && source.needsNetwork) prefetchAround(sIdx)
         val engine = tts ?: return
         val loc = if (Text.arabicRatio(s) > 0.3) Locale("ar") else Locale.ENGLISH
         val r = engine.setLanguage(loc)
@@ -392,6 +409,14 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
      * when remote settings name a Worker; a blank URL means the online voice is off and no request is
      * made. Failures are silent: the system voice is already reading this sentence.
      */
+    private fun todayKey(): Long {
+        val now = System.currentTimeMillis()
+        return ProxyThrottle.dayKey(now, java.util.TimeZone.getDefault().getOffset(now).toLong())
+    }
+
+    private fun onlineConfigured(): Boolean =
+        runCatching { RemoteConfig(this).current().voiceWorkerUrl.isNotBlank() }.getOrDefault(false) && !store.voice.isNullOrBlank()
+
     private fun prefetchAround(sentence: Int) {
         if (fetching) return
         // a dead or spent online voice backs off (1, 2, 4... up to 15 min) instead of one attempt per sentence
@@ -418,11 +443,13 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                     rename = { from, to -> File(root, from).renameTo(File(root, to)) },
                     exists = { rel -> File(root, rel).let { it.isFile && AudioFiles.usable(it.length()) } },
                     provider = "inworld",
+                    clientId = clientId,
                 ).fetch(d.id, chIdx + 1, batch)
             }.getOrNull()
             val blocked = res == null || (res.isNotEmpty() && res.none { it.stored } && res.any { ClipFetcher.isBlocked(it.reason) })
             main.post {
                 fetching = false
+                if (res?.any { it.reason == "user_capped" } == true) quotaSpentDay = todayKey()
                 if (blocked) { onlineFailures++; lastOnlineFailureMs = System.currentTimeMillis() } else onlineFailures = 0
             }
         }.start()

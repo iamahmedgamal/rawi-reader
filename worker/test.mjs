@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker, {
   normalize, keyOf, settingsString, extOf, contentTypeOf, audioPath, timingsPath,
-  inworldBody, parseTimings, INWORLD_MAX_CHARS,
+  inworldBody, parseTimings, INWORLD_MAX_CHARS, userIdOf,
 } from './index.js';
 
 // --- mocks ---------------------------------------------------------------------------------
@@ -277,4 +277,83 @@ test('health and unknown routes', async () => {
   const env = envWith();
   assert.deepEqual(await (await worker.fetch(req('/health'), env)).json(), { ok: true });
   assert.equal((await worker.fetch(req('/nope'), env)).status, 404);
+});
+
+// --- per-user daily limit ---------------------------------------------------------------------
+
+const TEXT_A = 'نص عربي بسيط';      // 12 chars
+const TEXT_B = 'جملة ثانية مختلفة';  // different text, so it is not a cache hit
+
+test('a user over their daily share is refused, others are not', async () => {
+  const env = envWith({ USER_DAILY_CHAR_CAP: '20' });
+  const a1 = await (await enqueue(env, { client: 'install-aaaaaaaa', voice: VOICE, settings: SETTINGS, paragraphs: [para('p1', TEXT_A)] })).json();
+  assert.equal(a1.results[0].status, 'generated');
+  assert.equal(a1.userUsed, TEXT_A.length);
+  assert.equal(a1.userCap, 20);
+  const a2 = await (await enqueue(env, { client: 'install-aaaaaaaa', voice: VOICE, settings: SETTINGS, paragraphs: [para('p2', TEXT_B)] })).json();
+  assert.equal(a2.results[0].status, 'user_capped');
+  assert.equal(env.calls.length, 1);
+  const b1 = await (await enqueue(env, { client: 'install-bbbbbbbb', voice: VOICE, settings: SETTINGS, paragraphs: [para('p2', TEXT_B)] })).json();
+  assert.equal(b1.results[0].status, 'generated');
+  assert.equal(env.calls.length, 2);
+});
+
+test('cache hits cost the user nothing', async () => {
+  const env = envWith({ USER_DAILY_CHAR_CAP: '15' });
+  await enqueue(env, { client: 'install-aaaaaaaa', voice: VOICE, settings: SETTINGS, paragraphs: [para('p1', TEXT_A)] });
+  const again = await (await enqueue(env, { client: 'install-cccccccc', voice: VOICE, settings: SETTINGS, paragraphs: [para('p1', TEXT_A)] })).json();
+  assert.equal(again.results[0].status, 'cached');
+  assert.equal(again.userUsed, 0);
+  const capped = await (await enqueue(env, { client: 'install-aaaaaaaa', voice: VOICE, settings: SETTINGS, paragraphs: [para('p1', TEXT_A)] })).json();
+  assert.equal(capped.results[0].status, 'cached'); // a capped user still plays what is already stored
+});
+
+test('the user allowance resets on the next UTC day', async () => {
+  let now = Date.UTC(2026, 11, 4, 6, 0, 0);
+  const env = envWith({ USER_DAILY_CHAR_CAP: '20', NOW: () => now });
+  await enqueue(env, { client: 'install-aaaaaaaa', voice: VOICE, settings: SETTINGS, paragraphs: [para('p1', TEXT_A)] });
+  const blocked = await (await enqueue(env, { client: 'install-aaaaaaaa', voice: VOICE, settings: SETTINGS, paragraphs: [para('p2', TEXT_B)] })).json();
+  assert.equal(blocked.results[0].status, 'user_capped');
+  now = Date.UTC(2026, 11, 5, 0, 5, 0);
+  const next = await (await enqueue(env, { client: 'install-aaaaaaaa', voice: VOICE, settings: SETTINGS, paragraphs: [para('p2', TEXT_B)] })).json();
+  assert.equal(next.results[0].status, 'generated');
+  assert.equal(next.userUsed, TEXT_B.length);
+});
+
+test('user usage is stored under a hash, never the raw id', async () => {
+  const env = envWith();
+  await enqueue(env, { client: 'install-aaaaaaaa', voice: VOICE, settings: SETTINGS, paragraphs: [para('p1', TEXT_A)] });
+  const keys = [...env.AUDIO.store.keys()].filter(k => k.startsWith('usage/user/'));
+  assert.equal(keys.length, 1);
+  assert.match(keys[0], /^usage\/user\/2026-12-04\/[0-9a-f]{16}\.json$/);
+  assert.ok(!keys[0].includes('install-aaaaaaaa'));
+});
+
+test('default user cap is 4000 characters and is overridable', async () => {
+  const env = envWith();
+  const body = await (await enqueue(env, { client: 'install-aaaaaaaa', voice: VOICE, settings: SETTINGS, paragraphs: [para('p1', TEXT_A)] })).json();
+  assert.equal(body.userCap, 4000);
+});
+
+test('user id: valid client id, fallback to address, then anon', async () => {
+  const withIp = new Request('https://w.example/enqueue', { headers: { 'cf-connecting-ip': '203.0.113.9' } });
+  const none = new Request('https://w.example/enqueue');
+  const a = await userIdOf({ client: 'install-aaaaaaaa' }, withIp);
+  const b = await userIdOf({ client: 'install-bbbbbbbb' }, withIp);
+  const ip = await userIdOf({}, withIp);
+  const bad = await userIdOf({ client: 'bad id!' }, withIp);
+  const anon = await userIdOf({}, none);
+  assert.match(a, /^[0-9a-f]{16}$/);
+  assert.notEqual(a, b);
+  assert.equal(bad, ip);          // an invalid id falls back to the address
+  assert.notEqual(ip, anon);
+  assert.equal(anon, await userIdOf(undefined, undefined));
+});
+
+test('a refused user does not block the global counters', async () => {
+  const env = envWith({ USER_DAILY_CHAR_CAP: '5' });
+  const body = await (await enqueue(env, { client: 'install-aaaaaaaa', voice: VOICE, settings: SETTINGS, paragraphs: [para('p1', TEXT_A)] })).json();
+  assert.equal(body.results[0].status, 'user_capped');
+  assert.equal(body.used, 0);
+  assert.equal(env.AUDIO.store.has('usage/2026-12-04.json'), false);
 });

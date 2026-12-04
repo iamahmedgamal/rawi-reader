@@ -9,6 +9,7 @@ import com.iamahmedgamal.reader.player.ProviderPolicy.State
 import com.iamahmedgamal.reader.player.ProviderPolicy.Kind
 import com.iamahmedgamal.reader.player.ProviderPolicy.Conditions
 import com.iamahmedgamal.reader.player.ProviderPolicy.Reason
+import com.iamahmedgamal.reader.player.ProxyClient
 import com.iamahmedgamal.reader.player.ProxyThrottle
 import com.iamahmedgamal.reader.player.ProxyThrottle.Provider
 import com.iamahmedgamal.reader.player.SpeechEngine
@@ -20,8 +21,9 @@ fun ck(name: String, c: Boolean, extra: String = "") { if (c) println("PASS $nam
 
 class Fake(val post: String?, val bytes: ByteArray?) : Transport {
     var posts = 0
+    var lastBody = ""
     override fun get(url: String): String? = null
-    override fun post(url: String, body: String): String? { posts++; return post }
+    override fun post(url: String, body: String): String? { posts++; lastBody = body; return post }
     override fun getBytes(url: String): ByteArray? = bytes
 }
 
@@ -112,6 +114,33 @@ fun main() {
         ClipFetcher.isBlocked("quota spent") && ClipFetcher.isBlocked("HTTP 429"))
     ck("capped and failed downloads are not blocks", !ClipFetcher.isBlocked("capped") && !ClipFetcher.isBlocked("download failed") && !ClipFetcher.isBlocked("generated") && !ClipFetcher.isBlocked("cached") && ClipFetcher.isBlocked("throttled"))
     ck("empty input", ClipFetcher("https://w", voice, set, dead, ::w, ::r, ::ex).fetchAhead("b", 1, emptyList()).isEmpty())
+
+    // ---- source choice as the service asks it (sourceFor)
+    val lat = LangSplit.Lang.LATIN
+    fun src(lang: LangSplit.Lang = ar, conf: Boolean = true, e: SpeechEngine? = null, hit: Boolean = false, off: Boolean = false, spent: Boolean = false) =
+        P.sourceFor(lang, conf, e, hit, off, spent)
+    ck("configured online is primary", src().let { it.kind == Kind.ONLINE_CACHED && it.needsNetwork && it.reason == Reason.ONLINE_PRIMARY })
+    ck("not configured goes to system when no engine", src(conf = false).kind == Kind.SYSTEM)
+    ck("not configured uses the engine for arabic", src(conf = false, e = eng).let { it.kind == Kind.ON_DEVICE && it.reason == Reason.ON_DEVICE_FALLBACK })
+    ck("engine that cannot read latin leaves it to system", src(lang = lat, conf = false, e = eng).let { it.kind == Kind.SYSTEM && it.reason == Reason.ON_DEVICE_CANNOT_READ })
+    ck("backing off names itself", src(off = true).let { it.kind == Kind.SYSTEM && it.reason == Reason.ONLINE_BACKING_OFF })
+    ck("backing off uses the engine when there is one", src(off = true, e = eng).kind == Kind.ON_DEVICE)
+    ck("spent share names itself", src(spent = true).reason == Reason.QUOTA_EXHAUSTED)
+    ck("cache hit wins over backoff and quota", src(hit = true, off = true, spent = true).reason == Reason.CACHE_HIT)
+    ck("backoff is reported before quota", src(off = true, spent = true).reason == Reason.ONLINE_BACKING_OFF)
+    ck("prefetch only when the decision needs network", src().needsNetwork && !src(off = true).needsNetwork && !src(conf = false).needsNetwork)
+
+    // ---- client id on the wire
+    val plain = ProxyClient.enqueueBody("b", 1, "v", "s", listOf("p0" to "x"))
+    ck("no client id, no field (old body unchanged)", !plain.contains("client"))
+    val withId = ProxyClient.enqueueBody("b", 1, "v", "s", listOf("p0" to "x"), "inworld", "abc12345")
+    ck("client id is sent", withId.contains(""""client":"abc12345""""), withId)
+    ck("client id sits before settings, valid json shape", withId.indexOf("\"client\"") < withId.indexOf("\"settings\"") && withId.startsWith("{") && withId.endsWith("}"))
+    ck("user_capped counts as blocked", ClipFetcher.isBlocked("user_capped"))
+    ck("global capped still does not", !ClipFetcher.isBlocked("capped"))
+    val seen = Fake("""{"results":[]}""", null)
+    ClipFetcher("https://w", voice, set, seen, ::w, ::r, ::ex, clientId = "abc12345").fetch("b", 1, paras.take(1))
+    ck("fetcher passes its client id to the worker", seen.lastBody.contains("abc12345"))
 
     println(if (bad == 0) "ALL PASS" else "$bad FAILED")
     if (bad > 0) System.exit(1)

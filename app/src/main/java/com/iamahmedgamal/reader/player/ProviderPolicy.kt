@@ -33,12 +33,14 @@ object ProviderPolicy {
         val onlineOnMeteredOk: Boolean = false,
         /** Every online provider's free daily quota is spent (see ProxyThrottle.nextProvider). */
         val onlineQuotaExhausted: Boolean = false,
+        /** A recent online failure is still inside its cooldown (see retryOnlineAfter). */
+        val onlineBackingOff: Boolean = false,
     )
 
     enum class Reason {
         CACHE_HIT, ONLINE_PRIMARY, ONLINE_NOT_ALLOWED, NO_NETWORK, METERED_BLOCKED,
         ONLINE_NOT_READY, ON_DEVICE_FALLBACK, ON_DEVICE_CANNOT_READ, SYSTEM_LAST_RESORT,
-        QUOTA_EXHAUSTED,
+        QUOTA_EXHAUSTED, ONLINE_BACKING_OFF,
     }
 
     data class Decision(val kind: Kind, val needsNetwork: Boolean, val reason: Reason)
@@ -60,6 +62,7 @@ object ProviderPolicy {
         val onlineBlocker = when {
             !c.onlineAllowed -> Reason.ONLINE_NOT_ALLOWED
             !c.networkOk -> Reason.NO_NETWORK
+            c.onlineBackingOff -> Reason.ONLINE_BACKING_OFF
             c.onlineQuotaExhausted -> Reason.QUOTA_EXHAUSTED
             c.meteredNetwork && !c.onlineOnMeteredOk -> Reason.METERED_BLOCKED
             online?.ready != true -> Reason.ONLINE_NOT_READY
@@ -113,5 +116,34 @@ object ProviderPolicy {
         LangSplit.Lang.AR -> engine?.covers(LangSplit2.AR) == true
         LangSplit.Lang.LATIN -> engine?.covers(LangSplit2.LATIN) == true
         LangSplit.Lang.OTHER -> false
+    }
+
+    /**
+     * The service's one question per sentence: which source reads it. Builds the provider states from
+     * what the app knows and defers to [choose]. [engine] null means no on-device engine is installed
+     * yet, so on-device is not ready and the system voice is the fallback. Network and metered state
+     * are not read here: the manifest has no network-state permission, so a dead network shows up as
+     * a failed fetch and the backoff takes over.
+     */
+    fun sourceFor(
+        lang: LangSplit.Lang,
+        onlineConfigured: Boolean,
+        engine: SpeechEngine?,
+        cacheHit: Boolean,
+        backingOff: Boolean,
+        quotaSpent: Boolean,
+    ): Decision {
+        val states = listOf(
+            State(Kind.ONLINE_CACHED, ready = onlineConfigured),
+            State(Kind.ON_DEVICE, ready = engine != null, covers = engineCoversLang(engine, lang)),
+            State(Kind.SYSTEM, ready = true),
+        )
+        return choose(
+            lang, states,
+            Conditions(
+                networkOk = true, cacheHit = cacheHit, onlineAllowed = true,
+                onlineBackingOff = backingOff, onlineQuotaExhausted = quotaSpent,
+            ),
+        )
     }
 }

@@ -22,6 +22,8 @@ class ClipFetcher(
     private val rename: (String, String) -> Unit,
     private val exists: (String) -> Boolean,
     private val provider: String = "",
+    /** Random install id so the Worker can count generation per user; never a name or account. */
+    private val clientId: String = "",
 ) {
     /** What happened for one paragraph. [reason] is for logs and the UI, never for control flow. */
     data class Result(val paraId: String, val key: String, val ext: String, val stored: Boolean, val reason: String)
@@ -45,7 +47,7 @@ class ClipFetcher(
         if (missing.isEmpty()) return out.values.toList()
 
         val asked = missing.map { (p, _) -> p.id to p.text }
-        val results = ProxyClient.enqueue(transport, baseUrl, book, page, voice, settings, asked, provider)
+        val results = ProxyClient.enqueue(transport, baseUrl, book, page, voice, settings, asked, provider, clientId)
             ?: run {
                 for ((p, key) in missing) out[p.id] = Result(p.id, key, "", false, "worker unreachable")
                 return out.values.toList()
@@ -96,7 +98,7 @@ class ClipFetcher(
 
     companion object {
         // word starts only: "generated" contains "rate" and must not count
-        private val BLOCKED = Regex("""\b(rate|quota|throttl|429)""")
+        private val BLOCKED = Regex("""\b(rate|quota|throttl|429|user_capped)""")
 
         /** Reasons that mean "stop asking for now": unreachable, rate limited or quota spent. */
         fun isBlocked(reason: String): Boolean {
