@@ -3,18 +3,27 @@ package com.iamahmedgamal.reader.extract
 import java.text.Normalizer
 
 /**
- * PDF text extraction for Arabic is the weak spot of every reader app. What a real file hands back:
- * - glyphs as "presentation forms" (U+FB50-FDFF, U+FE70-FEFF) that TTS engines mispronounce;
- * - Farsi/Urdu letters where Arabic has ه and ي (ک ی ہ ە ھ), because the PDF's font mapped them there;
- * - punctuation at the start of a line instead of the end, because the line was stored in visual order;
- * - quote marks reversed, for the same reason.
+ * Arabic text out of a PDF is not the text a reader should hear. This is the guard that stands between the
+ * two, applied wherever raw text enters the app (PdfTools for the reading screen, Importer for imports,
+ * OcrService for recognised pages).
  *
- * Step 1 (always): NFKC folds presentation forms back to normal letters.
- * Step 2 (when the PDF looked visual-order, or the user toggles it): reverse each line, keeping Latin/digit runs intact.
- * Step 3 (always, in [fix]): repair line breaks and quote marks left over from visual-order storage.
+ * It is a guard, not a repair of a defect this app had: the app's own PdfBox-Android path already returns
+ * clean text (see app/src/test/java/com/iamahmedgamal/reader/ArabicPdfCheck.kt, which prints both numbers).
+ * This covers OCR text, any future extractor, and the extractors other tools use - raw PyMuPDF output of a
+ * real Arabic novel has 1,811 presentation-form characters in 3,572, 32 Farsi heh/yeh/keheh letters,
+ * punctuation at the start of 9 lines and its quote marks flipped.
  *
- * The letter map and the line repairs come from the voice lane's work on a real Egyptian novel PDF; the
- * fixture in tests/fixtures/ar-broken-raw.txt is the raw extraction of a PDF that fails this way.
+ * The rules, in the order the voice lane proved them:
+ * a. NFKC maps the Arabic presentation forms (U+FB50-FDFF, U+FE70-FEFF) back to base letters.
+ * b. Then by code point: the Farsi/Urdu letters a PDF font may use for ه ي ك become those letters.
+ *    NFKC leaves them alone, which is why this step is separate.
+ * c. A line that starts with punctuation gets it moved to the end of that same line: the PDF stored the
+ *    line's final punctuation first, so moving it a line back would put sentence breaks in the wrong place.
+ * d. Quote marks arrive flipped (the opening quote as »). They are paired and alternated instead of trusted.
+ * e. [flow] joins lines with a space, collapses whitespace and splits sentences after . ؟ !
+ *
+ * The visual-order reversal is NOT automatic. Presentation forms do not mean the text is reversed - the
+ * real novel's raw text has 1,811 of them and reads in the right order - so a caller has to ask for it.
  */
 object ArabicFix {
     private fun hasPresentationForms(s: String) = s.any { it in '\uFB50'..'\uFDFF' || it in '\uFE70'..'\uFEFF' }
@@ -41,6 +50,7 @@ object ArabicFix {
         .replace("\u0640", "") // tatweel
         .replace(Regex("[\u064B-\u065F\u0670]"), "") // tashkeel: engines do better without partial diacritics
 
+    /** Was the raw text stored as presentation forms at all? Useful for diagnostics, not for reversing. */
     fun looksVisualOrder(raw: String) = hasPresentationForms(raw)
 
     private val ltrRun = Regex("[A-Za-z0-9][A-Za-z0-9.,:/%\\-]*")
@@ -52,50 +62,62 @@ object ArabicFix {
         return ltrRun.replace(rev) { it.value.reversed() }
     }
 
-    /** Punctuation that a visual-order line break can push to the front of the next line. */
-    private const val LEADING_PUNCT = "،؛؟!:.,"
+    /** Punctuation a visual-order line break can push to the front of a line. */
+    private const val LINE_PUNCT = "،؛؟!:.,"
 
-    private val quoteSwap = mapOf(
-        '\u201D' to '\u201C', '\u201C' to '\u201D', // ” “ 
-        '\u00BB' to '\u00AB', '\u00AB' to '\u00BB', // » «
-        '\u2019' to '\u2018', '\u2018' to '\u2019'  // ’ ‘
-    )
+    private val quoteChars = "«»\u201C\u201D"
 
-    /** A line that opens with a closing quote has its quote marks the wrong way round. */
-    private fun fixQuotes(line: String): String {
-        val first = line.firstOrNull { it in quoteSwap } ?: return line
-        if (first != '\u201D' && first != '\u00BB' && first != '\u2019') return line
-        return line.map { quoteSwap[it] ?: it }.joinToString("")
+    /** Rule c: the line's own punctuation, moved to the end of the same line. */
+    private fun moveLeadingPunctuation(line: String): String {
+        val body = line.trimStart(' ')
+        val lead = body.takeWhile { it in LINE_PUNCT }
+        if (lead.isEmpty()) return line
+        return body.drop(lead.length) + lead
+    }
+
+    /** Rule d: pair the quote marks and alternate them, whichever glyph arrived first. */
+    private fun pairQuotes(line: String): String {
+        if (line.none { it in quoteChars }) return line
+        val sb = StringBuilder(line.length)
+        var opening = true
+        for (c in line) {
+            if (c in quoteChars) {
+                sb.append(if (opening) '\u00AB' else '\u00BB')
+                opening = !opening
+            } else sb.append(c)
+        }
+        return sb.toString()
+    }
+
+    /** Rules a-d: normalise, then repair each line in place. */
+    fun fix(raw: String, forceReverse: Boolean = false): String {
+        val norm = normalize(raw)
+        val ordered = if (!forceReverse) norm else norm.lines().joinToString("\n") { reverseLine(it) }
+        return ordered.lines().joinToString("\n") { pairQuotes(moveLeadingPunctuation(it)) }
+    }
+
+    /** Rule e: lines joined with a space, whitespace collapsed, one sentence per line. */
+    fun flow(s: String): String {
+        val collapsed = s.lines().joinToString(" ") { it.trim() }.replace(Regex("\\s+"), " ").trim()
+        if (collapsed.isEmpty()) return ""
+        return collapsed.split(Regex("(?<=[.؟!])\\s+")).joinToString("\n")
     }
 
     /**
-     * Move a line's leading punctuation to the end of the previous line, where it belongs: the line
-     * break was inserted in visual order, so "،" that closed a sentence now opens the next line.
+     * A page whose font has no usable Unicode map comes out as private-use or IPA letters - real glyphs in
+     * the wrong alphabet. NFKC cannot repair that, and speaking it would be worse than silence.
      */
-    fun repairLineBreaks(s: String): String {
-        val lines = s.split("\n").toMutableList()
-        for (i in lines.indices) {
-            val line = lines[i]
-            val body = line.trimStart(' ')
-            if (body.isEmpty() || body[0] !in LEADING_PUNCT) continue
-            val moved = body.takeWhile { it in LEADING_PUNCT }
-            val rest = body.drop(moved.length)
-            val target = (i - 1 downTo 0).firstOrNull { lines[it].isNotBlank() }
-            if (target != null) {
-                lines[target] = lines[target].trimEnd(' ') + moved
-                lines[i] = rest
-            } else {
-                lines[i] = rest + moved
-            }
-        }
-        return lines.joinToString("\n")
+    fun looksUnreadable(s: String): Boolean {
+        val letters = s.count { it.isLetter() }
+        if (letters < 12) return false
+        val odd = s.count { it.isLetter() && !isArabicOrLatin(it) }
+        return odd.toDouble() / letters > 0.15
     }
 
-    fun fix(raw: String, forceReverse: Boolean = false): String {
-        val reverse = forceReverse || looksVisualOrder(raw)
-        val norm = normalize(raw)
-        val ordered = if (!reverse) norm else norm.lines().joinToString("\n") { reverseLine(it) }
-        // quotes first: a line that opens with a closing quote is a quote problem, not a stray punctuation mark
-        return repairLineBreaks(ordered.lines().joinToString("\n") { fixQuotes(it) })
+    private fun isArabicOrLatin(c: Char): Boolean {
+        val o = c.code
+        return o in 0x0621..0x064A || o in 0x0660..0x06FF || o in 0x0750..0x077F || o in 0x08A0..0x08FF ||
+            o in 0xFB50..0xFDFF || o in 0xFE70..0xFEFF ||
+            c in 'a'..'z' || c in 'A'..'Z' || o in 0x00C0..0x024F
     }
 }

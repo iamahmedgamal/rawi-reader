@@ -106,7 +106,15 @@ class Importer(private val ctx: Context, private val store: Store) {
             // running headers/footers (first or last lines repeating on 3+ pages) and bare page-number lines
             val knownWords = OcrRepair.dictionary(ctx).keys.mapTo(HashSet()) { PageFlow.key(it) }
             val raw = StringBuilder()
-            for (t in Ocr.dropWatermarks(pageTexts, knownWords)) raw.append(Ocr.dropPageLines(t)).append("\n\n")
+            var readable = 0
+            for (t in Ocr.dropWatermarks(pageTexts, knownWords)) {
+                val page = Ocr.dropPageLines(t)
+                // a page whose font has no Unicode map comes out as another alphabet: reading it aloud is worse than silence
+                if (ArabicFix.looksUnreadable(page)) continue
+                if (page.isNotBlank()) readable++
+                raw.append(page).append("\n\n")
+            }
+            if (readable == 0) throw ImportException("this PDF has no readable text")
             val fixed = ArabicFix.fix(Text.clean(raw.toString()))
             return store.add(title, Text.chapterize(joinWrappedLines(fixed), title), id).also { store.setKind(id, "pdf") }
         }

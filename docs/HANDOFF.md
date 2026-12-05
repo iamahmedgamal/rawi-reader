@@ -1481,3 +1481,28 @@ cannot reintroduce the fault. It is a guard, not a fix for a defect this app had
 `app/src/test/java/com/iamahmedgamal/reader/ArabicPdfCheck.kt` (Robolectric, `app/src/test/resources/ar-broken.pdf`)
 now runs that comparison every time the unit tests run: it prints the raw and fixed numbers and asserts the fixed
 text carries no presentation forms, no Farsi variants and no line-opening punctuation.
+
+## 01:40 — the real fixture, and the two rules that changed
+
+The voice lane sent raw PyMuPDF text from an actual Arabic novel PDF, and it corrected two things I had wrong.
+
+**Rule c changed**: a line that starts with punctuation gives it to the end of **its own** line, not the previous
+one. The PDF stores a line's final punctuation first, so moving it back a line puts sentence breaks in the wrong
+place. **Rule d changed**: quote marks are paired and alternated (first quote in a line opens, second closes)
+rather than swapped wholesale. Rules a, b and e are as they described: NFKC, then the code-point map for ه ي ك,
+then join lines with a space, collapse whitespace, split after . ؟ !
+
+**Automatic visual-order reversal is gone.** It used to trigger on presentation forms, and the real novel's raw
+text has 1,811 of them *and reads in the right order* - so that trigger would have reversed correct text. Reversal
+now happens only when a caller asks for it (`fix(raw, forceReverse = true)`), which is what the user toggle does.
+
+**Fixtures** (both keep a header saying they are short excerpts of a third-party PDF, kept only as test fixtures):
+- `tests/fixtures/ar-broken-raw.txt` - pages 7-8, 3,572 characters, 1,811 presentation forms, 32 Farsi letters,
+  9 lines opening with punctuation, quotes flipped. After `fix`: 0 / 0 / 0, quotes open then close, every Arabic
+  letter kept, second pass a no-op. Suite `arabicfix`: **22 checks, 0 failed**.
+- `tests/fixtures/ar-garbage-page.txt` - page 2, a title page whose font has no Unicode map (IPA and private-use
+  letters). `ArabicFix.looksUnreadable` catches it; real story text and clean Arabic are not caught.
+
+**Unreadable pages are skipped, not spoken**: `Importer.fromPdf` drops a page that `looksUnreadable` and throws
+"this PDF has no readable text" when nothing readable is left. `phaseone`, `session`, `import` and
+`compileReleaseKotlin` still pass.

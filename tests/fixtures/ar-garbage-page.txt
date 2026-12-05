@@ -1,0 +1,8 @@
+# Page 2 of the same third-party PDF: a title page whose font has no usable Unicode map, raw PyMuPDF
+# get_text, unmodified. Kept only as a test fixture for the unreadable-page check. Not ours, not shipped.
+ʥʻʹʟاﻟʱʸɹॻﺔ اﻟʴʙȂﺔ ﻟﻠʸʦا 
+ȏأﺷʙف اﻟﻌʵʸﺎو 
+رواǻﺔ 
+:ﺗʤ ﺗʲʦȂﻞ اﻟ ؒʯﺎب اﻟﻰ اﻟʶॻﻐﺔ اﻟʹʶॻﺔ ﺑʦاﺳʠﺔ 
+ﻣȜʯॺﺔ اﻟʲʮʙ اﻹﻟ ؒʯʙوﻧﻲ 
+أﺳﻌʗ اﻟ ؒʹﺎﻧﻲ
