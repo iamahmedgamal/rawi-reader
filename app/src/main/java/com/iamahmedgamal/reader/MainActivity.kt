@@ -572,9 +572,15 @@ class MainActivity : ComponentActivity() {
                             })
                     }
                 } else {
-                    // the approved reading surface: the sentence in the top third with the two before it
-                    // dimmed above, instead of one centred line in the middle of the screen
-                    SentenceColumn(chapterText, st.sentence, st.word, Modifier.weight(1f).fillMaxWidth())
+                    // The page is the reading surface: the chapter paginated with the same paint the boxes
+                    // were measured with, the page that holds the sentence on screen, and the word being
+                    // spoken marked on it. The sentence column stays for a chapter that cannot be
+                    // paginated at all, because a blank page would be worse than a line of text.
+                    if (chapterText.isBlank()) {
+                        SentenceColumn(chapterText, st.sentence, st.word, Modifier.weight(1f).fillMaxWidth())
+                    } else {
+                        TextPageSurface(chapterText, st.sentence, st.word, Modifier.weight(1f).fillMaxWidth())
+                    }
                 }
                 if (st.timerEndsAt < 0) Text(stringResource(R.string.timer_end_chapter), style = MaterialTheme.typography.labelMedium)
                 if (st.timerEndsAt > 0) {

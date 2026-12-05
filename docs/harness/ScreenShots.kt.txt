@@ -227,4 +227,18 @@ class ScreenShots {
         compose.setContent { Frame(light) { LibraryScreen(withCover, false, {}, {}, {}, {}, {}, {}, { 0L }) } }
         compose.onRoot().captureRoboImage("build/screenshots/library-covers.png")
     }
+
+    // The reading surface for a text book: the chapter paginated, the page holding the spoken sentence,
+    // and the word marked on it. This is the screen Ahmed asked to see the page on.
+    @Test fun readingPage() {
+        compose.setContent {
+            Frame(light) {
+                com.iamahmedgamal.reader.TextPageSurface(
+                    LONG, "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.", 4,
+                    Modifier.fillMaxSize().padding(16.dp),
+                )
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/reading-page.png")
+    }
 }

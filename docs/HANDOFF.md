@@ -1344,3 +1344,20 @@ stopBeforeNext)` is the end of a chapter: `FINISH` for the last chapter (never r
 decision and two branches instead of three nested ifs, and it only asks the timer when there is a next chapter,
 so the end of a book cannot clear a timer that has nothing to do there. Three checks in `sleeptimer`, four in
 `speakrules`.
+
+## 00:32 — the reading screen shows the page, not just the sentence
+
+Ahmed's new scope: the page visible while it reads, with a marker moving over the text. The mapping already
+existed and was tested - `PageBoxes` (per-page OCR word boxes on disk), `WordHighlight.locate/pick/hold/indexAtMs`,
+`PageView` drawing the highlight on a scanned page - and the reader screen already used all of it **for scanned
+books**. What was never wired is the text-book path: `TextPageSurface` had no call site, so an EPUB or a text
+PDF showed `SentenceColumn` (the sentence as text) and no page.
+
+Now wired: a chapter with text goes to `TextPageSurface` (paginated with the same paint the boxes were measured
+with, the page holding the spoken sentence, the word being spoken marked), and `SentenceColumn` stays only for a
+chapter that cannot be paginated at all. Frame `reading-page` shows it: five lines of Arabic with «جاء» marked.
+
+Two visual gaps the frame shows, both for main to rule on before I spend time on them: the page does not read as
+a page (no paper edge, no page number, and a short chapter leaves the bottom half of the surface empty), and the
+marker is a pale filled box rather than a marked word. Both are cosmetic next to the wiring, and both are the
+kind of thing that should be looked at before it is polished.
