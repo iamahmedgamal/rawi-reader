@@ -4,6 +4,12 @@ name: screenshots
 # rather than committed to the build, so a normal test run never waits on a screenshot.
 on:
   workflow_dispatch:
+  # workflow_dispatch only works once the file is on the default branch; until then this is triggered by a
+  # change to the workflow itself, which is also how a deliberate re-run is asked for.
+  push:
+    branches: [reconstruct/2026-12-04]
+    paths:
+      - '.github/workflows/screenshots.yml'
 jobs:
   frames:
     runs-on: ubuntu-latest
