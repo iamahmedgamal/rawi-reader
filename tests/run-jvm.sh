@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Runs the JVM harnesses that need no Android, with the exact file set each one needs.
+# The file sets live here because guessing them costs a compile per guess, and a suite nobody can
+# rebuild is a suite that rots. Suites that need Android (SessionCheck, ImportCheck, TestMain) are
+# listed at the bottom with what they are missing, so the gap is visible rather than forgotten.
+set -u
+cd "$(dirname "$0")/.."
+
+KOTLINC=${KOTLINC:-/tmp/kotlinc/bin/kotlinc}
+if [ -n "${JAVA_HOME:-}" ]; then PATH="$JAVA_HOME/bin:$PATH"; fi
+OUT=${OUT:-/tmp/jvm-suites}
+mkdir -p "$OUT"
+SRC=app/src/main/java/com/iamahmedgamal/reader
+
+fails=0
+run() { # run <suite class> <label> <files...>
+  local cls=$1 label=$2; shift 2
+  local jar="$OUT/$label.jar"
+  # a stale jar from an earlier run will happily print ALL PASS for a suite that no longer compiles,
+  # which is how a green line can be a lie: always build into a fresh file
+  rm -f "$jar"
+  if ! bash "$KOTLINC" "$@" -include-runtime -d "$jar" > "$OUT/$label.log" 2>&1; then
+    echo "BUILD FAILED $label (see $OUT/$label.log)"; fails=$((fails+1)); return
+  fi
+  local last
+  last=$(java -Dfile.encoding=UTF-8 -cp "$jar" "$cls" 2>&1 | tail -1)
+  echo "$label: $last"
+  case "$last" in ALL\ PASS*) ;; *) fails=$((fails+1));; esac
+}
+
+run UiCheckKt ui \
+  "$SRC/PagePane.kt" tests/UiCheck.kt
+
+run ResumeCheckKt resume \
+  "$SRC/player/Resume.kt" "$SRC/player/VoicePick.kt" tests/ResumeCheck.kt
+
+run ToolsCheckKt tools \
+  "$SRC/tools/TextTools.kt" "$SRC/extract/NumberWords.kt" "$SRC/extract/Text.kt" \
+  "$SRC/data/Doc.kt" "$SRC/data/Sizes.kt" tests/ToolsCheck.kt
+
+run ChapteringCheckKt chaptering \
+  "$SRC/data/Doc.kt" "$SRC/extract/Text.kt" "$SRC/extract/Chaptering.kt" \
+  "$SRC/extract/ChapterPages.kt" tests/ChapteringCheck.kt
+
+run ChapterFlowCheckKt chapterflow \
+  "$SRC/data/Doc.kt" "$SRC/extract/PageFlow.kt" "$SRC/extract/Paragraphs.kt" \
+  "$SRC/extract/Text.kt" "$SRC/extract/Chaptering.kt" "$SRC/extract/ArabicFix.kt" \
+  tests/Known.kt tests/ChapterFlowCheck.kt
+
+echo
+if [ "$fails" -eq 0 ]; then echo "ALL SUITES PASS"; else echo "$fails SUITE(S) FAILED"; fi
+
+# Not runnable here yet, and why:
+#   SessionCheck  - pulls data/Store (SharedPreferences) and player/AudioCache, AudioFiles (MediaPlayer)
+#   ImportCheck   - pulls extract/Ocr (Tesseract) and the jsoup-based Docx/Epub readers
+#   TestMain      - pulls data/Replacements (SharedPreferences) plus both of the above
+# To bring them in, split the Android-facing halves behind small interfaces so the pure part compiles
+# on the JVM; that is a real refactor, not a flag.
+exit "$fails"
