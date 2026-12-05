@@ -1,4 +1,5 @@
 <resources>
+    <string name="notif_where">فصل %1$d من %2$d · جملة %3$d من %4$d</string>
     <string name="app_name">القارئ</string>
     <string name="library">المكتبة</string>
     <string name="empty">مكتبتك لسه فاضية. اختار ملف، أو الصق لينك، أو الصق نص، وابدأ.</string>

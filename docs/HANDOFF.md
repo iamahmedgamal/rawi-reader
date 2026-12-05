@@ -1323,3 +1323,14 @@ in `libview`.
 Also recorded from Ahmed, 00:17, standing: no GitHub build at all, ever, until native is finished and reviewed
 twenty times; the one GitHub build is the last one; the Play AAB is made after that, from a native build without
 «بيتك», «أسرتك» and health. Every build here is local and no push has fired a workflow (runs still 65).
+
+## 00:19 — the notification says where he is in words, not in slashes
+
+`NotificationText.where(...)` is the new pure seam: it returns null for an impossible place and otherwise hands
+the four numbers to the caller's words. The notification's sub-text used to be `"3/12 · 45/120"`, which is two
+bare slashed fractions in a right-to-left shade, and bidi is free to draw `3/12` as `12/3`. It now reads
+«فصل 3 من 12 · جملة 45 من 120». New `notiftext` suite, seven checks.
+
+First slice of the reading-service seam: the service had no JVM coverage at all; the rule that was hidden inside
+`notification()` now has a home and a suite. Next slices in the same shape: `publishState`'s timer field, and the
+`advanceChapter` order.

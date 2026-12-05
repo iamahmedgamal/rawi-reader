@@ -72,6 +72,9 @@ run SleepTimerCheckKt sleeptimer \
 run BidiCheckKt bidi \
   "$SRC/ui/Titles.kt" "$SRC/ui/LangTag.kt" tests/BidiCheck.kt
 
+run NotificationTextCheckKt notiftext \
+  "$SRC/player/NotificationText.kt" tests/NotificationTextCheck.kt
+
 run VoiceLabelCheckKt voicelabel \
   "$SRC/player/VoiceLabel.kt" tests/VoiceLabelCheck.kt
 

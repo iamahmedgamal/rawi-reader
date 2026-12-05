@@ -1000,7 +1000,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             .setContentTitle(d?.chapters?.getOrNull(chIdx)?.title ?: getString(R.string.app_name))
             .setContentText(d?.title.orEmpty())
             // where he is, readable from the shade: chapter 3 of 12, sentence 45 of 120
-            .setSubText(if (d != null && sentences.isNotEmpty()) "${chIdx + 1}/${d.chapters.size} · ${sIdx + 1}/${sentences.size}" else null)
+            // in words, not "3/12": two slashed fractions in a right-to-left shade can be drawn backwards
+            .setSubText(if (d == null) null else com.iamahmedgamal.reader.player.NotificationText.where(
+                chIdx, d.chapters.size, sIdx, sentences.size,
+            ) { c, cn, s, sn -> getString(R.string.notif_where, c, cn, s, sn) })
             .setContentIntent(open)
             .setOngoing(playing)
             .setOnlyAlertOnce(true)
