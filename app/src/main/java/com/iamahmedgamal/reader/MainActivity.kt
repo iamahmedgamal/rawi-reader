@@ -237,6 +237,13 @@ class MainActivity : ComponentActivity() {
                                         // a scanned book keeps its PDF for the page view, so say what it costs
                                         if (scan > 0) Text(stringResource(R.string.scan_kept, com.iamahmedgamal.reader.data.Sizes.text(scan)),
                                             style = MaterialTheme.typography.labelSmall)
+                                        // the book being read right now says so on its own row, not only in the header
+                                        if (ocr.docId == d.id && ocr.total > 0) {
+                                            LinearProgressIndicator(progress = { ocr.done.toFloat() / ocr.total },
+                                                Modifier.fillMaxWidth().padding(top = 6.dp))
+                                            Text(stringResource(R.string.ocr_progress, ocr.done, ocr.total),
+                                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                        }
                                     }
                                 },
                                 trailingContent = { IconButton({ pendingDelete = d }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } },
