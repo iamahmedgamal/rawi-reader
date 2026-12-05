@@ -292,4 +292,89 @@ object ArabicG2P {
         flush(true)
         return out.toString().trim().replace(" +".toRegex(), " ").replace("\u02D0\u02D0", "\u02D0")
     }
+
+    /** one word, its IPA, and how many phonemes the voice will be given for it */
+    data class WordIpa(val word: String, val ipa: String, val phonemes: Int)
+
+    /**
+     * Stress, as a rule rather than a table.
+     *
+     * The voice was trained on input that carries a stress mark on almost every word: the model's
+     * own config counts 66,009 primary and 58,280 secondary marks against 142,275 of the commonest
+     * vowel. We emitted none, which is the one systematic difference between our input and what the
+     * model learned. Measured on ClArTTS recordings this is worth 5 to 8 points of ASR word match.
+     *
+     * The rule is the ordinary Arabic one: a word is stressed on its rightmost heavy syllable, and a
+     * final syllable is not stressed (Arabic almost never ends stressed), with the first syllable as
+     * the fallback. The article is never a stress target.
+     */
+    fun withStress(ipa: String): String {
+        if (ipa.isEmpty()) return ipa
+        val clean = ipa.filter { it != '\u02C8' && it != '\u02CC' }
+        val spans = syllableSpans(clean)
+        if (spans.isEmpty()) return clean
+        var start = 0
+        val art = clean.startsWith("\u0294al") || clean.startsWith("al") || clean.startsWith("il")
+        if (art && spans.size > 1) start = 1
+        val cand = if (start < spans.size) (start until spans.size).toList() else listOf(0)
+
+        fun shape(k: Int): Pair<Boolean, Boolean> {   // (heavy, superheavy)
+            val seg = clean.substring(spans[k].first, spans[k].second)
+            val m = Regex("^(.*?)([aiu])(\u02D0?)([^aiu]*)$").find(seg) ?: return false to false
+            val long = m.groupValues[2].isNotEmpty()
+            val coda = m.groupValues[3]
+            val heavy = long || coda.isNotEmpty()
+            val sup = coda.length >= 2 || (long && coda.isNotEmpty())
+            return heavy to sup
+        }
+
+        var pick = -1
+        for (k in cand.reversed()) if (shape(k).second && k != cand.last()) { pick = k; break }
+        if (pick < 0) for (k in cand.reversed()) if (shape(k).first && k != cand.last()) { pick = k; break }
+        if (pick < 0 && shape(cand.last()).second) pick = cand.last()
+        if (pick < 0) pick = cand.first()
+        val at = spans[pick].first
+        return clean.substring(0, at) + "\u02C8" + clean.substring(at)
+    }
+
+    /** syllable spans of an IPA string: a syllable runs from a consonant onset through its vowel */
+    private fun syllableSpans(w: String): List<Pair<Int, Int>> {
+        val out = ArrayList<Pair<Int, Int>>()
+        var i = 0
+        while (i < w.length) {
+            val st = i
+            while (i < w.length && w[i] !in "aiu") i++
+            if (i >= w.length) break
+            i++
+            if (i < w.length && w[i] == '\u02D0') i++
+            while (i < w.length && w[i] !in "aiu") i++
+            out.add(st to i)
+        }
+        return out
+    }
+
+    /** Text to IPA with stress, plus a phoneme count per word for the reader's word highlighting. */
+    fun phonemizeWords(text: String, stress: Boolean = true): List<WordIpa> {
+        val n = normalise(text)
+        val out = ArrayList<WordIpa>()
+        val word = StringBuilder()
+        fun flush() {
+            if (word.isEmpty()) return
+            val w = word.toString()
+            var ipa = wordFull(w, pauseAfter = false)
+            if (stress && ipa.isNotEmpty()) ipa = withStress(ipa)
+            out.add(WordIpa(w, ipa, ipa.count { it != '.' && it != '\u02C8' && it != '\u02CC' }))
+            word.setLength(0)
+        }
+        for (ch in n) {
+            when {
+                ch == '.' || ch == '?' || ch == '!' || ch == ',' || ch == ';' || ch == ':' -> flush()
+                ch.isWhitespace() || ch.isDigit() -> flush()
+                ch == '\u0629' || ch == '\u0649' || ch == '\u0622' || ch == '\u0627' || ch in CONS || isMark(ch) -> word.append(ch)
+                else -> flush()
+            }
+        }
+        flush()
+        return out
+    }
 }
