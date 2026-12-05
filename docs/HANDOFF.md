@@ -969,3 +969,14 @@ Three things the frame showed, all fixed in `358b29e`:
   whether it reads Arabic.
 - "افتراضي النظام" was a translation, not Arabic. It is "صوت الهاتف الافتراضي" now, and the English is
   "The phone's default voice".
+
+## 2026-12-05 20:10 - the silent-states review
+
+`docs/REVIEW-SILENT-STATES.md` is a first pass at what is silent and what feels dead, done by reading the
+tree: loading (bars with no words, `LibraryScreen.kt:86`/`:230`, `MainActivity.kt:442`), failure (the import
+and voice paths have words; the mid-scan failure and the update failure are NOT settled and say so), losing
+your place (the resume-after-kill is handled; the clamp that moves a person past the end is silent), a
+chapter ending (`advanceChapter` at `ReadingService.kt:633` moves on with no seam, and what the last chapter
+does is not settled), and motion (**there is none anywhere in `app/src/main`** - no animation API is used at
+all). It is not built from: main routes it to Codex for the second read first. The parts it did not read are
+listed at the end of it so the next pass does not redo this one.
