@@ -29,6 +29,7 @@ jobs:
           mkdir -p app/src/test/java/com/iamahmedgamal/reader
           cp docs/harness/ScreenShots.kt.txt app/src/test/java/com/iamahmedgamal/reader/ScreenShots.kt
           git status --short
+      # Native graphics: the legacy path draws text as blocks, so its frames are useless as a before.
       - name: Record the frames
         run: >
           gradle :app:testReleaseUnitTest

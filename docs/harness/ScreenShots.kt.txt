@@ -30,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
  * docs/SCREENSHOTS.md; a frame without that label is not evidence of anything.
  */
 @RunWith(AndroidJUnit4::class)
-@GraphicsMode(GraphicsMode.Mode.LEGACY)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [31], qualifiers = "ar-rEG-w411dp-h891dp-xxhdpi")
 class ScreenShots {
     @get:Rule val compose = createComposeRule()
