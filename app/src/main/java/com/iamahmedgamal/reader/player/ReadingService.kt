@@ -521,7 +521,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (chIdx + 1 < d.chapters.size) {
             val stop = sleep.shouldStopBefore(chIdx + 1, System.currentTimeMillis())
             loadChapter(chIdx + 1, 0)
-            if (stop) pauseNow() else if (playing) speakCurrent()
+            // the end-of-chapter timer has done its job: leave it in the saved state and the next launch
+            // would restore a timer he already used and stop him again at the next chapter
+            if (stop) { store.timerEndChapter = -1; pauseNow() } else if (playing) speakCurrent()
         }
         else { pauseNow(); loadChapter(0, 0) }
     }

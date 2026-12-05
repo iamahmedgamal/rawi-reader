@@ -701,3 +701,14 @@ size that keeps the aspect inside 8 million pixels (about 32 MB). 5 checks in th
 Unverified without a phone: the actual memory headroom on the S26, and whether the capped page is still sharp
 enough to read at his font size.
 
+## 2026-12-05 15:26 - the build for his phone (0.1.22)
+
+Build: /downloads/rawi-0.1.22.apk, 24,898,205 bytes, versionCode 22. One release, carrying everything from
+today: the marker fix (0.1.20), the page bitmap cap (0.1.21), the per-sentence wake lock (0.1.17), the sleep
+timer that survives a kill (0.1.18), the word-level resume (0.1.19), the picker and library work (0.1.12 to
+0.1.16), and one more fix found in this pass: an end-of-chapter stop left its marker in the saved state, so
+the next launch would have restored a timer he had already used and stopped him again at the next chapter.
+
+What he is asked to try, four things: does the sample speak, does it keep reading with the screen off past a
+lock, does a two-minute timer stop it, does it come back to the right word.
+
