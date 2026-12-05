@@ -12,6 +12,10 @@ EN = 'app/src/main/res/values/strings.xml'
 AR = 'app/src/main/res/values-ar/strings.xml'
 HARAKAT = re.compile('[\u064B-\u0652\u0670]')
 ALLOWED_LATIN = {'PDF', 'EPUB', 'OCR', 'TXT', 'DOCX', 'MB', 'KB'}
+# A licence attribution is the one kind of Arabic copy that must carry Latin words: the source list and the
+# licence have to be named exactly as their authors name them, or the credit is not a credit. It is per key,
+# not a general exemption, so any other string that starts speaking Latin still fails here.
+LATIN_OK_KEYS = {'intro_credit'}
 
 def strings(path):
     text = open(path, encoding='utf-8').read()
@@ -35,7 +39,7 @@ for k, v in ar.items():
     if m:
         fail(f'{k} carries a harakat mark, and Arabic UI copy is unvocalized: {v[:60]}')
     latin = re.sub(r'%[0-9]*\$?[sd]', '', v)
-    for word in re.findall(r'[A-Za-z]{2,}', latin):
+    for word in ([] if k in LATIN_OK_KEYS else re.findall(r'[A-Za-z]{2,}', latin)):
         if word.upper() not in ALLOWED_LATIN:
             fail(f'{k} has Latin text "{word}" inside Arabic copy')
 for k, v in en.items():

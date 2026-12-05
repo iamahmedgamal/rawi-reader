@@ -53,6 +53,7 @@
     <string name="intro_battery_title">Reading with the screen off</string>
     <string name="intro_battery">Allow Rawi to run without battery limits, so the reading does not stop when the screen goes dark.</string>
     <string name="intro_start">Start</string>
+    <string name="intro_credit">Word list: FrequencyWords ar_50k (Hermit Dave), CC BY-SA 4.0, reduced to the top 40,000 words.</string>
     <string name="scan_dropped">Scan deleted. The text and your place in the book are untouched.</string>
     <string name="update_title">Update available</string>
     <string name="update_body">A newer version (%1$s) is ready. Update now?</string>

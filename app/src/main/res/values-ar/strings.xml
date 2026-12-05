@@ -53,6 +53,7 @@
     <string name="intro_battery_title">القراية والشاشة مقفولة</string>
     <string name="intro_battery">خلي راوي يشتغل من غير حدود البطارية، عشان القراية متقفش لما الشاشة تقفل.</string>
     <string name="intro_start">يلا بينا</string>
+    <string name="intro_credit">قائمة الكلمات: FrequencyWords ar_50k (Hermit Dave)، CC BY-SA 4.0، مختصرة إلى أعلى 40,000 كلمة.</string>
     <string name="scan_dropped">النسخة الممسوحة اتمسحت. النص ومكانك في الكتاب زي ما هما.</string>
     <string name="update_title">تحديث جديد</string>
     <string name="update_body">فيه نسخة أحدث (%1$s). تحدث دلوقتي؟</string>

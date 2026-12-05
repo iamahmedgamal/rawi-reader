@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -26,6 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +45,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+
+    private companion object {
+        /** The licence name exactly as it appears in the Arabic string, so the tappable span is that text. */
+        const val LICENCE_LINK_TEXT = "CC BY-SA 4.0"
+        const val LICENCE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
+    }
     private lateinit var store: Store
     private lateinit var importer: Importer
     private var docs by mutableStateOf(emptyList<DocMeta>())
@@ -337,8 +348,46 @@ class MainActivity : ComponentActivity() {
                 IntroPoint(Icons.Default.RecordVoiceOver, stringResource(R.string.intro_voice_title), stringResource(R.string.intro_voice))
                 IntroPoint(Icons.Default.Warning, stringResource(R.string.intro_battery_title), stringResource(R.string.intro_battery))
                 FilledTonalButton(onDone, Modifier.fillMaxWidth()) { Text(stringResource(R.string.intro_start)) }
+                // The word list the OCR repairs itself against is CC BY-SA 4.0, which requires attribution
+                // visible to the user. There is no About screen and one is not being invented, so it lives
+                // here, on the last thing a first run shows, as one line with the licence name itself as the
+                // link: the URL costs no space, and the sentence claims nothing the build cannot back up.
+                CreditLine(
+                    text = stringResource(R.string.intro_credit),
+                    link = LICENCE_LINK_TEXT,
+                    url = LICENCE_URL,
+                )
             }
         }
+    }
+
+    /**
+     * One paragraph with one tappable span. ClickableText is used rather than three Texts in a Row because
+     * the sentence is Arabic with Latin words inside it: split into pieces, the bidi order falls apart.
+     */
+    @Composable
+    private fun CreditLine(text: String, link: String, url: String) {
+        val open = LocalUriHandler.current
+        val accent = MaterialTheme.colorScheme.primary
+        val annotated = remember(text, link, accent) {
+            buildAnnotatedString {
+                append(text)
+                val start = text.indexOf(link)
+                if (start >= 0) {
+                    addStyle(SpanStyle(color = accent, textDecoration = TextDecoration.Underline), start, start + link.length)
+                    addStringAnnotation("licence", url, start, start + link.length)
+                }
+            }
+        }
+        ClickableText(
+            text = annotated,
+            style = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+            onClick = { offset ->
+                annotated.getStringAnnotations("licence", offset, offset).firstOrNull()?.let { a ->
+                    runCatching { open.openUri(a.item) }
+                }
+            },
+        )
     }
 
     @Composable
