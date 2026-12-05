@@ -144,6 +144,7 @@
     <string name="lib_continue">Continue where you left off</string>
     <string name="lib_start">Start reading</string>
     <string name="lib_your_books">Your books</string>
+    <string name="lib_time_left">About %1$d min left</string>
     <string name="lib_last_read">Last read</string>
     <string name="clamp_moved_chapter">Your place changed because the file was updated. We took you back to the start of the chapter.</string>
     <string name="clamp_moved_sentence">Your place changed because the page got shorter. We took you back to the start of its first sentence.</string>

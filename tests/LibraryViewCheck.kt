@@ -1,4 +1,5 @@
 import com.iamahmedgamal.reader.ui.LibraryView
+import com.iamahmedgamal.reader.data.Library
 
 /**
  * What a library row may say. Two rules are being protected here: a book whose type was never recorded
@@ -27,6 +28,17 @@ fun main() {
     ck("a page is shown when the book has one", LibraryView.positionOf(20, 3) == "p20")
     ck("a chapter is shown when there is no page", LibraryView.positionOf(0, 2) == "c3")
     ck("nothing is shown when neither is known", LibraryView.positionOf(0, 0) == "")
+
+    // time left: a number only when this book has a measured pace behind it
+    val fiveMin = 5L * 60_000
+    ck("no pace yet means no number", Library.minutesLeft(10_000, 900, fiveMin - 1) == null)
+    ck("too few words heard means no number", Library.minutesLeft(10_000, 39, fiveMin) == null)
+    ck("nothing left means no number", Library.minutesLeft(0, 900, fiveMin) == null)
+    // 900 words in five minutes is 180 wpm, so 9,000 left is 50 minutes
+    ck("words left at the measured pace", Library.minutesLeft(9_000, 900, fiveMin) == 50)
+    ck("a slower pace takes longer", Library.minutesLeft(9_000, 450, fiveMin) == 100)
+    ck("a book with a minute left still says one", Library.minutesLeft(180, 900, fiveMin) == 1)
+    ck("the floor is the five minute default", Library.PACE_FLOOR_MS == fiveMin)
 
     println(if (failed == 0) "ALL PASS" else "FAILED $failed")
     if (failed != 0) kotlin.system.exitProcess(1)

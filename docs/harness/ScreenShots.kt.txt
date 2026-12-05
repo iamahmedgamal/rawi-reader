@@ -45,7 +45,9 @@ class ScreenShots {
         // the same fact in both of its homes: statement on the cell, question on the card at the top
         LibRow("a1", "الأيام", LibraryView.Kind.PDF, LibraryView.Status.READING, "c3", 0, 0,
             note = "القراءة وقفت عند الصفحة ٤٢. تكمل من هنا؟",
-            cellNote = "القراءة وقفت عند الصفحة ٤٢"),
+            cellNote = "القراءة وقفت عند الصفحة ٤٢",
+            // the string the app composes once a book has five minutes of measured listening behind it
+            timeLeft = "فاضل حوالي 50 دقيقة"),
         LibRow("a2", "مقدمة ابن خلدون", LibraryView.Kind.EPUB, LibraryView.Status.NEW, "", 0, 0),
         LibRow("a3", "حكايات مصرية", LibraryView.Kind.PDF, LibraryView.Status.SCANNING, "p12", 3, 20),
         LibRow("a4", "رسائل إلى ابنتي", LibraryView.Kind.TEXT, LibraryView.Status.NEW, "", 0, 0),

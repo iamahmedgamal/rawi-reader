@@ -71,6 +71,31 @@ class MainActivity : ComponentActivity() {
         notifBlocked = !granted
     }
 
+    /**
+     * How long is left in a book, in words at the pace this book was actually listened at.
+     *
+     * Nothing until the store has five minutes of real listening on it: an estimate from a guessed speed is
+     * worse than silence, and a number that appears after he has listened reads as knowledge, not a guess.
+     */
+    private fun timeLeftFor(id: String): String? {
+        val wordsHeard = store.listenedWords(id)
+        val listenedMs = store.listenedMs(id)
+        if (listenedMs < com.iamahmedgamal.reader.data.Library.PACE_FLOOR_MS) return null
+        val d = store.load(id) ?: return null
+        val p = store.progress(id)
+        var wordsLeft = 0
+        d.chapters.forEachIndexed { i, c ->
+            if (i < p.chapter) return@forEachIndexed
+            val sentences = com.iamahmedgamal.reader.extract.Text.sentences(c.text)
+            val from = if (i == p.chapter) p.sentence.coerceAtLeast(0) else 0
+            for (j in from until sentences.size) {
+                wordsLeft += sentences[j].trim().split(Regex("\\s+")).count { it.isNotEmpty() }
+            }
+        }
+        return com.iamahmedgamal.reader.data.Library.minutesLeft(wordsLeft, wordsHeard, listenedMs)
+            ?.let { getString(R.string.lib_time_left, it) }
+    }
+
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(com.iamahmedgamal.reader.ui.LocaleChoice.wrap(newBase))
     }
@@ -285,6 +310,8 @@ class MainActivity : ComponentActivity() {
                                 ?: store.clampNote(d.id),
                             finished = store.finished(d.id),
                             coverPath = store.coverOf(d.id),
+                            // only for the book on the card, and only once this book has a measured pace
+                            timeLeft = if (d.id == docs.firstOrNull()?.id) timeLeftFor(d.id) else null,
                         )
                     }
                 }

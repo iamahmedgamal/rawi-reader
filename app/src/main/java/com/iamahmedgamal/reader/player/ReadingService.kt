@@ -641,6 +641,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         // its own re-issue if it needs one
         clearWatch()
         watchReissued = false
+        // The sentence just finished on its own, which is the only thing that counts as listening: a skip,
+        // a pause or a stop never reaches here. Words heard against the time they took is this book's pace,
+        // and the only basis for ever saying how long is left.
+        val finishedAt = System.currentTimeMillis() - spokenAt
+        val heard = sentences.getOrNull(sIdx)?.trim()?.split(Regex("\\s+"))?.count { it.isNotEmpty() } ?: 0
+        if (finishedAt in 500L..60_000L) doc?.let { store.addListening(it.id, heard, finishedAt) }
         sIdx++
         if (SpeakRules.afterDone(sIdx - 1, sentences.size) == SpeakStep.ChapterEnd) advanceChapter()
         else if (queuedIdx == sIdx) {

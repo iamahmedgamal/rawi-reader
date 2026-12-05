@@ -56,6 +56,8 @@ data class LibRow(
     val cellNote: String? = note,
     /** The rendered first page of the scan, when there is one; the drawn cover stands in until then. */
     val coverPath: String? = null,
+    /** "About 12 minutes left", composed by the caller, and null until the book has a measured pace. */
+    val timeLeft: String? = null,
     /** He read it to the end. The position is kept, so the action offers a new start rather than a rewind. */
     val finished: Boolean = false,
 )
@@ -244,6 +246,9 @@ private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit) {
                 Column {
                     Text(r.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     RowSupport(r)
+                    r.timeLeft?.let {
+                        Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
             Button({ onOpen(r) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

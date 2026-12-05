@@ -64,7 +64,7 @@ run UiCheckKt ui \
   "$SRC/PagePane.kt" "$SRC/PageRender.kt" "$SRC/ui/ReadingWindow.kt" tests/UiCheck.kt
 
 run LibraryViewCheckKt libview \
-  "$SRC/ui/LibraryView.kt" tests/LibraryViewCheck.kt
+  "$SRC/ui/LibraryView.kt" "$SRC/data/Library.kt" "$SRC/data/Doc.kt" tests/LibraryViewCheck.kt
 
 run SleepTimerCheckKt sleeptimer \
   "$SRC/player/SleepTimer.kt" tests/SleepTimerCheck.kt

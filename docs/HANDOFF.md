@@ -1250,3 +1250,22 @@ finished, so it should add that sentence's words and the wall time it took to `S
 seconds)`, and `Library` gets `minutesLeft(wordsLeft, wordsSpoken, secondsListened): Int?` returning null
 under the five-minute floor. Both are pure and testable; do them in a run that starts with more time than the
 end of a window.
+
+## 00:03 — time left, from a measured pace only
+
+Built the way main set it. `ReadingService` records a sentence only when it finishes on its own (a skip, a
+pause or a stop never reaches that line): words heard and the wall time they took, into
+`Store.addListening(id, words, ms)`. `Library.minutesLeft(wordsLeft, wordsHeard, listenedMs)` returns null
+under the five-minute floor (`PACE_FLOOR_MS`), under 40 words heard, or with nothing left; otherwise words left
+over the measured words-per-minute. `MainActivity.timeLeftFor(id)` counts the words actually left (from the
+saved sentence, so the rest of the current chapter is counted from there) and composes «فاضل حوالي %1$d دقيقة»,
+which is the estimate said in the string itself, not in a tooltip. Only the card's book gets one.
+
+Checks in `libview`: no pace means no number, 39 words heard means no number, nothing left means no number,
+900 words in five minutes is 180 wpm so 9,000 left is 50 minutes, half the pace is twice the time, a minute
+left still says one, and the floor is the five-minute default. Frame `libraryWithBooks` shows the line under
+the note on the card.
+
+Not verified: the recording path itself needs a real engine — `onUtteranceDone` is only reached by a TTS
+engine finishing a sentence, which no test here can do. Device test: read a chapter for five minutes, reopen
+the library, the card says «فاضل حوالي …».

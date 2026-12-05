@@ -20,6 +20,24 @@ object Library {
         else -> Action.START
     }
 
+    /** How much listening a book needs before its pace is a measurement rather than a guess. */
+    const val PACE_FLOOR_MS = 5 * 60 * 1000L
+
+    /**
+     * Minutes left in a book, or null when there is no measured pace to say it from.
+     *
+     * A number is only worth showing when it comes from this book's own listening: words he actually heard
+     * against the time they took. Under the floor, or with too few words to divide, the answer is nothing
+     * rather than "about 12 minutes", which can be wrong by an hour and reads as knowledge.
+     */
+    fun minutesLeft(wordsLeft: Int, wordsHeard: Int, listenedMs: Long,
+                    floorMs: Long = PACE_FLOOR_MS): Int? {
+        if (listenedMs < floorMs || wordsHeard < 40 || wordsLeft <= 0) return null
+        val wordsPerMinute = wordsHeard * 60_000.0 / listenedMs
+        if (wordsPerMinute <= 0.0) return null
+        return (wordsLeft / wordsPerMinute).toInt().coerceAtLeast(1)
+    }
+
     fun cleanFolder(name: String): String = name.trim().replace(Regex("\\s+"), " ").take(40)
 
     /** Folder name to its books, in [order] order; unfiled books come under "". */

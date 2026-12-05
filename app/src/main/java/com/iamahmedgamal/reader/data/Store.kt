@@ -201,9 +201,25 @@ class Store(private val ctx: Context) {
     fun finished(id: String): Boolean = prefs.getBoolean("fin_$id", false)
     fun setFinished(id: String, done: Boolean) { prefs.edit().putBoolean("fin_$id", done).apply() }
 
+    /**
+     * The book's measured pace: the words he actually heard and the time they took. Only ever added to, and
+     * only from a sentence that finished on its own, so a skip or a pause does not become a speed.
+     */
+    fun addListening(id: String, words: Int, ms: Long) {
+        if (words <= 0 || ms <= 0L) return
+        prefs.edit()
+            .putInt("lw_$id", prefs.getInt("lw_$id", 0) + words)
+            .putLong("lm_$id", prefs.getLong("lm_$id", 0L) + ms)
+            .apply()
+    }
+
+    fun listenedWords(id: String): Int = prefs.getInt("lw_$id", 0)
+    fun listenedMs(id: String): Long = prefs.getLong("lm_$id", 0L)
+
     fun delete(id: String) {
         File(dir, "$id.json").delete(); File(dir, "$id.meta").delete(); coverFile(id).delete()
-        prefs.edit().remove("p_$id").remove("ocr_$id").remove("o_$id").remove("f_$id").remove("sw_$id").apply()
+        prefs.edit().remove("p_$id").remove("ocr_$id").remove("o_$id").remove("f_$id").remove("sw_$id")
+            .remove("lw_$id").remove("lm_$id").apply()
         sourcePdf(id).delete()
     }
 
