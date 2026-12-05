@@ -502,3 +502,8 @@ and the arm64 .so. The vocab must be rawi_v2, never rawi: the wrong one produces
 doubled marks and raises no error.
 
 Log line for a device: tag RawiVoice, "probe bytes=<n> state=<s>".
+
+Note for phase two: if Nabra ships, ONNX arrives with the voice anyway, and the diacritiser then costs
+2.4 MB of assets and no new runtime. That is the moment to revisit it, not before. The files are in
+/downloads (ArabicDiacritiser-1da9e592.kt, rawi_v3.int8-c15d78c7.onnx, rawi_v2.vocab-159425f7.json,
+reference_python-d5a5aaa2.py) and are deliberately not in the tree.
