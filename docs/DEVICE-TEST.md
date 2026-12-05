@@ -2,7 +2,8 @@
 
 Nothing in this repo has run on a phone yet: the box that builds it has no device and no emulator, so
 every reader feature below is compile-checked and logic-tested only. This page is the shortest path to
-closing that gap. Five items, about five minutes, and each one says exactly what "pass" looks like.
+closing that gap. Nine items, about fifteen minutes, and each one says exactly what "pass" looks like. Written against
+builds 0.1.12 to 0.1.15; the numbers in brackets name the build that added the thing being checked.
 
 ## Before you start (One UI)
 
@@ -18,7 +19,8 @@ permission.
 ## Install
 
 The quickest way is the test build on the repo's releases page:
-https://github.com/iamahmedgamal/rawi-reader/releases/tag/reader-0.1.0-d1faf55 (private repo, so open it signed in as the owner).
+https://github.com/iamahmedgamal/rawi-reader/releases/tag/reader-0.1.15 (private repo, so open it signed in as the owner).
+The file to install is `rawi-0.1.15-arm64.apk`, 24,898,205 bytes, versionCode 15.
 The APK is signed with the throwaway test key, so it installs over earlier test builds but not over a Play
 install. To build it yourself:
 
@@ -39,15 +41,42 @@ adb install -r app/build/outputs/apk/release/*.apk
 
 Pass = all three routes land a book that opens and reads.
 
-## 2. Arabic voice
+## 2. The library, with nothing in it (0.1.13)
 
-- Press play on an Arabic book. Expect: Arabic speech, not Latin letters spelled out.
-- If the banner says there is no voice for this language, tap the settings button it offers, install an
-  Arabic voice in the system Text-to-speech settings, come back and press play again.
+- Install fresh and open the app past the intro. Expect one screen: "ابدأ بأول كتاب", one line saying the
+  library is empty, a wide "اختار ملف من الجهاز" button, "الصق لينك" and "الصق نص" under it, and the sentence
+  about a photographed book needing its text prepared first. No settings row, no voice talk.
+- Rotate to landscape and back. Expect nothing clipped and nothing stacked one letter per line.
 
-Pass = Arabic speech, with the missing-voice path telling you what to do instead of failing silently.
+Pass = the one thing to do is obvious, and the scan sentence is there before anything is imported.
 
-## 3. Background playback with the screen off
+## 3. The library, with books in it (0.1.13)
+
+- Import three books of different kinds (a scan, an EPUB, pasted text). Expect the last one read at the top
+  as a card: title, format, page position, a progress bar, the time it was last read, and one button.
+- The rows under it show the format word, the position and a state word. A book imported before 0.1.13 shows
+  no format word at all: that is correct, its type was never recorded.
+- Press the card's button. Expect the book opens at the sentence it was left on, and the button reads
+  "كمل من مكانك" once it has been started and "ابدأ القراءة" before that.
+- At the bottom, all three add actions are visible without scrolling on a 6.1" phone.
+- Delete a book. Expect one confirmation naming the book, and the row gone afterwards.
+
+Pass = nothing on a row is a number the app cannot back up, and no engine id, file path or byte count
+appears anywhere.
+
+## 4. The Arabic voice (0.1.11, 0.1.12, 0.1.14)
+
+- Open the voice list from the reading screen's voice line. Expect rows that read "فصحى" or "عربية (مصر)"
+  with a quality word and, where the engine declares one, "صوت رجالي" or "صوت نسائي". No row may show
+  anything like `ar-xa-x-arc-local`, in any state, including while the list is loading or after a failure.
+- Press the speaker on a row. Expect that voice to say one short sentence before you choose it.
+- Choose an English voice, then play an Arabic book. Expect a refusal in plain words with two buttons: one
+  opens this picker, the other opens the phone's TTS settings. Sampling an English voice is still allowed.
+- Put the phone in flight mode and open the list. Expect it to load, with nothing invented about a size.
+
+Pass = Arabic speech from an Arabic voice, and no raw engine string anywhere on the way there.
+
+## 5. Background playback with the screen off
 
 - Start reading, press Home, lock the screen, wait two minutes. Expect: it keeps reading, and the
   notification shows chapter n of m and sentence k of j with previous, play/pause, next and stop.
@@ -58,7 +87,7 @@ Pass = Arabic speech, with the missing-voice path telling you what to do instead
 
 Pass = reading survives the screen going off, and the three interruptions behave.
 
-## 4. Sleep timer
+## 6. Sleep timer
 
 - Set two minutes. Expect: it stops within one sentence of the two minutes being up and the timer shows
   as off afterwards.
@@ -67,7 +96,7 @@ Pass = reading survives the screen going off, and the three interruptions behave
 
 Pass = both modes stop where they say they will.
 
-## 5. Resume on the same sentence
+## 7. Resume on the same sentence
 
 - While it is reading, force stop the app (Settings, Apps, Rawi, Force stop). Open it, press play.
   Expect: the same sentence.
@@ -75,7 +104,7 @@ Pass = both modes stop where they say they will.
 
 Pass = the same sentence both times, not the start of the chapter.
 
-## 6. A chapter that is still being prepared, while paused
+## 8. A chapter that is still being prepared, while paused
 
 - Import a big scanned book. Open it and press play, then press pause within the first few seconds.
   Expect: the preparing line stays on screen with the page counter under it, moving, even though nothing
@@ -89,18 +118,17 @@ Pass = the same sentence both times, not the start of the chapter.
 
 Pass = nothing on screen looks frozen at any point, and the numbers agree with each other.
 
-## 7. The scan disappearing while the page view is open
+## 9. The scan disappearing while a book is open
 
-- Open a scanned book with the page view on. Expect: the page image with the sentence highlighted.
-- Delete the scan: library, the book's row, "delete the scan, keep the text", confirm. Reopen the book
-  with the page view on.
-  Expect: "the original page is not available, carry on from the text" and a "show text only" button,
-  not a blank white area. Press the button: the panel closes and reading continues.
+- Open a scanned book. Expect the page itself, with the marker on the word being read.
+- Delete the scan: library, the book's row, "احذف النسخة", confirm. Open the book again.
+  Expect our own text pages in place of the page image, and reading carrying on from the same sentence.
+  Not a blank white area, and not a dialog to dismiss first.
 - Do the same with a book imported before scans were kept. Same expectation.
 
-Pass = no blank panel at any point, and reading still works after the scan is gone.
+Pass = the reading surface is always something to read, and the text still works after the scan is gone.
 
-## 8. The same actions under TalkBack, in Arabic
+## 10. The same actions under TalkBack, in Arabic
 
 - Turn TalkBack on with the phone in Arabic. Walk the library: every icon button must announce something
   useful, including "paste text", which used to be a nameless icon.
@@ -123,6 +151,6 @@ enough.
 - A phone photo of a page is not a scan: the OCR reads clean scans at 0.00 % word error and hard phone
   photos at about 2.6 % in the harnesses, so expect a few wrong words on photographed pages.
 - The online voice needs a network connection and has a daily free share; offline reading uses the
-  system voice.
+  system voice. The voice list shows no download size, because Android's TTS API does not report one.
 - Import and OCR run on the phone. The online voice is the one thing that leaves it: the sentence being
   read is sent to the Worker to fetch its audio. The system voice keeps everything on the device.
