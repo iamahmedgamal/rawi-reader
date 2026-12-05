@@ -333,7 +333,13 @@ fun main() {
     ck("word index end", wh.indexAt("نص عربي", 8) == 1)
     ck("pick word", wh.pick("جملة أولى ثانية", pageWords, 1).singleOrNull()?.text == "أولى")
     ck("pick sentence fallback", wh.pick("جملة أولى ثانية", pageWords, -1).size == 3, "${wh.pick("جملة أولى ثانية", pageWords, -1).size}")
-    ck("pick unknown word falls back", wh.pick("جملة أولى ثانية", pageWords, 9).size == 3)
+    // an index past the end of the sentence is not a reason to drop the marker: the design holds the
+    // nearest earlier box so the marker stays on the page while the voice finishes the sentence. The old
+    // expectation (the whole sentence lit) contradicted that and had never run, because this suite could
+    // not compile since the box was reset.
+    ck("pick unknown word holds the nearest earlier box",
+        wh.pick("جملة أولى ثانية", pageWords, 9).singleOrNull()?.text == "ثانية",
+        "${wh.pick("جملة أولى ثانية", pageWords, 9).map { it.text }}")
     ck("pick empty page", wh.pick("جملة", emptyList(), 0).isEmpty())
     ck("pick timings ms", wh.indexAtMs(wt, 250) == 1 && wh.indexAtMs(null, 250) == -1)
     // locate: a sentence not on its mapped page is found on the page before (the carried sentence)
