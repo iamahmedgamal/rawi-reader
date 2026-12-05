@@ -482,3 +482,23 @@ Next: a device run. Read RawiVoice probe line, then RawiPiper is gone (no longer
 still device-only and unproven: the file picker, lock-screen playback, notification controls,
 tap-to-play, and the whole no-Arabic-voice path, which cannot be exercised without a phone that lacks
 the voice.
+
+## 2026-12-05 12:12 - 0.1.10, text prep on, diacritiser held
+
+Build: /downloads/rawi-0.1.10.apk, 24,869,533 bytes, versionCode 10, head 9470bdf.
+
+In: ArabicTextPrep (the voice lane's file, unmodified) applied to the sentence before speak(), behind
+TEXT_PREP_ON = true. 12 checks, 0 failed. It is not the diacritiser and must never be called one: on text
+with no harakat it changes nothing. No UI or notes claim it improves the voice; that is unmeasured on a
+system engine.
+
+Fixed before shipping: the Arabic-voice probe ran in onCreate, before the engine is initialised, so
+VoiceGuard would have answered WRONG_LOCALE on every phone and refused all Arabic. It runs in onInit now.
+
+Held, decision with main: ArabicDiacritiser.kt + rawi_v3.int8.onnx + rawi_v2.vocab.json +
+reference_python.py are in /downloads, NOT in the tree. onnxruntime-android is not a dependency (it left
+with Piper; Kokoro English is the online path, off). Wiring them costs one gradle line, 2.4 MB of assets
+and the arm64 .so. The vocab must be rawi_v2, never rawi: the wrong one produces fluent garbage with
+doubled marks and raises no error.
+
+Log line for a device: tag RawiVoice, "probe bytes=<n> state=<s>".
