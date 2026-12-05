@@ -77,6 +77,7 @@ class PiperEngine(private val base: File) : SpeechEngine {
     }
 
     /** One sentence to 16-bit PCM at [PiperModel.SAMPLE_RATE], or null with [problem] set. */
+    @Synchronized
     fun render(text: String): ShortArray? {
         if (state != State.READY) return null
         val s = session ?: return null

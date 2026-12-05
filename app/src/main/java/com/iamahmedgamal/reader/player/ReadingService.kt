@@ -68,6 +68,14 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private var piper: PiperEngine? = null
     private var piperTrack: android.media.AudioTrack? = null
     private var piperTimings: List<WordTimings.Word> = emptyList()
+    /**
+     * Rendered sentences, keyed by the exact text that was rendered: the one playing, the one after it,
+     * and one back, so a seek backwards does not render again. Three sentences is about 1.3 MB of PCM.
+     */
+    private val piperCache = object : LinkedHashMap<String, Pair<ShortArray, List<WordTimings.Word>>>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<ShortArray, List<WordTimings.Word>>>) = size > 3
+    }
+    private var piperLastEndMs = 0L
     private var piperStartMs = 0L
     private val serviceStartMs = android.os.SystemClock.elapsedRealtime()
     /** Drives the word highlight from the estimated timings, the same field the system engine fills. */
@@ -218,6 +226,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private fun openDoc(id: String, play: Boolean) {
         if (doc?.id == id) { if (play) playNow(); return }
+        piperCache.clear(); piperLastEndMs = 0L
         pauseNow()
         var d = store.load(id) ?: return
         // a book OCR'd before the heading chaptering was added still has block chapters and no page starts;
@@ -359,24 +368,60 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val full = com.iamahmedgamal.reader.data.Replacements.apply(this, sentence).let { spoken(it) }
         val from = SpeakRules.resumeOffset(full, curSentence == sIdx, lastChar)
         val spokenPart = if (from > 0) full.substring(from) else full
-        val pcm = e.render(spokenPart) ?: return false
+        // rendered ahead while the previous sentence played, or rendered earlier and still here
+        val held = if (from == 0) piperCache[full] else null
+        val renderStart = android.os.SystemClock.elapsedRealtime()
+        val pcm = held?.first ?: e.render(spokenPart) ?: return false
+        val timings = held?.second ?: WordTimings.estimate(spokenPart, pcm)
+        val renderMs = if (held != null) 0L else android.os.SystemClock.elapsedRealtime() - renderStart
+        if (from == 0) piperCache[full] = pcm to timings
         spokenText = full
         spokenFrom = from
         lastChar = 0
         curSentence = sIdx
         wordIdx = -1
-        piperTimings = WordTimings.estimate(spokenPart, pcm)
+        piperTimings = timings
         piperStartMs = android.os.SystemClock.elapsedRealtime()
         save(); publish()
         val g = gen
         val idx = sIdx
         stopPiper()
+        // the number that decides whether this sounds like a book: silence between sentences
+        val gapMs = if (piperLastEndMs > 0L) android.os.SystemClock.elapsedRealtime() - piperLastEndMs else -1L
+        android.util.Log.i("RawiPiper", "sentence=$idx renderMs=$renderMs cached=${held != null} gapMs=$gapMs")
         piperTrack = PiperEngine.start(pcm, startedAtMs = serviceStartMs) {
-            main.post { onUtteranceDone("$g:$idx") }
+            main.post {
+                piperLastEndMs = android.os.SystemClock.elapsedRealtime()
+                onUtteranceDone("$g:$idx")
+            }
         }
         if (piperTrack == null) return false
         main.post(piperTick)
+        prefetchOnDevice(idx + 1, g)
         return true
+    }
+
+    /**
+     * Renders the next sentence while this one plays. The system engine could hold the next utterance
+     * inside itself; a rendered engine cannot, so it renders ahead here instead of leaving a silence
+     * between sentences.
+     */
+    private fun prefetchOnDevice(idx: Int, g: Int) {
+        val e = piper ?: return
+        if (e.state != PiperEngine.State.READY) return
+        val sentence = sentences.getOrNull(idx) ?: return
+        if (Text.arabicRatio(sentence) <= 0.3) return
+        Thread {
+            runCatching {
+                val full = com.iamahmedgamal.reader.data.Replacements.apply(this, sentence).let { spoken(it) }
+                val pcm = e.render(full) ?: return@runCatching
+                val timings = WordTimings.estimate(full, pcm)
+                main.post {
+                    if (g != gen) return@post // the sentence changed while this was rendering
+                    piperCache[full] = pcm to timings
+                }
+            }
+        }.apply { isDaemon = true }.start()
     }
 
     /** The engine says which character of the sentence it is speaking; map it to a page word. */

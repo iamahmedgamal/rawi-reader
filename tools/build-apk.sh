@@ -19,6 +19,9 @@ GRADLE=${GRADLE:-/tmp/dl/gradle-8.10.2/bin/gradle}
 used=0
 for f in /downloads/rawi-*.apk; do
   [ -e "$f" ] || continue
+  # only a file that verifies counts as shipped: a build killed mid-sign leaves a file that would
+  # otherwise block the next version number for nothing
+  "$BT/apksigner" verify "$f" >/dev/null 2>&1 || continue
   c=$("$BT/aapt" dump badging "$f" 2>/dev/null | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
   [ -n "$c" ] || continue
   [ "$c" -gt "$used" ] && used=$c
