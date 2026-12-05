@@ -51,7 +51,8 @@ run() { # run <suite class> <label> <files...>
   local last
   last=$(java -Dfile.encoding=UTF-8 -cp "$jar${CP:+:$CP}" "$cls" 2>&1 | tail -1)
   echo "$label: $last"
-  case "$last" in ALL\ PASS*) ;; *) fails=$((fails+1));; esac
+  # a check written by another lane prints its own summary line ("12 checks, 0 failed")
+  case "$last" in ALL\ PASS*|*"0 failed"*) ;; *) fails=$((fails+1));; esac
 }
 
 run UiCheckKt ui \
@@ -59,6 +60,9 @@ run UiCheckKt ui \
 
 run BidiCheckKt bidi \
   "$SRC/ui/Titles.kt" "$SRC/ui/LangTag.kt" tests/BidiCheck.kt
+
+run ArabicTextPrepCheckKt textprep \
+  "$SRC/voice/ArabicTextPrep.kt" tests/ArabicTextPrepCheck.kt
 
 run VoiceGuardCheckKt voiceguard \
   "$SRC/player/VoiceGuard.kt" tests/VoiceGuardCheck.kt

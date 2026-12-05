@@ -57,6 +57,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private var chIdx = 0
     private var sIdx = 0
     private var sentences: List<String> = emptyList()
+    /**
+     * The safe half of the text layer: harakat at a pause, the final case vowel dropped at a stop.
+     * It is NOT the diacritiser (on text with no harakat it changes nothing), and nothing in the UI or
+     * the notes claims it improves the voice, because that is unmeasured on a system engine.
+     */
+    private val TEXT_PREP_ON = true
     private var playing = false
     private var resumeAfterFocus = false
     private var pendingPlay = false
@@ -135,7 +141,6 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         // read with Google's engine when the phone has it: its Arabic voice is the one worth having, and
         // the system default on One UI is Samsung's
         tts = TextToSpeech(this, this, if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else null)
-        probeArabicVoice()
     }
 
     /**
@@ -189,6 +194,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         )
         tts?.setSpeechRate(rate)
         applyVoice(remember = store.voice == null)
+        // only now is the engine usable: probing before SUCCESS would refuse every phone
+        probeArabicVoice()
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String) { main.post { onUtteranceStart(id) } }
             override fun onDone(id: String) { main.post { onUtteranceDone(id) } }
@@ -387,6 +394,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val missing = false
         save(); publish()
         val full = com.iamahmedgamal.reader.data.Replacements.apply(this, s).let { spoken(it) }
+            .let { if (TEXT_PREP_ON && arabic) com.iamahmedgamal.reader.voice.ArabicTextPrep.prepare(it) else it }
         // resuming a paused sentence continues from the word he stopped in, not from its first letter
         val from = SpeakRules.resumeOffset(full, curSentence == sIdx, lastChar)
         spokenText = full
