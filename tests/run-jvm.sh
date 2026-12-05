@@ -61,6 +61,9 @@ run UiCheckKt ui \
 run BidiCheckKt bidi \
   "$SRC/ui/Titles.kt" "$SRC/ui/LangTag.kt" tests/BidiCheck.kt
 
+run VoiceLabelCheckKt voicelabel \
+  "$SRC/player/VoiceLabel.kt" tests/VoiceLabelCheck.kt
+
 run ArabicTextPrepCheckKt textprep \
   "$SRC/voice/ArabicTextPrep.kt" tests/ArabicTextPrepCheck.kt
 

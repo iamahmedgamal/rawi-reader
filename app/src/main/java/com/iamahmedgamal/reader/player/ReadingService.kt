@@ -386,7 +386,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             var state = VoiceGuard.fromLanguage(r, engine.voice?.locale?.language)
             if (state == VoiceGuard.State.OK) state = probeState
             if (VoiceGuard.blocksReading(state)) {
-                if (!Reader.state.value.voiceMissing) Reader.state.value = Reader.state.value.copy(voiceMissing = true)
+                if (!Reader.state.value.voiceMissing) Reader.state.value = Reader.state.value.copy(
+                    voiceMissing = true,
+                    voiceWrongLocale = state == VoiceGuard.State.WRONG_LOCALE
+                )
                 publish()
                 return
             }
@@ -432,7 +435,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             runCatching { probeFile?.delete() }
             android.util.Log.i("RawiVoice", "probe bytes=" + bytes + " state=" + probeState)
             if (VoiceGuard.blocksReading(probeState)) {
-                Reader.state.value = Reader.state.value.copy(voiceMissing = true)
+                Reader.state.value = Reader.state.value.copy(
+                    voiceMissing = true,
+                    voiceWrongLocale = probeState == VoiceGuard.State.WRONG_LOCALE
+                )
                 publish()
             }
             return
@@ -547,6 +553,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             sentIdx = sIdx, sentCount = sentences.size, sentence = sentences.getOrNull(sIdx).orEmpty(),
             playing = playing, timerEndsAt = if (sleep.endOfChapter) -1L else System.currentTimeMillis().let { n -> sleep.remainingMs(n).let { r -> if (r > 0) n + r else 0L } }, rate = rate,
             voiceMissing = Reader.state.value.voiceMissing,
+            voiceWrongLocale = Reader.state.value.voiceWrongLocale,
             voiceName = store.voice,
             // a chapter that is still being read from the scan has nothing to speak yet: say so instead of
             // looking stuck, and carry the page progress so the reader can show it

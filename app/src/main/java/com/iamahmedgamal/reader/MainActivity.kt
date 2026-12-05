@@ -417,7 +417,10 @@ class MainActivity : ComponentActivity() {
                 }
                 if (st.voiceMissing) {
                     Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.no_voice), color = MaterialTheme.colorScheme.error)
+                    Text(
+                        stringResource(if (st.voiceWrongLocale) R.string.voice_not_arabic else R.string.no_voice),
+                        color = MaterialTheme.colorScheme.error
+                    )
                     TextButton({ startActivity(Intent("com.android.settings.TTS_SETTINGS")) }) { Text(stringResource(R.string.open_tts)) }
                 }
                 // The page is the reading surface. A scan shows the page itself with the marker on the

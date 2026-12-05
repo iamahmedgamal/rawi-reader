@@ -124,4 +124,10 @@
     <string name="lang_ar">Arabic</string>
     <string name="lang_en">English</string>
     <string name="lang_device">Same as the phone</string>
+    <string name="voice_sample">Hear a sample</string>
+    <string name="voice_foreign_note">Voices that are not Arabic cannot read Arabic text, and the reader will not use them for it.</string>
+    <string name="voice_sample_text">This is a sample of the selected voice.</string>
+    <string name="voice_fusha_name">Fusha</string>
+    <string name="voice_regional_name">Arabic (%1$s)</string>
+    <string name="voice_not_arabic">The selected voice is not an Arabic voice, so it cannot read Arabic text. Pick an Arabic voice.</string>
 </resources>

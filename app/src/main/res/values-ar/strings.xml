@@ -124,4 +124,10 @@
     <string name="lang_ar">العربية</string>
     <string name="lang_en">الإنجليزية</string>
     <string name="lang_device">حسب لغة الهاتف</string>
+    <string name="voice_sample">اسمع نموذج</string>
+    <string name="voice_foreign_note">الأصوات غير العربية لا تنطق النص العربي، والبرنامج لا يستخدمها فيه.</string>
+    <string name="voice_sample_text">هذه قطعة من كتاب بصوت عربي.</string>
+    <string name="voice_fusha_name">فصحى</string>
+    <string name="voice_regional_name">عربية (%1$s)</string>
+    <string name="voice_not_arabic">الصوت المختار ليس صوتا عربيا، فلا ينطق النص العربي. اختر صوتا عربيا.</string>
 </resources>

@@ -18,6 +18,8 @@ data class PlayState(
     val timerEndsAt: Long = 0L,
     val rate: Float = 1f,
     val voiceMissing: Boolean = false,
+    /** True when the voice that is selected is not Arabic at all, which is a different thing to say. */
+    val voiceWrongLocale: Boolean = false,
     /** 1-based PDF page for the sentence being read; 0 when this book has no page view. */
     val page: Int = 0,
     /** Word of the current sentence being spoken, -1 when the engine gives no position. */

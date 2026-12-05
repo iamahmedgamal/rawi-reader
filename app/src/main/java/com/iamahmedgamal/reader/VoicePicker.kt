@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.*
@@ -91,14 +92,18 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                     }
                     items(shown, key = { it.name }) { v ->
                         val fav = v.name in favs
+                        val label = readableLabel(v.locale.toLanguageTag(), v.locale.displayName)
+                        val sampleText = stringResource(R.string.voice_sample_text)
                         ListItem(
-                            headlineContent = {
-                                Text(v.locale.displayName + "  " + stringResource(R.string.voice_quality, v.quality),
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            },
+                            headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             supportingContent = {
-                                Text(v.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    stringResource(R.string.voice_quality, v.quality) +
+                                        if (com.iamahmedgamal.reader.player.VoiceLabel.kind(v.locale.toLanguageTag()) ==
+                                            com.iamahmedgamal.reader.player.VoiceLabel.Kind.OTHER)
+                                            "  " + stringResource(R.string.voice_foreign_note) else "",
+                                    maxLines = 2
+                                )
                             },
                             leadingContent = {
                                 IconButton({
@@ -108,7 +113,12 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                                     stringResource(if (fav) R.string.fav_remove else R.string.fav_add)) }
                             },
                             trailingContent = {
-                                if (chosen == v.name) Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (chosen == v.name) Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary)
+                                    IconButton({ preview(engine, v, sampleText) }) {
+                                        Icon(Icons.Default.PlayArrow, stringResource(R.string.voice_sample))
+                                    }
+                                }
                             },
                             colors = ListItemDefaults.colors(
                                 containerColor = if (chosen == v.name) MaterialTheme.colorScheme.primaryContainer
@@ -126,7 +136,38 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                 }
                 Text(stringResource(R.string.voice_note), style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(top = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(stringResource(R.string.voice_foreign_note), style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(top = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     )
+}
+
+/**
+ * The name a person reads. The engine's voice id is never shown: it is an implementation name, not a
+ * choice anybody can make sense of.
+ */
+@Composable
+private fun readableLabel(tag: String, localeDisplayName: String): String {
+    val kind = com.iamahmedgamal.reader.player.VoiceLabel.kind(tag)
+    val country = com.iamahmedgamal.reader.player.VoiceLabel.regionOf(tag)
+        ?.let { java.util.Locale("", it).displayCountry }
+        ?.takeIf { it.isNotBlank() }
+    return when {
+        kind == com.iamahmedgamal.reader.player.VoiceLabel.Kind.FUSHA -> stringResource(R.string.voice_fusha_name)
+        kind == com.iamahmedgamal.reader.player.VoiceLabel.Kind.REGIONAL && country != null ->
+            stringResource(R.string.voice_regional_name, country)
+        localeDisplayName.isNotBlank() -> localeDisplayName
+        else -> tag
+    }
+}
+
+/** Says one short sentence in the voice being considered, on the picker's own throwaway engine. */
+private fun preview(engine: android.speech.tts.TextToSpeech?, v: android.speech.tts.Voice, sample: String) {
+    runCatching {
+        engine ?: return
+        engine.setVoice(v)
+        engine.setLanguage(v.locale)
+        engine.speak(sample, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "preview")
+    }
 }

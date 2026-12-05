@@ -507,3 +507,17 @@ Note for phase two: if Nabra ships, ONNX arrives with the voice anyway, and the 
 2.4 MB of assets and no new runtime. That is the moment to revisit it, not before. The files are in
 /downloads (ArabicDiacritiser-1da9e592.kt, rawi_v3.int8-c15d78c7.onnx, rawi_v2.vocab-159425f7.json,
 reference_python-d5a5aaa2.py) and are deliberately not in the tree.
+
+## 2026-12-05 12:48 - the voice picker speaks to a person (0.1.11)
+
+Build: /downloads/rawi-0.1.11.apk, 24,869,533 bytes, versionCode 11.
+
+The picker no longer shows an engine id anywhere. Each row reads "فصحى" when the voice declares no
+country, "عربية (مصر)" when it declares one, and the quality word after it. A play button says one short
+sentence in that voice on the picker's throwaway engine before choosing it. player/VoiceLabel.kt holds the
+rule (pure, 11 checks in VoiceLabelCheck). A voice that is not Arabic says so in its row, and if one is
+selected the reader refuses Arabic text with voice_not_arabic rather than no_voice, because "the voice you
+picked is not Arabic" is a different sentence from "there is no voice installed".
+
+Unverified without a phone: that a row lays out at phone width with a play button and a star, that the
+sample actually speaks, and what Google's engine reports for country on his phone. No pixels were seen.
