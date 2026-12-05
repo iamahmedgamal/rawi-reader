@@ -15,6 +15,21 @@ import androidx.compose.ui.graphics.Color
  * and nothing is left to a default that was never chosen.
  */
 object Palette {
+
+    /**
+     * The six cover shades, here rather than in the screen: a cover is a surface the app draws, and the
+     * one place colours live is this file. All six are in the app's warm family - the fourth used to be a
+     * cool purple that read as a different app's cover next to the other five.
+     */
+    val coverShades: List<Pair<Color, Color>> = listOf(
+        Color(0xFF8C4A2F) to Color(0xFF5A2E1D),
+        Color(0xFF3F5A4C) to Color(0xFF22332B),
+        Color(0xFF7A6A3C) to Color(0xFF4A3F22),
+        Color(0xFF6E4436) to Color(0xFF3E241C),
+        Color(0xFF8A3B3B) to Color(0xFF4E2020),
+        Color(0xFF2F4A5A) to Color(0xFF1C2C36),
+    )
+
     private val terracotta = Color(0xFFB4532A)
     private val terracottaTint = Color(0xFFE8A07A)
 

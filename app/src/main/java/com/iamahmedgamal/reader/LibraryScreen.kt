@@ -135,14 +135,7 @@ private fun cellState(r: LibRow): String = when {
  */
 @Composable
 private fun Cover(r: LibRow, modifier: Modifier) {
-    val shades = listOf(
-        Color(0xFF8C4A2F) to Color(0xFF5A2E1D),
-        Color(0xFF3F5A4C) to Color(0xFF22332B),
-        Color(0xFF7A6A3C) to Color(0xFF4A3F22),
-        Color(0xFF4A3B5A) to Color(0xFF2B2236),
-        Color(0xFF8A3B3B) to Color(0xFF4E2020),
-        Color(0xFF2F4A5A) to Color(0xFF1C2C36),
-    )
+    val shades = com.iamahmedgamal.reader.ui.Palette.coverShades
     val pair = shades[(r.id.hashCode() and 0x7fffffff) % shades.size]
     Box(
         modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
