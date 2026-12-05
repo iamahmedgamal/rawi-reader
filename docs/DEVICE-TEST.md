@@ -5,6 +5,32 @@ every reader feature below is compile-checked and logic-tested only. This page i
 closing that gap. Nine items, about fifteen minutes, and each one says exactly what "pass" looks like. Written against
 builds 0.1.12 to 0.1.15; the numbers in brackets name the build that added the thing being checked.
 
+## The sitting for the covers build (four items, about five minutes)
+
+These four cover what the last day changed: real covers, the time left on the card, the picker's names, and
+the first-run screen. None of it has run on a phone.
+
+1. **A real cover, and one that survives a wipe.**
+   Import a PDF, wait for the library to settle, then close the app from the recents list and open it again.
+   Pass: the book's cell shows page 1 of the book, not a coloured rectangle, and it is still there after the
+   restart. Then Settings, Apps, Rawi, Storage, clear cache.
+   Pass: the cover is still there, because covers live in the app's files, not its cache.
+
+2. **A blank first page.**
+   Import a book whose page 1 is empty (a title page with nothing on it).
+   Pass: the cell shows the drawn cover with the title, not a white rectangle. A white cell is a fail: it
+   reads as a cover that never loaded.
+
+3. **Time left, but not too early.**
+   Open a book and listen for about six minutes, then go back to the library.
+   Pass: the card says «فاضل حوالي N دقيقة», and N is not absurd against the book's size. Before those six
+   minutes, pass means the line is absent - a number from a guessed speed is the failure this replaced.
+
+4. **The voice list.**
+   Open the picker, tap «الكل», and look at an English voice on a phone that has one.
+   Pass: the English voice is still in the list, its second line says «مش بيقرا الكتاب ده», and tapping it
+   still selects it. Arabic voices read «العربية، مصر» and «فصحى», with a comma rather than brackets.
+
 ## The pile-two sitting (six items, about six minutes)
 
 What the redesign changed, once it is in a build. Same rule as everywhere on this page: each item says what
