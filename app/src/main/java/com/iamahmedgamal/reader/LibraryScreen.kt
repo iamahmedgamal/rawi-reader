@@ -173,22 +173,22 @@ private fun Cover(r: LibRow, modifier: Modifier) {
                     val h = bmp.height.coerceAtLeast(1)
                     val stepX = (w / 20).coerceAtLeast(1)
                     val stepY = (h / 20).coerceAtLeast(1)
-                    val n = ((w - 1) / stepX) + 1
                     val rows = ((h - 1) / stepY) + 1
-                    // every sampled row counts, not just the last one: a title page is paper at the top and
-                    // ink at the bottom, and one row would call the whole page blank
-                    val px = IntArray(n * rows)
-                    val row = IntArray(n)
+                    // Samples spread across the whole page: the full row is read and then thinned, because
+                    // reading a narrow strip at x=0 measures the left margin and calls every page blank.
+                    // Every sampled row counts too: a title page is paper at the top and ink at the bottom.
+                    val px = IntArray(((w - 1) / stepX + 1) * rows)
+                    val row = IntArray(w)
                     var i = 0
                     var y = 0
                     while (y < h) {
-                        bmp.getPixels(row, 0, n, 0, y, n, 1)
-                        row.copyInto(px, i)
-                        i += n
+                        bmp.getPixels(row, 0, w, 0, y, w, 1)
+                        var x = 0
+                        while (x < w) { px[i++] = row[x]; x += stepX }
                         y += stepY
                     }
-                    val tone = com.iamahmedgamal.reader.data.Covers.tone(px)
-                    bmp.asImageBitmap() to com.iamahmedgamal.reader.data.Covers.mostlyPaper(tone)
+                    val tone = com.iamahmedgamal.reader.data.Covers.tone(if (i == px.size) px else px.copyOf(i))
+                    bmp.asImageBitmap() to com.iamahmedgamal.reader.data.Covers.style(tone)
                 }
             }.getOrNull()
         }
@@ -199,12 +199,12 @@ private fun Cover(r: LibRow, modifier: Modifier) {
     ) {
         Text(r.title, color = Color(0xFFFFFFFF).copy(alpha = .94f), fontSize = 12.sp, maxLines = 4,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(8.dp))
-        if (page != null) {
+        if (page != null && page.second != com.iamahmedgamal.reader.data.Covers.Style.DRAWN) {
             Image(page.first, contentDescription = null, modifier = Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop)
             // a thin edge, so a page that is all paper still has a boundary against the shelf
             Box(Modifier.matchParentSize().border(1.dp, Color.Black.copy(alpha = .14f), shape))
-            if (page.second) {
+            if (page.second == com.iamahmedgamal.reader.data.Covers.Style.IMAGE_WITH_TITLE) {
                 // a title page is mostly paper: the drawn title stays, as a band over the bottom of the
                 // image, rather than a cell of blank margin
                 // the band is opaque enough to read over a page of text, and it sits under a short scrim so

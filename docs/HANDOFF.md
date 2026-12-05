@@ -1218,3 +1218,15 @@ item: import a PDF, force stop, reopen, the cover is there, and it survives clea
 
 Next after this: quieter «أضف كتاب» on a populated shelf, time left on the card, dark card lift, secondary-ink
 status line, empty-state fixes.
+
+## 22:44 — the tone was measuring the left margin
+
+Main was right that cell three was still a white box. The cause was not the branch: the sampler read a narrow
+strip at `x = 0`, so every page was measured by its left margin and every page scored 255. Fixed by reading the
+full row and thinning it (`stepX`), so samples spread across the page; `PROBE` now prints tone and style per
+cover and the numbers match `pdftoppm`'s (243 for a title page with ink, 255 for a blank one).
+
+`Covers.style(tone)` now has three answers, not two: `DRAWN` at 250 and above (a white page is not a cover, so
+the drawn one is the honest fallback), `IMAGE_WITH_TITLE` from 216 to 250 (title page: page shows, title band
+over it), `IMAGE` below that. Frame: «حكايات مصرية» shows a real page with the band, «مقدمة ابن خلدون» falls
+back to its drawn cover instead of a white rectangle.

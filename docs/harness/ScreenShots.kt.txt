@@ -192,15 +192,25 @@ class ScreenShots {
         val blank = java.io.File("build/cover-test.jpg").takeIf { it.isFile }
         val inked = java.io.File("build/cover-text.jpg").takeIf { it.isFile }
         println("COVER-RENDER blank=" + blank + " inked=" + inked)
+        // The measured tone and the decision for each cover in the frame, so the frame can be checked
+        // against a number instead of an impression.
         for (f in listOf(blank, inked)) {
             val b = f?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) }
-            println("PROBE " + f?.name + " bmp=" + (b?.width ?: -1) + "x" + (b?.height ?: -1))
-            if (b != null) {
-                val px = IntArray(b.width)
-                b.getPixels(px, 0, b.width, 0, 0, b.width, 1)
-                println("PROBE tone=" + com.iamahmedgamal.reader.data.Covers.tone(px) +
-                    " paper=" + com.iamahmedgamal.reader.data.Covers.mostlyPaper(com.iamahmedgamal.reader.data.Covers.tone(px)))
+            if (b == null) { println("PROBE " + f?.name + " bmp=null"); continue }
+            val w = b.width; val h = b.height
+            val stepX = (w / 20).coerceAtLeast(1); val stepY = (h / 20).coerceAtLeast(1)
+            val samples = ArrayList<Int>()
+            var y = 0
+            val row = IntArray(w)
+            while (y < h) {
+                b.getPixels(row, 0, w, 0, y, w, 1)
+                var x = 0
+                while (x < w) { samples.add(row[x]); x += stepX }
+                y += stepY
             }
+            val tone = com.iamahmedgamal.reader.data.Covers.tone(samples.toIntArray())
+            println("PROBE " + f?.name + " bmp=" + w + "x" + h + " tone=" + tone +
+                " style=" + com.iamahmedgamal.reader.data.Covers.style(tone))
         }
         val withCover = rows().mapIndexed { i, r ->
             when (i) {

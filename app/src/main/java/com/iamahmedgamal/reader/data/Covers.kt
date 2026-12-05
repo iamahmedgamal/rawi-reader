@@ -44,8 +44,31 @@ object Covers {
         return sum / samples.size
     }
 
-    /** A page with almost no ink on it. The drawn cover stays visible, or the cell is an empty box. */
+    /** What the shelf should do with a rendered page, decided by how much ink is on it. */
+    enum class Style {
+        /** Enough ink to stand on its own as a cover. */
+        IMAGE,
+        /** A title page: the page shows, with the drawn title over the bottom of it. */
+        IMAGE_WITH_TITLE,
+        /** Almost pure paper. A white page is not a cover at all, so the drawn one is the honest answer. */
+        DRAWN,
+    }
+
+    /** A page with almost no ink on it: the title has to be drawn over it, or the cell is an empty box. */
     fun mostlyPaper(tone: Double): Boolean = tone >= 216.0
+
+    /**
+     * Which of the three the shelf shows for a page of this tone.
+     *
+     * Near pure white the page is not a cover: a white rectangle with a hairline reads as a failed load
+     * however the title is drawn on it, while the drawn cover reads as a book. So that case keeps the
+     * drawn cover and drops the image rather than layering one on the other.
+     */
+    fun style(tone: Double): Style = when {
+        tone >= 250.0 -> Style.DRAWN
+        tone >= 216.0 -> Style.IMAGE_WITH_TITLE
+        else -> Style.IMAGE
+    }
 
     /** Render page 1 of [pdf] into [out]. Returns the written file, or null if it could not be rendered. */
     fun render(pdf: File, out: File, width: Int = 480): File? = runCatching {
