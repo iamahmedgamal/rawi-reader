@@ -20,6 +20,12 @@
  *  - Gemination is C\u02D0 for b t d d\u0292 q k s\u032A t\u032A and CC for the rest, as the oracle does.
  *  - The article is "al-" when the lam carries sukun and "\u0294al-" when it carries no mark.
  *  - \u0648 and \u064A after a fatha are glides (aj, aw), not long vowels.
+ *
+ * Two rules where we deliberately part company with the oracle, because it is wrong there:
+ *  - the article's carrier alef is silent after a prefixed preposition, so \u0628\u0650\u0627\u0644\u0644\u0647 is "billahi",
+ *    not the oracle's "bi\u0294allahi" and not a lengthened "bi\u02D0-";
+ *  - a written lam followed by a shadda'd lam is one geminate, not three.
+ * Both cost a few hundredths of a point against the oracle and make the voice say the right word.
  */
 package com.iamahmedgamal.reader.voice
 
@@ -154,10 +160,13 @@ object ArabicG2P {
             val nxt = if (i + 1 < u.size) u[i + 1].letter else null
             val L = cur.letter
 
+            if (L == '\u0644' && nxt == '\u0644' && u[i + 1].hasShadda) {
+                sb.append(geminate("l")); sb.append(u[i + 1].shortVowel()); i += 2; continue
+            }
             // lam assimilating into a following sun letter (li-l-, bi-l-)
             if (L == '\u0644' && !cur.hasShadda && nxt != null && nxt in SUN &&
                 i + 1 < u.size && u[i + 1].hasShadda) {
-                sb.append("l"); sb.append(cur.shortVowel())
+                sb.append(cur.shortVowel())
                 val c = CONS[nxt] ?: ""
                 if (c.isNotEmpty()) sb.append(geminate(c))
                 i += 2; continue
@@ -170,6 +179,8 @@ object ArabicG2P {
             }
             if (L == '\u0622') { sb.append("ʔa\u02D0"); i++; continue }
             if (L == '\u0627' || L == '\u0649') {
+                if (i > 0 && nxt == '\u0644' && u[i - 1].letter in "\u0628\u0644\u0643" &&
+                    u[i - 1].shortVowel() == "i") { i++; continue }   // bi-l-, li-l-, ki-l-
                 when {
                     i == 0 -> sb.append("a")
                     endsWithVowel(sb) -> sb.append("\u02D0")
