@@ -859,3 +859,30 @@ off-white text (0xFFE9E1D6) and a terracotta family primary (0xFFE8A07A, a tint 
 Filling out the palette beyond the six slots is in the second pile and was not touched.
 
 Compile green (`:app:compileReleaseKotlin`), resume/ui/speakrules/copy green.
+
+## 2026-12-05 18:34 - pile two, first half: one speed chip, progress at the top, and a library with one action
+
+The concepts were approved with three notes, which are in the images. This is the code for the parts that
+do not need a device to be wrong about: the two controls on the reading screen, and the library's add flow.
+
+**Reading screen.** The eleven-chip speed strip is gone. One outlined chip shows the speed he is on and
+opens a picker with the same eleven values as radio rows; `SpeedChoice` holds the list and the label, so the
+chip reads "١٫٠×" with Arabic-Indic digits and the Arabic decimal separator instead of "1.0x". The progress
+bar moved from beside the controls to the top of the screen, a 3 dp line above the chapter title, because
+where he is in the book is the one thing he glances at. Six checks in the resume suite cover the label
+(whole numbers, half steps, two real decimals, below one) and the list.
+
+**Library.** Three add buttons became one: a full-width "أضف كتاب" opens a sheet with three rows - من ملف
+(PDF أو EPUB أو وورد), من رابط (صفحة أو مقال من النت), نص ملصوق (الكلام اللي في الحافظة) - each row a tap
+target of its own with an icon, a name and one line of what it takes. Delete moved off the row and into a
+⋮ menu, so nothing destructive is one tap away. The empty state has the same single action. "لسه ما
+اتقراش" is now "لم تبدأ", the wording from the approved library concept.
+
+**Not done, and why.** The covers grid (a book rendered as a cover with its title on it rather than a bare
+title row) and the reading screen's text column (the sentence in the top third with the two previous
+sentences dimmed above it) are not in the tree. The first is a change to how a row is drawn, the second is
+`TextPageSurface` and `PageRender`, which the page tests are built around; both are the next run's work and
+neither is a guess: the images are the spec.
+
+Compile green (`:app:compileReleaseKotlin`), resume/ui/speakrules/copy green, copy-check 166 keys in both
+files.

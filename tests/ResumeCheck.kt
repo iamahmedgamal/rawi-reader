@@ -5,6 +5,7 @@
 
 import com.iamahmedgamal.reader.player.Reload
 import com.iamahmedgamal.reader.player.Restart
+import com.iamahmedgamal.reader.player.SpeedChoice
 import com.iamahmedgamal.reader.player.Resume
 import com.iamahmedgamal.reader.player.UtteranceWatch
 import com.iamahmedgamal.reader.player.VoicePick
@@ -132,6 +133,14 @@ fun main() {
         Restart.decide(true, true, 1_000_000L, 1_060_000L))
     ck("a clock that went backwards does not resume in a loop",
         !Restart.decide(true, true, 2_000_000L, 1_000_000L))
+
+    // the one speed chip (SpeedChoice): Arabic-Indic digits, Arabic decimal separator, the sign last
+    ck("normal speed reads as one", SpeedChoice.label(1f) == "١×")
+    ck("a half step keeps its decimal", SpeedChoice.label(1.5f) == "١٫٥×")
+    ck("two decimals stay when they are real", SpeedChoice.label(1.75f) == "١٫٧٥×")
+    ck("below one keeps the leading zero", SpeedChoice.label(0.7f) == "٠٫٧×")
+    ck("the picker offers normal speed", SpeedChoice.ALL.contains(1f))
+    ck("the picker is sorted", SpeedChoice.ALL == SpeedChoice.ALL.sorted())
 
     println(if (bad == 0) "ALL PASS" else "$bad FAILED")
 }

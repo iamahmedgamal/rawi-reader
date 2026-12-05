@@ -421,6 +421,7 @@ class MainActivity : ComponentActivity() {
         var chapters by remember { mutableStateOf(false) }
         var timer by remember { mutableStateOf(false) }
         var voice by remember { mutableStateOf(false) }
+        var speed by remember { mutableStateOf(false) }
         androidx.activity.compose.BackHandler { screen = "library"; docs = store.list() }
         Scaffold(topBar = {
             TopAppBar(
@@ -433,16 +434,19 @@ class MainActivity : ComponentActivity() {
                 })
         }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                // where he is in the book belongs at the top, not next to the controls: it is the one
+                // thing he glances at, and the bar costs a line instead of a row of its own
+                if (st.sentCount > 0) {
+                    LinearProgressIndicator(progress = { (st.sentIdx + 1f) / st.sentCount },
+                        Modifier.fillMaxWidth().height(3.dp), strokeCap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    Spacer(Modifier.height(10.dp))
+                }
                 Text(st.chapterTitle, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                 // one tap back to the first sentence, for when a book resumes somewhere in the middle
                 TextButton({ Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", 0) } }) {
                     Icon(Icons.Default.FirstPage, contentDescription = null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.from_start), style = MaterialTheme.typography.labelLarge)
-                }
-                if (st.sentCount > 0) {
-                    Spacer(Modifier.height(8.dp))
-                    LinearProgressIndicator(progress = { (st.sentIdx + 1f) / st.sentCount }, Modifier.fillMaxWidth())
                 }
                 // a scanned chapter that is still being read from the scan has nothing to speak yet: say
                 // what is happening and how far the reading has got, so the screen never looks stuck
@@ -522,13 +526,10 @@ class MainActivity : ComponentActivity() {
                     val mins = ((st.timerEndsAt - System.currentTimeMillis()) / 60000).coerceAtLeast(0) + 1
                     Text(stringResource(R.string.minutes, mins.toInt()), style = MaterialTheme.typography.labelMedium)
                 }
-                Text("${stringResource(R.string.speed)}: ${"%.2f".format(st.rate).trimEnd('0').trimEnd('.')}x", style = MaterialTheme.typography.labelLarge)
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (r in listOf(0.7f, 0.8f, 0.9f, 1.0f, 1.1f, 1.2f, 1.3f, 1.4f, 1.5f, 1.75f, 2.0f)) {
-                        FilterChip(selected = Math.abs(st.rate - r) < 0.01f,
-                            onClick = { Reader.send(this@MainActivity, Reader.ACTION_RATE) { putExtra("rate", r) } },
-                            label = { Text("${"%.2f".format(r).trimEnd('0').trimEnd('.')}x") })
-                    }
+                // One chip that says the speed he is on and opens the list, instead of eleven chips that
+                // turn the bottom of the reading screen into a control panel.
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.End) {
+                    OutlinedButton({ speed = true }) { Text(com.iamahmedgamal.reader.player.SpeedChoice.label(st.rate)) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ Reader.send(this@MainActivity, Reader.ACTION_PREV) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, stringResource(R.string.previous), Modifier.size(36.dp)) }
@@ -586,6 +587,21 @@ class MainActivity : ComponentActivity() {
                 } })
         }
         if (voice) VoicePicker(this@MainActivity, store) { voice = false }
+        if (speed) AlertDialog(onDismissRequest = { speed = false }, confirmButton = { TextButton({ speed = false }) { Text(stringResource(R.string.cancel)) } },
+            title = { Text(stringResource(R.string.speed)) },
+            text = { Column {
+                for (r in com.iamahmedgamal.reader.player.SpeedChoice.ALL) {
+                    val on = Math.abs(st.rate - r) < 0.01f
+                    TextButton({ speed = false; Reader.send(this@MainActivity, Reader.ACTION_RATE) { putExtra("rate", r) } },
+                        Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(on, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(com.iamahmedgamal.reader.player.SpeedChoice.label(r), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            } })
         if (timer) AlertDialog(onDismissRequest = { timer = false }, confirmButton = {},
             title = { Text(stringResource(R.string.sleep_timer)) },
             text = { Column {

@@ -9,9 +9,14 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -51,7 +56,14 @@ fun LibraryScreen(
     onDropScan: (LibRow) -> Unit,
     scanBytesOf: (String) -> Long,
 ) {
-    if (rows.isEmpty()) { FirstBook(busy, onPick, onLink, onText); return }
+    // one primary action, and the three ways to add a book live behind it in one sheet: three buttons
+    // side by side made adding a book look like a decision he had to make every time he opened the library
+    var addOpen by remember { mutableStateOf(false) }
+    val sheet = @Composable {
+        if (addOpen) AddSheet(onDismiss = { addOpen = false }, onPick = { addOpen = false; onPick() },
+            onLink = { addOpen = false; onLink() }, onText = { addOpen = false; onText() })
+    }
+    if (rows.isEmpty()) { sheet(); FirstBook(busy, { addOpen = true }); return }
     val last = rows.firstOrNull()
     val rest = rows.drop(1)
     LazyColumn(Modifier.fillMaxSize()) {
@@ -73,9 +85,7 @@ fun LibraryScreen(
                 ListItem(
                     headlineContent = { Text(r.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 16.sp) },
                     supportingContent = { RowSupport(r) },
-                    trailingContent = {
-                        IconButton({ onDelete(r) }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) }
-                    },
+                    trailingContent = { RowMenu(onDelete = { onDelete(r) }) },
                     modifier = Modifier.clickable { onOpen(r) }
                 )
                 if (scanBytesOf(r.id) > 80L * 1024 * 1024) TextButton({ onDropScan(r) },
@@ -86,21 +96,9 @@ fun LibraryScreen(
             }
         }
         item {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onPick, Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.lib_add), maxLines = 1)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onLink, Modifier.weight(1f)) {
-                        Icon(Icons.Default.Link, null); Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.paste_link), maxLines = 1)
-                    }
-                    OutlinedButton(onText, Modifier.weight(1f)) {
-                        Icon(Icons.Default.ContentPaste, null); Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.paste_text), maxLines = 1)
-                    }
-                }
+            Button({ addOpen = true }, Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 48.dp)) {
+                Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.lib_add), maxLines = 1)
             }
         }
     }
@@ -157,7 +155,7 @@ private fun RowSupport(r: LibRow) {
 
 /** Nothing imported yet: one action, one sentence, no settings. */
 @Composable
-private fun FirstBook(busy: Boolean, onPick: () -> Unit, onLink: () -> Unit, onText: () -> Unit) {
+private fun FirstBook(busy: Boolean, onPick: () -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
@@ -168,23 +166,56 @@ private fun FirstBook(busy: Boolean, onPick: () -> Unit, onLink: () -> Unit, onT
         Text(stringResource(R.string.lib_empty_body), fontSize = 16.sp, textAlign = TextAlign.Center)
         Button(onPick, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy) {
             Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.pick_file), maxLines = 1)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onLink, Modifier.weight(1f), enabled = !busy) {
-                Icon(Icons.Default.Link, null); Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.paste_link), maxLines = 1)
-            }
-            OutlinedButton(onText, Modifier.weight(1f), enabled = !busy) {
-                Icon(Icons.Default.ContentPaste, null); Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.paste_text), maxLines = 1)
-            }
+            Text(stringResource(R.string.lib_add), maxLines = 1)
         }
         Text(stringResource(R.string.lib_scan_hint), fontSize = 15.sp, textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (busy) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(stringResource(R.string.importing), fontSize = 15.sp)
+        }
+    }
+}
+
+/** The one sheet behind "أضف كتاب": three rows, one decision, nothing else on it. */
+@Composable
+private fun AddSheet(onDismiss: () -> Unit, onPick: () -> Unit, onLink: () -> Unit, onText: () -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, confirmButton = {},
+        title = { Text(stringResource(R.string.lib_add)) },
+        text = {
+            Column {
+                AddRow(Icons.Default.FileOpen, stringResource(R.string.add_file), stringResource(R.string.add_file_desc), onPick)
+                HorizontalDivider()
+                AddRow(Icons.Default.Link, stringResource(R.string.add_link), stringResource(R.string.add_link_desc), onLink)
+                HorizontalDivider()
+                AddRow(Icons.Default.ContentPaste, stringResource(R.string.add_text), stringResource(R.string.add_text_desc), onText)
+            }
+        })
+}
+
+@Composable
+private fun AddRow(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, detail: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Text(name, fontSize = 16.sp, style = MaterialTheme.typography.titleSmall)
+            Text(detail, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Deleting a book is behind the row's menu: it is not the thing he came to the row to do. */
+@Composable
+private fun RowMenu(onDelete: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton({ open = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_actions)) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.delete)) },
+                leadingIcon = { Icon(Icons.Default.Delete, null) },
+                onClick = { open = false; onDelete() })
         }
     }
 }

@@ -159,4 +159,11 @@
     <string name="sample_failed">Cannot play the voice right now</string>
     <string name="voice_no_arabic">No Arabic voice is installed on this phone. Install one in the phone voice settings, then come back here.</string>
     <string name="notif_blocked">Notifications are off for this app, so the stop button will not appear outside the app. Reading still works.</string>
+    <string name="add_file">From a file</string>
+    <string name="add_file_desc">PDF, EPUB or Word</string>
+    <string name="add_link">From a link</string>
+    <string name="add_link_desc">A page or an article from the web</string>
+    <string name="add_text">Pasted text</string>
+    <string name="add_text_desc">What is in the clipboard</string>
+    <string name="more_actions">Book options</string>
 </resources>

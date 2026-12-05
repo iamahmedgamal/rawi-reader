@@ -99,7 +99,7 @@ run SpeakRulesCheckKt speakrules \
   "$SRC/player/SpeakRules.kt" "$SRC/player/Resume.kt" tests/SpeakRulesCheck.kt
 
 run ResumeCheckKt resume \
-  "$SRC/player/Resume.kt" "$SRC/player/VoicePick.kt" "$SRC/player/UtteranceWatch.kt" "$SRC/player/Restart.kt" tests/ResumeCheck.kt
+  "$SRC/player/Resume.kt" "$SRC/player/VoicePick.kt" "$SRC/player/UtteranceWatch.kt" "$SRC/player/Restart.kt" "$SRC/player/SpeedChoice.kt" tests/ResumeCheck.kt
 
 run ToolsCheckKt tools \
   "$SRC/tools/TextTools.kt" "$SRC/extract/NumberWords.kt" "$SRC/extract/Text.kt" \
