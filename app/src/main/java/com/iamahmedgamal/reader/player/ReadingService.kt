@@ -278,6 +278,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         }
         chIdx = p.chapter
         loadChapter(chIdx, p.sentence)
+        // the offset is only meaningful for the sentence it was saved in, so it is restored together with
+        // the sentence index and nothing else: a resume after a kill continues from the word he heard, not
+        // from the first word of the sentence
+        lastChar = store.savedChar(id)
+        curSentence = sIdx
         if (play) playNow()
     }
 
@@ -315,7 +320,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (was) speakCurrent()
     }
 
-    private fun save() { doc?.let { store.saveProgress(it.id, chIdx, sIdx) } }
+    private fun save() { doc?.let { store.saveProgress(it.id, chIdx, sIdx, lastChar) } }
 
     // ---- playback ------------------------------------------------------------
 

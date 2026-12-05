@@ -187,9 +187,14 @@ class Store(private val ctx: Context) {
         return Progress(p.getOrNull(0)?.toIntOrNull() ?: 0, p.getOrNull(1)?.toIntOrNull() ?: 0)
     }
 
-    fun saveProgress(id: String, chapter: Int, sentence: Int) {
-        prefs.edit().putString("p_$id", "$chapter:$sentence").apply()
+    /** [char] is how far into the sentence the voice had got, so a resume does not repeat its first words. */
+    fun saveProgress(id: String, chapter: Int, sentence: Int, char: Int = 0) {
+        prefs.edit().putString("p_$id", "$chapter:$sentence:${char.coerceAtLeast(0)}").apply()
     }
+
+    /** The character offset inside the saved sentence, 0 when the position was saved before it was kept. */
+    fun savedChar(id: String): Int =
+        prefs.getString("p_$id", null)?.split(":")?.getOrNull(2)?.toIntOrNull()?.coerceAtLeast(0) ?: 0
 
     var lastDocId: String?
         get() = prefs.getString("last", null)

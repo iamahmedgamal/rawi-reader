@@ -673,3 +673,14 @@ own, and `stopAll` clears both because a timer he stopped is spent. 7 checks in 
 Still open on this path: nothing has run on a phone, so "kill the app during a two-minute timer, reopen, it
 must not read past the deadline" is the device test, not a fact yet.
 
+## 2026-12-05 15:12 - resume continues from the word, not the sentence start (0.1.19)
+
+Build: /downloads/rawi-0.1.19.apk, 24,898,205 bytes, versionCode 19.
+
+The position was saved per sentence, not per word, so a force-stop or a kill resumed at the first word of
+the sentence he had already half heard. `Store.saveProgress` now stores the character offset too
+(`chapter:sentence:char`, and `savedChar` reads it), `save()` writes the live offset from `onRange`, and
+`openDoc` restores it together with the sentence index so `SpeakRules.resumeOffset` turns it into a start
+offset. A position saved by an older build has no third field and reads as offset 0, which is the old
+behaviour rather than a wrong jump.
+
