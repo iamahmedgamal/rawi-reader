@@ -24,23 +24,49 @@ android {
             storeFile = file("keys/test.jks"); storePassword = "testpass123"; keyAlias = "test"; keyPassword = "testpass123"
         }
     }
+    // A test-only flag that can never be turned on for release: the build fails here, at configuration
+    // time, before anything is produced. A comment would not stop it; this does.
+    if (project.hasProperty("deviceTts") && gradle.startParameter.taskNames.any { it.contains("Release", true) }) {
+        error("deviceTts is a test-only flag: the phone's own TTS must never be in a release build")
+    }
+
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("test")
             // Shrunk even in test builds so the APK fits private sharing limits and CI tests what ships.
             isMinifyEnabled = true
             isShrinkResources = true
+            buildConfigField("boolean", "DEVICE_TTS", "false")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             testProguardFiles("proguard-rules.pro")
+        }
+        // A test-only variant that may use the phone's own TTS, which Ahmed ruled out for the product.
+        // The artifact says "test" in its name and the release variant refuses to configure with the flag on,
+        // so the device voice cannot reach a build that ships.
+        create("devicetts") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-test"  // the artifact says what it is
+            isMinifyEnabled = false
+            isShrinkResources = false
+            // the signing config comes from initWith(debug): the same throwaway key, so it installs over
+            // the debug build without an uninstall
+            matchingFallbacks += listOf("debug", "release")
+            buildConfigField("boolean", "DEVICE_TTS", "true")
+            // the file name says what it is: nobody should mistake this for a build for Ahmed
+            setProperty("archivesBaseName", "rawi-test-devicetts")
         }
         release {
             // Shrinking stays off by default so a plain release build is reproducible and fast; pass
             // -Pminify to produce the small build that goes to a phone by message (size matters there).
             isMinifyEnabled = project.hasProperty("minify")
             isShrinkResources = project.hasProperty("minify")
+            buildConfigField("boolean", "DEVICE_TTS", "false")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+    buildFeatures { buildConfig = true }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

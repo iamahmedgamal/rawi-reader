@@ -145,6 +145,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "reader:tts").apply { setReferenceCounted(false) }
         channel()
         startFg()
+        // The phone's own voice is temporary and test-only: Ahmed ruled it out for the product. A release
+        // build has DEVICE_TTS false and constructs no engine at all, so there is nothing to speak with
+        // until the bundled voice lands. The test variant sets it true and is named as a test build.
+        if (!com.iamahmedgamal.reader.BuildConfig.DEVICE_TTS) return
         // read with Google's engine when the phone has it: its Arabic voice is the one worth having, and
         // the system default on One UI is Samsung's
         tts = TextToSpeech(this, this, if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else null)
