@@ -37,6 +37,12 @@
     <string name="ocr_no_text">مفيش نص مقروء في الملف ده.</string>
     <string name="ocr_progress">قراءة الصفحات: %1$d من %2$d</string>
     <string name="ocr_waiting">جاري تجهيز الجزء ده من الكتاب…</string>
+    <string name="scan_kept">النسخة الممسوحة محفوظة: %1$s</string>
+    <string name="drop_scan">امسح النسخة الممسوحة وخلّي النص</string>
+    <string name="scan_big_title">النسخة الممسوحة واخدة مساحة كبيرة</string>
+    <string name="scan_big_body">نسخة \"%1$s\" الممسوحة حجمها %2$s. تقدر تمسح النسخة وتسيب النص: الكلام والفصول ومكانك في الكتاب هيفضلوا زي ما هما، بس صور الصفحات هي اللي هتروح.</string>
+    <string name="keep_scan">سيبها زي ما هي</string>
+    <string name="scan_dropped">النسخة الممسوحة اتمسحت. النص ومكانك في الكتاب زي ما هما.</string>
     <string name="update_title">تحديث جديد</string>
     <string name="update_body">فيه نسخة أحدث (%1$s). تحدّث دلوقتي؟</string>
     <string name="update_now">تحديث</string>

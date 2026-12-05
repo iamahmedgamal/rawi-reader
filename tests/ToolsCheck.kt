@@ -1,4 +1,5 @@
 import com.iamahmedgamal.reader.tools.TextTools
+import com.iamahmedgamal.reader.data.Sizes
 
 /** Pure Arabic text tools: tashkeel, letters, digits, number words, Hijri calendar. */
 var failed = 0
@@ -60,6 +61,16 @@ fun main() {
     ck("hijri round trip", hr == hrTotal, "$hr/$hrTotal")
     val today = TextTools.gregorianToHijri(2026, 12, 4)
     ck("dec 2026 is 1448", today.y == 1448, "$today")
+
+    // ---- scan size on the library row
+    ck("0 bytes reads as 0 KB", Sizes.text(0) == "0 KB", Sizes.text(0))
+    ck("a missing scan reads as 0 KB", Sizes.text(-1) == "0 KB", Sizes.text(-1))
+    ck("999 KB stays in KB", Sizes.text(1022976) == "999 KB", Sizes.text(1022976))
+    ck("just under a megabyte rounds up to 1024 KB", Sizes.text(1048575) == "1024 KB", Sizes.text(1048575))
+    ck("the 120-page scan reads as 5.3 MB", Sizes.text(5557452) == "5.3 MB", Sizes.text(5557452))
+    ck("exactly 10 MB loses the decimal", Sizes.text(10485760) == "10 MB", Sizes.text(10485760))
+    ck("87 MB reads as 87 MB", Sizes.text(91226112) == "87 MB", Sizes.text(91226112))
+    ck("a 645-page scan reads as about 28 MB", Sizes.text(29360128) == "28 MB", Sizes.text(29360128))
 
     println(if (failed == 0) "ALL PASS" else "$failed FAILED")
     if (failed > 0) kotlin.system.exitProcess(1)

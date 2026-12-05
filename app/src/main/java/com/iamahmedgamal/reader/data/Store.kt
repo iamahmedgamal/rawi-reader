@@ -134,9 +134,16 @@ class Store(private val ctx: Context) {
     /** "Delete the scan, keep the text": drops the PDF only, the chapters and word boxes stay. */
     fun dropScan(id: String): Boolean = runCatching { sourcePdf(id).delete() }.getOrDefault(false)
 
+    /**
+     * Whether the over-80 MB scan warning was already shown for this book. It is shown once, not on every
+     * visit to the library, and the delete button stays on the row afterwards so the choice is still there.
+     */
+    fun scanWarned(id: String): Boolean = prefs.getBoolean("sw_$id", false)
+    fun markScanWarned(id: String) { prefs.edit().putBoolean("sw_$id", true).apply() }
+
     fun delete(id: String) {
         File(dir, "$id.json").delete(); File(dir, "$id.meta").delete()
-        prefs.edit().remove("p_$id").remove("ocr_$id").remove("o_$id").remove("f_$id").apply()
+        prefs.edit().remove("p_$id").remove("ocr_$id").remove("o_$id").remove("f_$id").remove("sw_$id").apply()
         sourcePdf(id).delete()
     }
 

@@ -37,6 +37,12 @@
     <string name="ocr_no_text">No readable text was found in this file.</string>
     <string name="ocr_progress">Reading pages: %1$d of %2$d</string>
     <string name="ocr_waiting">Preparing this part of the book…</string>
+    <string name="scan_kept">Scan kept: %1$s</string>
+    <string name="drop_scan">Delete the scan, keep the text</string>
+    <string name="scan_big_title">This scan takes a lot of space</string>
+    <string name="scan_big_body">The scan of \"%1$s\" is %2$s. You can delete the scan and keep the text: the words, the chapters and your place stay, only the page images go.</string>
+    <string name="keep_scan">Keep it</string>
+    <string name="scan_dropped">Scan deleted. The text and your place in the book are untouched.</string>
     <string name="update_title">Update available</string>
     <string name="update_body">A newer version (%1$s) is ready. Update now?</string>
     <string name="update_now">Update</string>

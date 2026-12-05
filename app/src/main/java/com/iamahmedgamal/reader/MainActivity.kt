@@ -154,6 +154,9 @@ class MainActivity : ComponentActivity() {
         var dialog by remember { mutableStateOf<String?>(null) }
         var rep by remember { mutableStateOf<String?>(null) }
         var pendingDelete by remember { mutableStateOf<DocMeta?>(null) }
+        // the over-80 MB scan warning, shown once per book; the row keeps the button afterwards
+        var bigScan by remember { mutableStateOf<DocMeta?>(null) }
+        var notice by remember { mutableStateOf<String?>(null) }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) importUri(uri, null)
         }
@@ -164,6 +167,13 @@ class MainActivity : ComponentActivity() {
             confirmButton = { if (updateProgress < 0) TextButton({ startUpdate(u) }) { Text(stringResource(R.string.update_now)) } },
             dismissButton = { if (updateProgress < 0) TextButton({ update = null }) { Text(stringResource(R.string.update_later)) } }) }
         errorMsg?.let { m -> AlertDialog(onDismissRequest = { errorMsg = null }, confirmButton = { TextButton({ errorMsg = null }) { Text("OK") } }, text = { Text(m) }) }
+        // one look at the list for a book whose scan is over 80 MB and has not been warned about yet
+        LaunchedEffect(docs) {
+            if (bigScan == null) docs.firstOrNull {
+                val b = store.scanBytes(it.id)
+                b > 80L * 1024 * 1024 && !store.scanWarned(it.id)
+            }?.let { bigScan = it }
+        }
         if (screen == "reader") { ReaderScreen(); return }
         if (rep != null) AlertDialog(onDismissRequest = { rep = null },
             title = { Text(stringResource(R.string.replacements_title)) },
@@ -176,6 +186,18 @@ class MainActivity : ComponentActivity() {
             text = { Text(stringResource(R.string.delete_ask, d.title)) },
             confirmButton = { TextButton({ store.delete(d.id); docs = store.list(); pendingDelete = null }) { Text(stringResource(R.string.delete)) } },
             dismissButton = { TextButton({ pendingDelete = null }) { Text(stringResource(R.string.cancel)) } }) }
+        // a scan is never deleted silently: above 80 MB it is one warning, once, and the choice is his
+        bigScan?.let { d ->
+            val bytes = store.scanBytes(d.id)
+            AlertDialog(onDismissRequest = { store.markScanWarned(d.id); bigScan = null },
+                title = { Text(stringResource(R.string.scan_big_title)) },
+                text = { Text(stringResource(R.string.scan_big_body, d.title, com.iamahmedgamal.reader.data.Sizes.text(bytes))) },
+                confirmButton = { TextButton({
+                    store.dropScan(d.id); store.markScanWarned(d.id); docs = store.list(); bigScan = null
+                    notice = getString(R.string.scan_dropped)
+                }) { Text(stringResource(R.string.drop_scan)) } },
+                dismissButton = { TextButton({ store.markScanWarned(d.id); bigScan = null }) { Text(stringResource(R.string.keep_scan)) } }) }
+        notice?.let { m -> AlertDialog(onDismissRequest = { notice = null }, confirmButton = { TextButton({ notice = null }) { Text("OK") } }, text = { Text(m) }) }
         Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.library)) },
             actions = {
                 IconButton({ startActivity(Intent(this@MainActivity, com.iamahmedgamal.reader.tools.ToolsActivity::class.java)) }) { Icon(Icons.Default.Build, stringResource(R.string.tools_title)) }
@@ -199,13 +221,29 @@ class MainActivity : ComponentActivity() {
                 LazyColumn {
                     items(docs, key = { it.id }) { d ->
                         val p = store.progress(d.id)
-                        ListItem(
-                            headlineContent = { Text(d.title, maxLines = 2) },
-                            supportingContent = { Text(stringResource(R.string.chapter_of, p.chapter + 1, d.chapterCount)) },
-                            trailingContent = { IconButton({ pendingDelete = d }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } },
-                            modifier = Modifier.clickable { Reader.open(this@MainActivity, d.id, play = true); screen = "reader" }
-                        )
-                        HorizontalDivider()
+                        val scan = remember(d.id, docs) { store.scanBytes(d.id) }
+                        Column {
+                            ListItem(
+                                headlineContent = { Text(d.title, maxLines = 2) },
+                                supportingContent = {
+                                    Column {
+                                        Text(stringResource(R.string.chapter_of, p.chapter + 1, d.chapterCount))
+                                        // a scanned book keeps its PDF for the page view, so say what it costs
+                                        if (scan > 0) Text(stringResource(R.string.scan_kept, com.iamahmedgamal.reader.data.Sizes.text(scan)),
+                                            style = MaterialTheme.typography.labelSmall)
+                                    }
+                                },
+                                trailingContent = { IconButton({ pendingDelete = d }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } },
+                                modifier = Modifier.clickable { Reader.open(this@MainActivity, d.id, play = true); screen = "reader" }
+                            )
+                            if (scan > 80L * 1024 * 1024) TextButton({
+                                store.dropScan(d.id); docs = store.list()
+                                notice = getString(R.string.scan_dropped)
+                            }, Modifier.padding(start = 12.dp)) {
+                                Text(stringResource(R.string.drop_scan), style = MaterialTheme.typography.labelMedium)
+                            }
+                            HorizontalDivider()
+                        }
                     }
                 }
             }
@@ -263,7 +301,16 @@ class MainActivity : ComponentActivity() {
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(progress = { (st.sentIdx + 1f) / st.sentCount }, Modifier.fillMaxWidth())
                 }
-                if (st.playing && st.sentCount == 0) Text(stringResource(R.string.ocr_waiting), Modifier.padding(top = 12.dp))
+                // a scanned chapter that is still being read from the scan has nothing to speak yet: say
+                // what is happening and how far the reading has got, so the screen never looks stuck
+                if (st.preparing) {
+                    Text(stringResource(R.string.ocr_waiting), Modifier.padding(top = 12.dp), textAlign = TextAlign.Center)
+                    if (st.preparingTotal > 0) {
+                        LinearProgressIndicator(progress = { st.preparingDone.toFloat() / st.preparingTotal }, Modifier.fillMaxWidth().padding(top = 8.dp))
+                        Text(stringResource(R.string.ocr_progress, st.preparingDone, st.preparingTotal),
+                            Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
                 // One UI puts sideloaded apps to sleep and takes the foreground service with it; offer the
                 // system switch that keeps reading alive with the screen off, only while it is still on
                 val power = remember { getSystemService(android.os.PowerManager::class.java) }
