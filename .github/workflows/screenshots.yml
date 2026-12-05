@@ -38,6 +38,9 @@ jobs:
           gradle-version: 8.10.2
       - name: Apply the harness
         run: |
+          # the harness lives on the working branch, and the before job checks out an older commit
+          git fetch --depth 1 origin reconstruct/2026-12-04
+          git checkout FETCH_HEAD -- docs/harness
           git apply ${{ matrix.patch }}
           mkdir -p app/src/test/java/com/iamahmedgamal/reader
           cp docs/harness/ScreenShots.kt.txt app/src/test/java/com/iamahmedgamal/reader/ScreenShots.kt
