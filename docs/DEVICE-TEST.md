@@ -75,6 +75,43 @@ Pass = both modes stop where they say they will.
 
 Pass = the same sentence both times, not the start of the chapter.
 
+## 6. A chapter that is still being prepared, while paused
+
+- Import a big scanned book. Open it and press play, then press pause within the first few seconds.
+  Expect: the preparing line stays on screen with the page counter under it, moving, even though nothing
+  is being read. It must not disappear when you pause.
+- Wait until the counter reaches the end of the first part, then press play.
+  Expect: it starts reading that part without you touching anything else.
+- Open the chapter list while it is still preparing. Expect: the finished parts listed, and one row at the
+  end saying the next part is being read now, with the same counter. That row is not tappable.
+- Leave the reader, go to the library. Expect: the book's own row shows the progress bar and the counter,
+  not only the line at the top.
+
+Pass = nothing on screen looks frozen at any point, and the numbers agree with each other.
+
+## 7. The scan disappearing while the page view is open
+
+- Open a scanned book with the page view on. Expect: the page image with the sentence highlighted.
+- Delete the scan: library, the book's row, "delete the scan, keep the text", confirm. Reopen the book
+  with the page view on.
+  Expect: "the original page is not available, carry on from the text" and a "show text only" button,
+  not a blank white area. Press the button: the panel closes and reading continues.
+- Do the same with a book imported before scans were kept. Same expectation.
+
+Pass = no blank panel at any point, and reading still works after the scan is gone.
+
+## 8. The same actions under TalkBack, in Arabic
+
+- Turn TalkBack on with the phone in Arabic. Walk the library: every icon button must announce something
+  useful, including "paste text", which used to be a nameless icon.
+- Open the voice list and focus a favourite star twice: it must say "add to favourites" then
+  "remove from favourites", not the same word both times.
+- Trigger an error (import a file that is not a book). Expect the dialog's button to say "تمام", not "OK".
+- Empty the library. Expect a message that does not point at buttons that are not there.
+
+Pass = no control announces nothing, no English word inside the Arabic screens, and focus order follows the
+reading order in RTL.
+
 ## What to send back
 
 For anything that fails: the item number, what you saw instead, and the sentence on screen when it went
