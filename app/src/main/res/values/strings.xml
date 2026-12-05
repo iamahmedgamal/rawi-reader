@@ -132,7 +132,7 @@
     <string name="voice_foreign_note">Voices that are not Arabic cannot read Arabic text, and the reader will not use them for it.</string>
     <string name="voice_sample_text">This is a sample of the selected voice.</string>
     <string name="voice_fusha_name">Fusha</string>
-    <string name="voice_regional_name">Arabic (%1$s)</string>
+    <string name="voice_regional_name">Arabic, %1$s</string>
 
     <string name="voice_male">male voice</string>
     <string name="voice_female">female voice</string>

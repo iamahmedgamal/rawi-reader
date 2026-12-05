@@ -1279,3 +1279,20 @@ The button already opened the add sheet and the hint is untouched and verbatim: 
 One thing for main to settle, because it is the product's name and not mine to choose: `app_name` is «القارئ»
 while the copy, the repo and everything else call the app «راوي». The empty state now shows both names four
 lines apart, which is exactly the kind of thing a user notices on first launch.
+
+## 00:06 — picker: comma names and a preview of the real book
+
+`voice_regional_name` is «العربية، مصر» now, not «عربية (مصر)»: the label is a list of what the voice declares,
+so a comma reads as a list and parentheses read as a remark. English is «Arabic, Egypt».
+
+The preview reads the open book's first sentence (`store.lastDocId` → first non-blank chapter → first
+sentence), falling back to the sample string when no book is open. The only question a preview can answer is
+what this voice sounds like reading this text.
+
+The star only ever toggles a favourite (`store.favVoices`); picking a voice is the row tap, and neither the star
+nor the sort picks anything on its own — checked in `VoicePicker.kt`, no change needed.
+
+**Open, needs one line from main:** «كل الأصوات» behind the chip. The lane item says only voices that can read
+the open book should be behind it, but that chip exists so a phone with no Arabic voice can still be told what
+it has. Reading it as "hide voices that cannot read this book" removes the one path that tells him to install an
+Arabic voice, so I have left the filter alone until main says which of the two it means.

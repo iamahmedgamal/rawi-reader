@@ -132,7 +132,7 @@
     <string name="voice_foreign_note">الأصوات غير العربية لا تنطق النص العربي، والبرنامج لا يستخدمها فيه.</string>
     <string name="voice_sample_text">هذه قطعة من كتاب بصوت عربي.</string>
     <string name="voice_fusha_name">فصحى</string>
-    <string name="voice_regional_name">عربية (%1$s)</string>
+    <string name="voice_regional_name">العربية، %1$s</string>
 
     <string name="voice_male">صوت رجالي</string>
     <string name="voice_female">صوت نسائي</string>

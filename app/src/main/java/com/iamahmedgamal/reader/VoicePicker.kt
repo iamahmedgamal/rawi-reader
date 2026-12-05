@@ -88,7 +88,15 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
             chosen = chosen == v.name,
         )
     }
-    val sampleText = stringResource(R.string.voice_sample_text)
+    // The preview reads the book he has open, not a sentence about books: the only question a preview can
+    // answer is what this voice sounds like reading this text. No open book, and it falls back to the sample.
+    val sampleText = remember(store.lastDocId) {
+        store.lastDocId?.let { store.load(it) }?.chapters
+            ?.firstOrNull { it.text.isNotBlank() }
+            ?.let { c -> com.iamahmedgamal.reader.extract.Text.sentences(c.text).firstOrNull() }
+            ?.takeIf { it.isNotBlank() }
+            ?: ctx.getString(R.string.voice_sample_text)
+    }
 
     AlertDialog(
         onDismissRequest = dismiss,
