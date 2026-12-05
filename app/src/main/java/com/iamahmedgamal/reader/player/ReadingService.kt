@@ -448,6 +448,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             playing = playing, timerEndsAt = if (sleep.endOfChapter) -1L else System.currentTimeMillis().let { n -> sleep.remainingMs(n).let { r -> if (r > 0) n + r else 0L } }, rate = rate,
             voiceMissing = Reader.state.value.voiceMissing,
             voiceName = store.voice,
+            // a chapter that is still being read from the scan has nothing to speak yet: say so instead of
+            // looking stuck, and carry the page progress so the reader can show it
+            preparing = waitingForOcr,
+            preparingDone = if (waitingForOcr) com.iamahmedgamal.reader.extract.Ocr.progress.value.done else 0,
+            preparingTotal = if (waitingForOcr) com.iamahmedgamal.reader.extract.Ocr.progress.value.total else 0,
             page = pageFor(),
             word = wordIdx,
         )

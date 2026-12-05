@@ -27,6 +27,8 @@ only the PDF, keeps the chapters and the word boxes). What the UI lane is asked 
 scan size on the book row, and above 80 MB warn once and offer a "delete the scan, keep the text" button
 that calls `dropScan`. A scan is never deleted silently, and never deleted except with the book itself.
 
+**Preparing state, asked for by the engine lane (2026-12-05).** A scanned book's current chapter is empty until its 8 pages are read, so on a big book the reader can look stuck for the first half minute. `PlayState` now carries `preparing`, `preparingDone` and `preparingTotal`; what the screen shows while `preparing` is true, and the wording, are Dot's lane. The `ocr_waiting` string already in both strings files came from before the split: keep, reword or extend it as Dot sees fit.
+
 **Delivery for both lanes: patches only, never builds.** Nobody but the branch owner builds, packages or
 publishes an APK. That includes Dot: no Gradle, no signing, no releases. Send a patch against
 `reconstruct/2026-12-04` or a `collab/<topic>` branch, one purpose per commit.

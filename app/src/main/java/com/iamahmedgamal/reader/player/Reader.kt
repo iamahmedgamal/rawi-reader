@@ -24,6 +24,11 @@ data class PlayState(
     val word: Int = -1,
     /** The voice this install reads with, null while the system default is still in use. */
     val voiceName: String? = null,
+    /** True while this chapter is still being read from the scan: there is nothing to speak yet. */
+    val preparing: Boolean = false,
+    /** Pages done and pages total for the book being prepared, 0 when nothing is being prepared. */
+    val preparingDone: Int = 0,
+    val preparingTotal: Int = 0,
 )
 
 /** Shared state the UI observes. The service owns playback and writes here. */
