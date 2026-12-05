@@ -32,6 +32,11 @@ What the redesign changed, once it is in a build. Same rule as everywhere on thi
    word being spoken is in the terracotta, and the lower part of the screen is empty. A scanned book still
    shows its own page.
 
+7. **The chapter seam.** Let a chapter run to its end with the screen off.
+   Pass: the voice says «الفصل ٢» once before the new chapter's first sentence, the spoken sentence after it
+   is the chapter's first, the highlight and the saved position never show the seam as if it were text, and at
+   the end of the book it says «خلصت الكتاب» and the shelf shows «خلصته» with «إعادة من البداية».
+
 6. **The progress line.** In the reader, look at the top.
    Pass: a thin line above the chapter title that fills from the right as the reading advances. It is not
    down by the play button any more.

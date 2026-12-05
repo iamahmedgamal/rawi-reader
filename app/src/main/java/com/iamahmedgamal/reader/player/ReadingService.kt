@@ -520,8 +520,22 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         queuedIdx = from + 1
     }
 
+    /** A line that is not in the book, said once before the next chapter: the seam, not a fake sentence. */
+    private var seam: String? = null
+
     private fun speakCurrent() {
         if (waitingForOcr) { publish(); main.removeCallbacks(ocrPoll); main.postDelayed(ocrPoll, 3000); return }
+        // a chapter boundary is the one place a sound is the right signal: the screen is off and the voice
+        // changes subject. It is said once, it is not part of the text, and it never reaches the position
+        seam?.let { line ->
+            seam = null
+            val e = tts
+            if (e != null && playing) {
+                e.speak(line, TextToSpeech.QUEUE_FLUSH, null, "$gen:seam")
+                armWatch("$gen:seam", line.length, false)
+                return
+            }
+        }
         val s = when (val step = SpeakRules.step(sIdx, sentences.size)) {
             SpeakStep.ChapterEnd -> { advanceChapter(); return }
             is SpeakStep.Sentence -> sentences[step.index]
@@ -602,6 +616,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun onUtteranceDone(id: String) {
+        if (id.endsWith(":seam")) {
+            clearWatch()
+            if (playing) speakCurrent()
+            return
+        }
         if (id == "probe") {
             val bytes = probeFile?.length() ?: 0L
             probeState = VoiceGuard.afterProbe(probeState, bytes)
@@ -645,6 +664,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             loadChapter(chIdx + 1, 0)
             // the end-of-chapter timer has done its job: leave it in the saved state and the next launch
             // would restore a timer he already used and stop him again at the next chapter
+            seam = getString(R.string.chapter_seam, chIdx + 1)
             if (stop) { store.timerEndChapter = -1; pauseNow() } else if (playing) speakCurrent()
         }
         else {
@@ -652,7 +672,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             // place he got to, and it was the only thing that happened: no word, no mark. Stop where he
             // is, keep the place, and mark the book finished so the library can offer to start again.
             store.setFinished(d.id, true)
-            pauseNow()
+            seam = getString(R.string.chapter_seam_end)
+            if (playing) speakCurrent() else pauseNow()
             publish()
         }
     }

@@ -145,6 +145,8 @@
     <string name="lib_last_read">Last read</string>
     <string name="clamp_moved_chapter">Your place changed because the file was updated. We took you back to the start of the chapter.</string>
     <string name="clamp_moved_sentence">Your place changed because the page got shorter. We took you back to the start of its first sentence.</string>
+    <string name="chapter_seam">Chapter %1$d</string>
+    <string name="chapter_seam_end">The end of the book</string>
     <string name="lib_finished">Finished</string>
     <string name="lib_start_over">Start over</string>
     <string name="lib_status_new">not started yet</string>
