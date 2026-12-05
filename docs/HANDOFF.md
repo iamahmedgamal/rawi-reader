@@ -318,23 +318,23 @@ The two-lane split is over. Dot does design, ideas and independent review only: 
 - Playback review pass 2 (no device): `ReadingService` now pauses when headphones are unplugged (`ACTION_AUDIO_BECOMING_NOISY`, receiver registered not-exported and unregistered in `onDestroy`), so the book does not start reading out loud on a bus; and a `START_STICKY` restart with no intent and no document loaded calls `stopSelf()` instead of leaving an idle notification in the shade forever.
 - Playback review pass (no device): two device-only bugs fixed in `ReadingService`. (1) With `queueAhead` the next sentence starts speaking before the engine reports the previous one done, so the word highlight was pointing into the sentence that had already been read; `onStart` now adopts the utterance that is actually speaking. (2) A phone call (`AUDIOFOCUS_LOSS_TRANSIENT`) paused playback but kept the partial wake lock held for up to six hours; it is released on the loss and re-acquired on `AUDIOFOCUS_GAIN`. Checked and already correct: manifest has `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK`, `POST_NOTIFICATIONS`, the service declares `foregroundServiceType="mediaPlayback"`, `MediaButtonReceiver` is registered, the notification channel is `IMPORTANCE_LOW` with prev/play/next, `POST_NOTIFICATIONS` is requested on 13+, and `setLanguage` reports `LANG_MISSING_DATA`/`LANG_NOT_SUPPORTED` into `voiceMissing`.
 
-## Open defects from the first real device run (2026-12-05, S26 Ultra, Android 17)
+## Defects from the first real device run (2026-12-05, S26 Ultra, Android 17)
 
-1. **Pause/resume appears to restart.** Two causes, both in `player/ReadingService.kt`:
-   (a) the OCR poll at lines 84-90 calls `loadChapter(chIdx, 0)` every 3 s while a chapter is still
-   empty, so a scanned book jumps back to the first sentence of the chapter and then starts speaking it
-   by itself when the OCR lands. Fix: pass `sIdx` instead of `0` and keep the position.
-   (b) resume is per sentence, not per word: pause does not record the character offset inside the
-   sentence, so `speakCurrent` re-speaks the sentence from its first character. Fix: keep the last
-   `onRange` character offset and speak the remainder from the next word boundary, with `spokenFrom`
-   added when mapping the highlight, plus a pure helper (e.g. `Resume.remainder(text, offset)`) and a
-   harness check so the offset maths is testable without a device.
-2. **The voice is bad.** The build uses the phone's default system TTS engine and its default Arabic
-   voice (on One UI that is Samsung's). `VoicePicker.kt` lists the engine's voices and stores the chosen
-   name, but a fresh install has none. Online voice is off (Worker URL empty in `RemoteConfig`), and no
-   on-device neural engine is bundled (`speechEngine` is null). Options to verify before choosing:
-   Google Speech Services ar-XA (free, 0 MB), Piper Arabic Kareem ar_JO medium (MIT, ~60-75 MB),
-   sherpa-onnx VITS Arabic (Apache-2.0, same size class). Coqui XTTS v2 is out (non-commercial, ~1.8 GB).
+Both are closed. This section used to describe them as open, and a wrong list sends the next run chasing
+ghosts, so it now says what the code actually does.
+
+1. **Pause/resume appeared to restart: FIXED in 0.1.5.** Two causes, both in `player/ReadingService.kt`.
+   (a) the OCR poll reloaded the chapter at sentence 0 every 3 s while the chapter was still empty; it now
+   passes `sIdx` (`loadChapter(chIdx, sIdx)`). (b) resume was per sentence, not per word; `onRange` now keeps
+   the character offset (`lastChar`), `SpeakRules.resumeOffset` turns it into a start offset, `spokenFrom`
+   carries it into the highlight mapping, and `player/Resume.kt` holds the word-boundary maths with harness
+   checks. Unverified on a phone: whether the resume lands on the word he actually heard.
+2. **The voice is bad: DECIDED, not a code defect.** Phase one reads with the phone's own TTS engine. A
+   bundled voice was tried (Piper kareem-medium) and rejected on his ear three times, and the Nabra model is
+   out because it cannot pronounce ض ط ص ظ and has no slot for them. 0.1.11 to 0.1.16 make the system-voice
+   path honest: readable voice names, a sample before choosing, a plain sentence when the phone has no Arabic
+   voice at all with the install path next to it, and no engine id anywhere. The online voice is still off
+   (`voiceWorkerUrl` empty in `RemoteConfig`) and `speechEngine` is still null.
 
 ## Import quality pass (2026-12-05, later)
 
@@ -619,4 +619,23 @@ NOT BUILT YET: the Kotlin compiles (`:app:compileReleaseKotlin` green for vcode 
 still running when the run ended, so `/downloads/rawi-0.1.16.apk` does not exist and nothing is committed
 under that version. 0.1.15 stays the build to install. Next run: `./tools/build-apk.sh 16`, commit, and only
 publish if the behaviour change is worth a release.
+
+## 2026-12-05 14:19 - 0.1.16: system voices only, and an honest empty state
+
+Build: /downloads/rawi-0.1.16.apk, 24,898,205 bytes, versionCode 16.
+
+Two changes on top of 0.1.15, both about the same thing: the reader reads with the phone's own voices and
+says so when the phone has none.
+
+1. The picker's empty state. "لا يوجد صوت مطابق" was the right sentence for a search that found nothing and
+   the wrong one for a phone with no Arabic voice at all. With the Arabic filter on and nothing found, the
+   picker now says that no Arabic voice is installed, in plain words, and puts the phone's voice-install
+   settings one tap away.
+2. The reading screen can speak the selected voice without starting the book (`VoiceSample.kt`, one control
+   above the voice line, its own throwaway engine, so it never interrupts playback or moves the position).
+
+There is no bundled voice in this build and none in the picker: the picker has only ever listed
+`TextToSpeech.voices` from the phone's engine, and `speechEngine` is null in the service. The parent's
+"remove our voice from the picker" needed no code change; what was left of the Piper lane is
+`PiperModel.SAMPLE_RATE`, a constant `WordTimings` uses, not a selectable voice.
 

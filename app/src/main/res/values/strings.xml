@@ -156,4 +156,5 @@
     <string name="pick_voice_here">Pick an Arabic voice</string>
     <string name="hear_voice">Hear this voice</string>
     <string name="sample_failed">Cannot play the voice right now</string>
+    <string name="voice_no_arabic">No Arabic voice is installed on this phone. Install one in the phone voice settings, then come back here.</string>
 </resources>

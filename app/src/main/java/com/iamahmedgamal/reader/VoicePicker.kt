@@ -1,6 +1,7 @@
 package com.iamahmedgamal.reader
 
 import android.content.Context
+import android.content.Intent
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
 import androidx.compose.foundation.clickable
@@ -84,7 +85,17 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                     Text(stringResource(if (failed) R.string.voice_engine_failed else R.string.voice_loading),
                         Modifier.padding(8.dp))
                 } else if (shown.isEmpty()) {
-                    Text(stringResource(R.string.voice_none), Modifier.padding(8.dp))
+                    // "no voices match" is the right sentence for a search that found nothing, and the
+                    // wrong one for a phone that has no Arabic voice at all: that is a state he can act
+                    // on, and the act is installing one, so the sentence says it and the button goes there
+                    if (lang == "ar") {
+                        Text(stringResource(R.string.voice_no_arabic), Modifier.padding(8.dp))
+                        TextButton({
+                            runCatching { ctx.startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
+                        }, Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.open_tts)) }
+                    } else {
+                        Text(stringResource(R.string.voice_none), Modifier.padding(8.dp))
+                    }
                 }
                 LazyColumn(Modifier.weight(1f, fill = false)) {
                     item {
