@@ -1,4 +1,5 @@
 import com.iamahmedgamal.reader.PagePane
+import com.iamahmedgamal.reader.PageRender
 import com.iamahmedgamal.reader.PagePaneState
 import com.iamahmedgamal.reader.ReaderNotice
 
@@ -33,6 +34,19 @@ fun main() {
     ck("no preparing block once the engine says the chapter is ready", !ReaderNotice.showPreparing(preparing = false, playing = true, sentCount = 40))
     ck("mutation guard: paused never hides a preparing chapter",
         (0..5).none { !ReaderNotice.showPreparing(preparing = true, playing = false, sentCount = it) })
+
+    // the page render runs on its own thread now: a finished render must not draw a page he has left
+    ck("the page on screen with a bitmap is not rendered again", !PageRender.needed(index = 4, shown = 4, requested = -1, hasBitmap = true))
+    ck("the page on screen with no bitmap is rendered", PageRender.needed(index = 4, shown = 4, requested = -1, hasBitmap = false))
+    ck("a page already being rendered is not queued twice", !PageRender.needed(index = 5, shown = 4, requested = 5, hasBitmap = true))
+    ck("a new page while another renders is requested", PageRender.needed(index = 6, shown = 4, requested = 5, hasBitmap = true))
+    ck("a finished render from the current request is kept", PageRender.keep(finishedGen = 7, currentGen = 7, hasRenderer = true))
+    ck("a render superseded by a newer page is dropped", !PageRender.keep(finishedGen = 6, currentGen = 7, hasRenderer = true))
+    ck("a render finished after the reader closed is dropped", !PageRender.keep(finishedGen = 7, currentGen = 7, hasRenderer = false))
+    ck("mutation guard: no superseded generation is ever kept",
+        (1..20).none { PageRender.keep(finishedGen = it, currentGen = it + 1, hasRenderer = true) })
+    ck("mutation guard: no closed view ever keeps a render",
+        (0..20).none { PageRender.keep(finishedGen = it, currentGen = it, hasRenderer = false) })
 
     println(if (failed == 0) "ALL PASS" else "$failed FAILED")
     if (failed > 0) kotlin.system.exitProcess(1)

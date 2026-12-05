@@ -5,6 +5,52 @@ every reader feature below is compile-checked and logic-tested only. This page i
 closing that gap. Nine items, about fifteen minutes, and each one says exactly what "pass" looks like. Written against
 builds 0.1.12 to 0.1.15; the numbers in brackets name the build that added the thing being checked.
 
+## The one sitting for 0.1.22 (do these six, in this order)
+
+You already have 0.1.22 on the phone (versionCode 22). This list is what to check on that build, in one
+sitting, about six minutes. Everything further down the page is the longer reference for when something
+fails; you do not need it to run these.
+
+Two fixes are **not** in this build and are not on this list: the speed control keeping its place, and the
+sleep timer's short choices (one and five minutes). They are in the tree and come with the next build.
+
+1. **No update prompt.**
+   Tap the Rawi icon. Then press back and tap it again, twice more.
+   Pass: no "update available" dialog on any of the three launches, and nothing downloads by itself.
+
+2. **Reading with the screen off.**
+   Open a book, press play, wait ten seconds, press Home, then lock the screen. Wait two minutes.
+   Pass: it is still reading when you unlock, and the notification shows the chapter and the sentence
+   with previous, play/pause, next and stop. If it went silent, check Settings, Apps, Rawi, Battery,
+   Unrestricted, and note whether it was already set.
+
+3. **Interruptions.**
+   While it reads, pull the headphones out. Then start it again and take a call (or play something in
+   another app).
+   Pass: it pauses at once on the unplug, and pauses for the call and carries on by itself at the same
+   sentence when the call ends.
+
+4. **Stopping where it says.**
+   Open the timer from the reading screen and choose the end-of-chapter option. Let the chapter finish.
+   Pass: it stops at the first sentence of the next chapter, and the timer reads as off afterwards
+   (open the timer again: nothing should still be armed).
+
+5. **Coming back to the same place.**
+   a. While it reads, press pause, put the phone down for a full minute, press play.
+      Pass: it carries on inside the same sentence, near the word it stopped at, not at the start of the
+      sentence and not near its end. (If it jumps to the last words of the sentence, say so: that tells us
+      his phone's voice does not report its position, and the fix for it is already in the tree.)
+   b. Settings, Apps, Rawi, Force stop. Open the app, open the same book, press play.
+      Pass: the same sentence it was on.
+
+6. **The page itself.**
+   Open a 300 dpi scanned book with the page view on and swipe through ten pages quickly.
+   Pass: no crash, no blank page, and the text is sharp enough to read.
+
+What to send back: the item number and what happened instead, one line each. If all six pass, one line
+saying so is enough. The thing I most want to know is item 5a, because it decides whether the next build
+needs the position estimate at all.
+
 ## Before you start (One UI)
 
 One UI puts sideloaded apps to sleep and takes the playback service down with them. Set Rawi to
