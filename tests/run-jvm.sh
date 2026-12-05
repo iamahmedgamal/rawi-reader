@@ -6,7 +6,8 @@
 # it is built, and every suite names its own file set here rather than in anyone's memory.
 #
 # Runs the JVM harnesses that need no Android, with the exact file set each one needs.
-# A full run is about two minutes on the build box: eleven suites, each compiled from source.
+# A full run is about two minutes on the build box: eleven suites, each compiled from source. To run a
+# subset, name the labels: SUITES=phaseone,speakrules ./tests/run-jvm.sh
 # The file sets live here because guessing them costs a compile per guess, and a suite nobody can
 # rebuild is a suite that rots. Suites that need Android (SessionCheck, ImportCheck, TestMain) are
 # listed at the bottom with what they are missing, so the gap is visible rather than forgotten.
@@ -36,6 +37,8 @@ JSOUP=$(find "${HOME}/.gradle" -name "jsoup-*.jar" 2>/dev/null | head -1)
 
 run() { # run <suite class> <label> <files...>
   local cls=$1 label=$2; shift 2
+  # SUITES=phaseone,speakrules runs just those; the default runs everything
+  case ",${SUITES:-all}," in *,all,*|*,"$label",*) ;; *) return;; esac
   local jar="$OUT/$label.jar"
   # a stale jar from an earlier run will happily print ALL PASS for a suite that no longer compiles,
   # which is how a green line can be a lie: always build into a fresh file
