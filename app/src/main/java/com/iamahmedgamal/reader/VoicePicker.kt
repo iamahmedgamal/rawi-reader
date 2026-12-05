@@ -20,6 +20,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.iamahmedgamal.reader.data.Store
+import com.iamahmedgamal.reader.ui.VoicePickerBody
+import com.iamahmedgamal.reader.ui.VoiceRow
 
 /**
  * Picks the system TTS voice. The engine's own voice list is the truth: names differ per phone and
@@ -68,100 +70,61 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
         }.sortedWith(compareByDescending<Voice> { it.name in favs }.thenBy { it.locale.toLanguageTag() })
     }
 
+    // the list body is a pure composable so the harness can render it; this is the engine and the store
+    // around it, and the only thing it decides is which voice a row stands for
+    val rows = remember(voices, query, lang, favs, chosen) {
+        shown.map { v ->
+            VoiceRow(
+                name = v.name,
+                label = readableLabel(v.locale.toLanguageTag(), v.locale.displayName),
+                detail = com.iamahmedgamal.reader.player.VoiceLabel.detail(
+                    v.features,
+                    stringResource(R.string.voice_male),
+                    stringResource(R.string.voice_female)),
+                quality = v.quality,
+                foreign = com.iamahmedgamal.reader.player.VoiceLabel.kind(v.locale.toLanguageTag()) ==
+                    com.iamahmedgamal.reader.player.VoiceLabel.Kind.OTHER,
+                fav = v.name in favs,
+                chosen = chosen == v.name,
+            )
+        }
+    }
+    val sampleText = stringResource(R.string.voice_sample_text)
+    val byName = remember(shown) { shown.associateBy { it.name } }
+
     AlertDialog(
         onDismissRequest = dismiss,
         confirmButton = { TextButton(dismiss) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(R.string.voice_title)) },
         text = {
-            Column(Modifier.heightIn(max = 520.dp)) {
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.voice_search)) }, singleLine = true)
-                Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("ar" to R.string.voice_arabic, "en" to R.string.voice_english, "all" to R.string.voice_all).forEach { (tag, label) ->
-                        FilterChip(selected = lang == tag, onClick = { lang = tag }, label = { Text(stringResource(label)) })
-                    }
-                }
-                if (!ready) {
-                    Text(stringResource(if (failed) R.string.voice_engine_failed else R.string.voice_loading),
-                        Modifier.padding(8.dp))
-                } else if (shown.isEmpty()) {
-                    // "no voices match" is the right sentence for a search that found nothing, and the
-                    // wrong one for a phone that has no Arabic voice at all: that is a state he can act
-                    // on, and the act is installing one, so the sentence says it and the button goes there
-                    if (lang == "ar") {
-                        Text(stringResource(R.string.voice_no_arabic), Modifier.padding(8.dp))
-                        TextButton({
-                            runCatching { ctx.startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
-                        }, Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.open_tts)) }
-                    } else {
-                        Text(stringResource(R.string.voice_none), Modifier.padding(8.dp))
-                    }
-                }
-                LazyColumn(Modifier.weight(1f, fill = false)) {
-                    item {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.voice_default)) },
-                            trailingContent = {
-                                if (chosen == null) Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary)
-                            },
-                            modifier = Modifier.clickable { store.voice = null; chosen = null; dismiss() }
-                        )
-                        HorizontalDivider()
-                    }
-                    items(shown, key = { it.name }) { v ->
-                        val fav = v.name in favs
-                        val label = readableLabel(v.locale.toLanguageTag(), v.locale.displayName)
-                        val detail = com.iamahmedgamal.reader.player.VoiceLabel.detail(
-                            v.features,
-                            stringResource(R.string.voice_male),
-                            stringResource(R.string.voice_female))
-                        val sampleText = stringResource(R.string.voice_sample_text)
-                        ListItem(
-                            headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            supportingContent = {
-                                val bits = mutableListOf<String>()
-                                if (detail.isNotBlank()) bits += detail
-                                bits += stringResource(R.string.voice_quality, v.quality)
-                                if (com.iamahmedgamal.reader.player.VoiceLabel.kind(v.locale.toLanguageTag()) ==
-                                    com.iamahmedgamal.reader.player.VoiceLabel.Kind.OTHER)
-                                    bits += stringResource(R.string.voice_foreign_note)
-                                Text(bits.joinToString(" · "), maxLines = 2)
-                            },
-                            leadingContent = {
-                                IconButton({
-                                    favs = if (fav) favs - v.name else favs + v.name
-                                    store.favVoices = favs
-                                }) { Icon(if (fav) Icons.Default.Star else Icons.Default.StarBorder,
-                                    stringResource(if (fav) R.string.fav_remove else R.string.fav_add)) }
-                            },
-                            trailingContent = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (chosen == v.name) Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary)
-                                    IconButton({ preview(engine, v, sampleText) }) {
-                                        Icon(Icons.Default.PlayArrow, stringResource(R.string.voice_sample))
-                                    }
-                                }
-                            },
-                            colors = ListItemDefaults.colors(
-                                containerColor = if (chosen == v.name) MaterialTheme.colorScheme.primaryContainer
-                                else androidx.compose.ui.graphics.Color.Transparent),
-                            modifier = Modifier.clickable {
-                                // the temporary engine here never spoke a word; the service owns playback,
-                                // so tell it to pick the new voice up instead of setting a language on a throwaway
-                                store.voice = v.name; chosen = v.name
-                                com.iamahmedgamal.reader.player.Reader.send(ctx, com.iamahmedgamal.reader.player.Reader.ACTION_VOICE)
-                                dismiss()
-                            }
-                        )
-                        HorizontalDivider()
-                    }
-                }
-                Text(stringResource(R.string.voice_note), style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(top = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                Text(stringResource(R.string.voice_foreign_note), style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(top = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
-        }
+            VoicePickerBody(
+                rows = rows,
+                query = query,
+                onQuery = { query = it },
+                lang = lang,
+                onLang = { lang = it },
+                ready = ready,
+                failed = failed,
+                defaultChosen = chosen == null,
+                onDismiss = dismiss,
+                onDefault = { store.voice = null; chosen = null; dismiss() },
+                onFav = { name ->
+                    favs = if (name in favs) favs - name else favs + name
+                    store.favVoices = favs
+                },
+                onPick = { name ->
+                    // the temporary engine here never spoke a word; the service owns playback, so tell it
+                    // to pick the new voice up instead of setting a language on a throwaway
+                    store.voice = name; chosen = name
+                    com.iamahmedgamal.reader.player.Reader.send(
+                        ctx, com.iamahmedgamal.reader.player.Reader.ACTION_VOICE)
+                    dismiss()
+                },
+                onPreview = { name -> byName[name]?.let { preview(engine, it, sampleText) } },
+                onOpenTts = { runCatching { ctx.startActivity(Intent("com.android.settings.TTS_SETTINGS")) } },
+                modifier = Modifier.heightIn(max = 520.dp),
+            )
+        },
     )
 }
 
@@ -185,9 +148,10 @@ private fun readableLabel(tag: String, localeDisplayName: String): String {
 }
 
 /** Says one short sentence in the voice being considered, on the picker's own throwaway engine. */
-private fun preview(engine: android.speech.tts.TextToSpeech?, v: android.speech.tts.Voice, sample: String) {
+private fun preview(engine: android.speech.tts.TextToSpeech?, row: VoiceRow, sample: String) {
     runCatching {
         engine ?: return
+        val v = engine.voices?.firstOrNull { it.name == row.name } ?: return
         engine.setVoice(v)
         engine.setLanguage(v.locale)
         engine.speak(sample, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "preview")
