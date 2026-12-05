@@ -365,7 +365,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val e = piper ?: return false
         if (e.state != PiperEngine.State.READY) return false
         if (Text.arabicRatio(sentence) <= 0.3) return false
-        val full = com.iamahmedgamal.reader.data.Replacements.apply(this, sentence).let { spoken(it) }
+        // a sentence with a Latin word or a link is not given to the model whole: it would say nothing
+        // for those parts. Numbers are fine, they are written as Arabic words first.
+        val replaced = com.iamahmedgamal.reader.data.Replacements.apply(this, sentence)
+        if (!SpeechRoute.onDeviceOnly(replaced)) return false
+        val full = SpeechRoute.onDeviceText(replaced)
         val from = SpeakRules.resumeOffset(full, curSentence == sIdx, lastChar)
         val spokenPart = if (from > 0) full.substring(from) else full
         // rendered ahead while the previous sentence played, or rendered earlier and still here

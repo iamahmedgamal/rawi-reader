@@ -58,6 +58,21 @@ fun main() {
     ck("the sentence's own number is still spoken as words",
         both.any { it.voice == Voice.ON_DEVICE && it.text.contains("ألف") })
 
+    // what the service asks before handing a sentence to the model at all
+    ck("plain Arabic may go to the model whole", SpeechRoute.onDeviceOnly(ar))
+    ck("a sentence with an English word may not", SpeechRoute.onDeviceOnly("نسخة PDF من الكتاب").not())
+    ck("a sentence with a link may not", SpeechRoute.onDeviceOnly("زر example.com الآن").not())
+    ck("a sentence with a number may, because the number is words by then",
+        SpeechRoute.onDeviceOnly("عام 1996 كان"))
+    ck("the text handed to the model has no digits",
+        SpeechRoute.onDeviceText("عام 1996 كان").none { it.isDigit() })
+    ck("the text handed to the model keeps every Arabic word", run {
+        val t = SpeechRoute.onDeviceText("عام 1996 كان")
+        t.contains("عام") && t.contains("كان") && t.contains("ألف")
+    })
+    ck("an English word never reaches the model's text",
+        SpeechRoute.onDeviceText("نسخة PDF").contains("PDF").not())
+
     println(if (failed == 0) "ALL PASS" else "FAILED $failed")
     if (failed != 0) kotlin.system.exitProcess(1)
 }

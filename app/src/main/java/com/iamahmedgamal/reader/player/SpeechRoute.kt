@@ -74,6 +74,18 @@ object SpeechRoute {
         return out
     }
 
+    /**
+     * True when this text can be read by the on-device voice alone. Anything else (a Latin word, a link)
+     * means the sentence is not handed to the model whole: the model would say nothing for those parts,
+     * and silence inside a sentence is the failure this app exists to avoid.
+     */
+    fun onDeviceOnly(text: String): Boolean =
+        split(text, onDeviceReady = true).let { runs -> runs.isNotEmpty() && runs.all { it.voice == Voice.ON_DEVICE } }
+
+    /** The text the on-device voice should be given, with numbers already written as words. */
+    fun onDeviceText(text: String): String =
+        split(text, onDeviceReady = true).filter { it.voice == Voice.ON_DEVICE }.joinToString(" ") { it.text }
+
     private enum class Kind { NONE, ARABIC, LATIN, LINK }
 
     private fun voiceFor(kind: Kind, onDeviceReady: Boolean): Voice = when (kind) {
