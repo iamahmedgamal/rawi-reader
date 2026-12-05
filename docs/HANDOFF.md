@@ -352,3 +352,16 @@ mutation check.
 
 Still owed: the same measurement on a real EPUB or Word file of Ahmed's (needs the file in
 /downloads), and the device items in docs/DEVICE-TEST.md, which need the APK on his phone.
+
+## Delivery and the new reading surface (2026-12-05, 11:00)
+
+0.1.4 (versionCode 4) was built from tip 652e0ce, all 11 suites green, and delivered by Google Drive
+link at Ahmed's request, shared anyone-with-link, because he asked for Drive and not GitHub for this:
+https://drive.google.com/file/d/17EEnpeBWXx2USMr7MXfS0SLbmONdkt4k/view
+
+He now wants the reading surface to be the rendered page itself with a marker moving over the spoken
+word, not floating text. Nothing was built for that yet (parent's instruction). What exists already:
+PageView renders a PDF page with PdfRenderer and draws word rectangles from the stored OCR boxes
+(PageAlign.Word / PageBoxes), and MainActivity shows it above the sentence text. The change is
+arrangement, not new dependencies: no new library and no added APK size. The open question is EPUB
+and Word, which have no page image and would need our own pagination.
