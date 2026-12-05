@@ -1506,3 +1506,23 @@ now happens only when a caller asks for it (`fix(raw, forceReverse = true)`), wh
 **Unreadable pages are skipped, not spoken**: `Importer.fromPdf` drops a page that `looksUnreadable` and throws
 "this PDF has no readable text" when nothing readable is left. `phaseone`, `session`, `import` and
 `compileReleaseKotlin` still pass.
+
+## 01:44 — release packaging requirement (durable), and what a machine without a phone can prove
+
+### To package a release APK somewhere else
+- Machine: about 4 GB of RAM to finish, 8 GB to be comfortable, and 2 cores so it is not an hour. This box has
+  2 GB and one core, and the OOM killer takes the Gradle daemon at `mergeExtDexRelease`; R8 (`-Pminify`) dies the
+  same way. Disk is not a constraint (492 GB free here).
+- Toolchain: JDK 17, Android SDK platform 35 with build-tools 35, Gradle 8.10.2.
+- Command: `gradle :app:assembleRelease` with **no** `-Pminify`. Output: `app/build/outputs/apk/release/*.apk`,
+  unsigned; sign it with `app/keys/test.jks` (storePassword and keyPassword `testpass123`, alias `test`).
+- Nothing in the project needs changing for that to work: the same commit compiles and dexes here.
+
+### The test APK, verified without a phone
+- `rawi-test-devicetts-878e66d-arm64.apk` (21,626,901 bytes): package `com.iamahmedgamal.reader.test`,
+  versionName `0.1.0-test`, versionCode 1, minSdk 24, targetSdk 35, label «القارئ», launcher `MainActivity`,
+  arm64-v8a only, signed with the throwaway key, `BuildConfig.DEVICE_TTS = true`.
+- `ReaderPipelineCheck` (Robolectric) runs the app's own path on a real Arabic PDF: extract 1,778 characters,
+  chapterize to 1 chapter of 1,774, split to 16 Arabic sentences, no presentation forms in any of them.
+- What only a phone can prove, and is still unproven: that the file installs, that the launcher opens, that an
+  Android TTS engine exists and speaks Arabic, that sound comes out, and that a page renders on screen.
