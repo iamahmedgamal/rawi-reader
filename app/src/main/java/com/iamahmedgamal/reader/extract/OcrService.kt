@@ -69,7 +69,14 @@ class OcrService : Service() {
                                     raw.add(ArabicFix.fix(Text.clean(own)))
                                     store.saveBoxes(id, p + 1, emptyList()) // a text page has no boxes to highlight
                                 } else {
-                                    val pr = engine.pageAndWords(r, p)
+                                    // one page that cannot be read must not take the whole book down with it:
+                                    // keep what is already read, stop at this page, and say which page it was
+                                    val pr = try { engine.pageAndWords(r, p) } catch (e: Throwable) {
+                                        store.setOcrNote(id, p + 1)
+                                        store.setOcrNext(id, p)
+                                        getSystemService(NotificationManager::class.java).cancel(2)
+                                        return@use
+                                    }
                                     raw.add(pr.text)
                                     store.saveBoxes(id, p + 1, pr.words) // for the page view
                                 }

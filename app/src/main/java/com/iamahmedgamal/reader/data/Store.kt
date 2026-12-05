@@ -186,6 +186,11 @@ class Store(private val ctx: Context) {
         prefs.edit().apply { if (note.isNullOrBlank()) remove("cn_$id") else putString("cn_$id", note) }.apply()
     }
 
+    /** The page reading stopped at, kept so the screen can say which page and offer to carry on from it. */
+    fun ocrNote(id: String): Int? = prefs.getInt("on_$id", -1).takeIf { it > 0 }
+    fun setOcrNote(id: String, page: Int) { prefs.edit().putInt("on_$id", page).apply() }
+    fun clearOcrNote(id: String) { prefs.edit().remove("on_$id").apply() }
+
     /** The book has been read to its end. Separate from the position, so reopening does not rewind it. */
     fun finished(id: String): Boolean = prefs.getBoolean("fin_$id", false)
     fun setFinished(id: String, done: Boolean) { prefs.edit().putBoolean("fin_$id", done).apply() }

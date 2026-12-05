@@ -252,7 +252,10 @@ class MainActivity : ComponentActivity() {
                             position = com.iamahmedgamal.reader.ui.LibraryView.positionOf(store.savedPage(d.id), p.chapter),
                             scanDone = if (ocrNow.docId == d.id) ocrNow.done else 0,
                             scanTotal = if (ocrNow.docId == d.id) ocrNow.total else 0,
-                            note = store.clampNote(d.id),
+                            // the page-reading stop is the more urgent line: it is the reason the book is
+                            // still being prepared, so it wins over a moved place
+                            note = store.ocrNote(d.id)?.let { getString(R.string.ocr_stopped, it) }
+                                ?: store.clampNote(d.id),
                             finished = store.finished(d.id),
                         )
                     }

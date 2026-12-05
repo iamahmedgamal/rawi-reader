@@ -46,6 +46,10 @@ class ScreenShots {
         LibRow("a2", "مقدمة ابن خلدون", LibraryView.Kind.EPUB, LibraryView.Status.NEW, "", 0, 0),
         LibRow("a3", "حكايات مصرية", LibraryView.Kind.PDF, LibraryView.Status.SCANNING, "p12", 3, 20),
         LibRow("a4", "رسائل إلى ابنتي", LibraryView.Kind.TEXT, LibraryView.Status.NEW, "", 0, 0),
+        // the two new states, so a frame can show them: a place that had to move, and a book read to its end
+        LibRow("a5", "حكايات مصرية", LibraryView.Kind.PDF, LibraryView.Status.READING, "p42", 0, 0,
+            note = "القراءة وقفت عند الصفحة ٤٢. تكمل من هنا؟"),
+        LibRow("a6", "الأيام", LibraryView.Kind.PDF, LibraryView.Status.READING, "c3", 0, 0, finished = true),
     )
 
     @Composable

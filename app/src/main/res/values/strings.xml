@@ -147,6 +147,7 @@
     <string name="clamp_moved_sentence">Your place changed because the page got shorter. We took you back to the start of its first sentence.</string>
     <string name="chapter_seam">Chapter %1$d</string>
     <string name="chapter_seam_end">The end of the book</string>
+    <string name="ocr_stopped">Page reading stopped at page %1$d. Carry on from there?</string>
     <string name="lib_finished">Finished</string>
     <string name="lib_start_over">Start over</string>
     <string name="lib_status_new">not started yet</string>
