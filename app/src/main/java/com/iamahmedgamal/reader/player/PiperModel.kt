@@ -43,5 +43,6 @@ object PiperModel {
  * not an error.
  */
 interface Phonemiser {
-    fun ids(text: String): IntArray
+    /** int64 ids, because that is the tensor type the model takes. */
+    fun ids(text: String): LongArray
 }

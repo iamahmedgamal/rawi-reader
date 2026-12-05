@@ -1,5 +1,7 @@
 import com.iamahmedgamal.reader.player.PhonemeIds
 import com.iamahmedgamal.reader.player.PiperModel
+import com.iamahmedgamal.reader.player.PiperPhonemiser
+import com.iamahmedgamal.reader.voice.ArabicG2P
 import java.io.File
 import java.nio.file.Files
 
@@ -61,6 +63,28 @@ fun main() {
         PhonemeIds.of("a", mapOf("a" to intArrayOf(5, 6))).toList() == listOf(1L, 0L, 5L, 0L))
     ck("ids are int64 as the model expects",
         PhonemeIds.of("a", map).let { it.size == 4 })
+
+    // ---- the real phonemiser, against the real map shape ----
+    val real = PiperPhonemiser(map)
+    val sentence = "أيام مع الباشا"
+    val spoken = real.ids(sentence)
+    ck("a real Arabic sentence produces ids", spoken.size > 2, "${spoken.size} ids")
+    ck("the sequence still opens with BOS and PAD", spoken.take(2).toList() == listOf(1L, 0L))
+    ck("every id after the header is a PAD or a symbol the map knows",
+        spoken.drop(2).all { it == 0L || it in setOf(5L, 7L, 3L, 9L) })
+    ck("the same sentence twice gives the same ids", real.ids(sentence).toList() == spoken.toList())
+    ck("IPA from the voice lane is what is being mapped",
+        ArabicG2P.phonemize(sentence).isNotEmpty())
+    ck("digits produce nothing, which is why numbers are worded first",
+        real.silent("1996"))
+    ck("Latin produces nothing, which is why it goes to another engine",
+        real.silent("PDF"))
+    // measured, not assumed: a link is not silent, it leaves its punctuation behind (": ."), so the
+    // reader has to recognise a link by its shape and replace it with a spoken marker
+    ck("a link leaves only punctuation behind, no speech",
+        ArabicG2P.phonemize("https://example.com/x").trim() == ": .")
+    ck("Arabic-Indic digits produce nothing too, not just ASCII ones", real.silent("٣٤"))
+    ck("Arabic is never silent", real.silent(sentence).not())
 
     base.deleteRecursively()
     println(if (failed == 0) "ALL PASS" else "FAILED $failed")

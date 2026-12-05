@@ -61,7 +61,8 @@ run BidiCheckKt bidi \
   "$SRC/ui/Titles.kt" "$SRC/ui/LangTag.kt" tests/BidiCheck.kt
 
 run PiperCheckKt piper \
-  "$SRC/player/PiperModel.kt" "$SRC/player/PhonemeIds.kt" tests/PiperCheck.kt
+  "$SRC/player/PiperModel.kt" "$SRC/player/PhonemeIds.kt" "$SRC/player/PiperPhonemiser.kt" \
+  "$SRC/voice/ArabicG2P.kt" tests/PiperCheck.kt
 
 if [ -n "$JSOUP" ]; then
   p1=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$')
