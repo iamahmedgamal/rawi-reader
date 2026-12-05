@@ -1440,3 +1440,29 @@ owner" is unproven. If the phone uses another address, share to that address spe
 
 `assembleRelease` is left where it stands by the parent's decision: release compiles and dexes on this box and cannot be
 packaged here (2 GB RAM, 1 core; the daemon is killed at mergeExtDexRelease, and R8 the same way).
+
+## 01:38 — Arabic text out of a real PDF: the normalisation is in the extract path
+
+The voice lane's finding, and it is the app's problem too: raw extraction of a real Arabic PDF hands back
+presentation forms (U+FE70-FEFF, U+FB50-FDFF), Farsi letters where Arabic has ه and ي, punctuation at the *start*
+of a line, and quote marks the wrong way round. Unfixed, sentence and quote splitting break and the voice reads
+the wrong letters.
+
+`extract/ArabicFix.kt` now does the whole job, and it is called where PDF text enters the app
+(`tools/PdfTools.kt:105` for the reading screen, `extract/Importer.kt:110` for imports, `extract/OcrService.kt:69`):
+1. NFKC folds presentation forms back to letters.
+2. A letter map folds the Farsi/Urdu variants: ک ڪ → ك, ی ے ۓ → ي, ہ ۀ ۂ ە ھ → ه, ۃ → ة, ٱ → ا.
+3. Line breaks repaired: a line that opens with ، ؛ ؟ ! : . , gives that punctuation to the end of the line above
+   (or to its own end when it is the first line).
+4. Quote marks turned around when a line opens with a closing quote (» ” ’), left alone when it opens with an opener.
+5. Visual-order files still get the per-line reversal, with Latin/digit runs re-reversed so they read correctly.
+
+**Evidence** (`tests/ArabicFixCheck.kt`, suite `arabicfix`, 16 checks, 0 failed): the fixture
+`tests/fixtures/ar-broken-raw.txt` is the raw text layer of a PDF built from real Arabic prose by a generator that
+stores Arabic as presentation forms in visual order - 674 presentation-form characters in 6 lines, 5 of the 6 opening
+with punctuation, quotes reversed. After `fix`: 0 presentation forms, 0 Farsi variants, 0 lines opening with
+punctuation, quotes the right way round, 100% of Arabic letters kept, second pass changes nothing, clean text
+untouched. `phaseone`, `session`, `import` and `compileReleaseKotlin` all still pass.
+
+**Not verified here**: the app's own PdfBox-Android extractor on a device. Its resource loading is Android-only, so
+the JVM harness cannot run it; what is proven is that the function called at that seam cleans the real messy text.

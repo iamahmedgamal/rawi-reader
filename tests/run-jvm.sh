@@ -78,6 +78,9 @@ run NotificationTextCheckKt notiftext \
 run VoiceLabelCheckKt voicelabel \
   "$SRC/player/VoiceLabel.kt" tests/VoiceLabelCheck.kt
 
+run ArabicFixCheckKt arabicfix \
+  "$SRC/extract/ArabicFix.kt" "$SRC/extract/Text.kt" "$SRC/data/Doc.kt" tests/ArabicFixCheck.kt
+
 run ArabicTextPrepCheckKt textprep \
   "$SRC/voice/ArabicTextPrep.kt" tests/ArabicTextPrepCheck.kt
 
