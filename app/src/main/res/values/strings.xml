@@ -42,6 +42,8 @@
     <string name="scan_big_title">This scan takes a lot of space</string>
     <string name="scan_big_body">The scan of \"%1$s\" is %2$s. You can delete the scan and keep the text: the words, the chapters and your place stay, only the page images go.</string>
     <string name="keep_scan">Keep it</string>
+    <string name="chapter_reading_now">Being read now</string>
+    <string name="chapter_not_read_yet">Not read yet</string>
     <string name="intro_title">Welcome to Rawi</string>
     <string name="intro_import_title">Bring your own books</string>
     <string name="intro_import">Import a PDF, an EPUB, a Word file or plain text. A book that already has text inside it is ready the moment it lands in the library.</string>

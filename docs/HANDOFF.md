@@ -262,6 +262,7 @@ Started 2026-12-04 night (lane G). What exists so far, all local and tested:
   36k-word list; on a 3-page scanned PDF in Chrome the running header was gone from all three
   cleaned pages and every body line kept. OCR output can be copied or saved as .txt.
 
+- Chapter list while a scan is still being read (2026-12-05, owner lane): the list used to end at the last finished chapter with no word about the rest, so it read as a bug. It now ends with one row for the part after the last finished one: its page range, "Being read now" with the same page counter the reader and the library show and a small spinner while the OCR is on that book, or "Not read yet" when the reader is queued. The row is not clickable, because that part has nothing to speak yet. Also in this pass: the library row of the book being read carries its own progress bar and page counter, the first-run screen no longer names any voice engine, and the half-minute figure is stated for a big scanned book with the counter doing the reassuring.
 ## Never seen on a screen (read this before the next build goes to him)
 Nothing in this repo has run on a phone or an emulator from this build box. Everything below is compile-checked and logic-tested only, so when the voice is settled and the next build goes out, these are the first things to look at, in this order:
 1. The library row: the book title, "Chapter n of m", and the new "Scan kept: 5.3 MB" line under it. Check it does not crowd the row or push the delete button off, and that it reads correctly in Arabic (RTL) and at 200 % font scale.

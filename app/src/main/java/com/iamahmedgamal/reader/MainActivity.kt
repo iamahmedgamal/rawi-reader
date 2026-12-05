@@ -319,6 +319,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     fun ReaderScreen() {
         val st by Reader.state.collectAsStateWithLifecycle()
+        val ocr by com.iamahmedgamal.reader.extract.Ocr.progress.collectAsStateWithLifecycle()
         var chapters by remember { mutableStateOf(false) }
         var timer by remember { mutableStateOf(false) }
         var voice by remember { mutableStateOf(false) }
@@ -424,13 +425,40 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        if (chapters) AlertDialog(onDismissRequest = { chapters = false }, confirmButton = {},
-            title = { Text(stringResource(R.string.chapters)) },
-            text = { LazyColumn { items(st.chapterTitles.indices.toList()) { i ->
-                ListItem(headlineContent = { Text(st.chapterTitles[i], maxLines = 2) },
-                    colors = ListItemDefaults.colors(containerColor = if (i == st.chapterIdx) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent),
-                    modifier = Modifier.clickable { chapters = false; Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", i) } })
-            } } })
+        if (chapters) {
+            val docId = st.docId
+            // the page the scan has been read up to, so the list can show the part after the last finished
+            // one as a real row instead of ending silently
+            val next = remember(chapters, docId, ocr.done) { docId?.let { store.ocrNext(it) } }
+            val running = docId != null && ocr.docId == docId && ocr.total > 0
+            AlertDialog(onDismissRequest = { chapters = false }, confirmButton = {},
+                title = { Text(stringResource(R.string.chapters)) },
+                text = { LazyColumn {
+                    items(st.chapterTitles.indices.toList()) { i ->
+                        ListItem(headlineContent = { Text(st.chapterTitles[i], maxLines = 2) },
+                            colors = ListItemDefaults.colors(containerColor = if (i == st.chapterIdx) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent),
+                            modifier = Modifier.clickable { chapters = false; Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", i) } })
+                    }
+                    // one row for the part being read now, with the same page counter the reader and the
+                    // library show, so the list tells one story and does not look like it stops for no reason
+                    if (next != null) item {
+                        val last = if (ocr.total > 0) minOf(next + 8, ocr.total) else next + 8
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.pages_range, next + 1, last), maxLines = 1) },
+                            supportingContent = {
+                                Column {
+                                    Text(stringResource(if (running) R.string.chapter_reading_now else R.string.chapter_not_read_yet),
+                                        style = MaterialTheme.typography.labelMedium)
+                                    if (running) Text(stringResource(R.string.ocr_progress, ocr.done, ocr.total),
+                                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                }
+                            },
+                            trailingContent = if (running) ({ CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) }) else null,
+                            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
+                        )
+                    }
+                } })
+        }
         if (voice) VoicePicker(this@MainActivity, store) { voice = false }
         if (timer) AlertDialog(onDismissRequest = { timer = false }, confirmButton = {},
             title = { Text(stringResource(R.string.sleep_timer)) },
