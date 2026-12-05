@@ -986,4 +986,6 @@ listed at the end of it so the next pass does not redo this one.
 "The phone's default voice" with a bare apostrophe. AAPT needs `\'` in a values string, and the apostrophe
 only fails at resource compile - not in the Kotlin compile and not in `copy-check.py`, which both passed.
 Fixed in the commit after it. The lesson joins the earlier one: the suites compile a subset, so anything that
-touches resources is only proved by a real build, which on this box means the runner.
+touches resources is only proved by a real build, which on this box means the runner. A fast local check
+exists and is now the habit: `/tmp/dl/sdk/build-tools/35.0.0/aapt2 compile app/src/main/res/values/strings.xml -o /tmp/v.zip`
+(and the same for `values-ar`) catches exactly this class of failure in under a second.
