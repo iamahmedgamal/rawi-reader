@@ -41,6 +41,11 @@ object WordHighlight {
         if (wordIndex >= 0) {
             val at = PageAlign.boxForWord(sentence, wordIndex, pageWords)
             if (at != null) return listOf(pageWords[at])
+            // The marker never disappears mid-sentence. Where the voice has a word the page has no box
+            // for - a word OCR lost - the nearest earlier box is held and the reading carries on. This
+            // is a decision Ahmed sees on the page, so it is written here and in the design note.
+            val held = hold(sentence, pageWords, wordIndex)
+            if (held != null) return listOf(pageWords[held])
         }
         return PageAlign.boxesForSentence(sentence, pageWords).map { pageWords[it] }
     }
@@ -58,5 +63,14 @@ object WordHighlight {
         val prev = page - 1
         val there = pick(sentence, load(prev), wordIndex)
         return if (there.isNotEmpty()) prev to there else page to here
+    }
+
+    /** The box to hold when the spoken word has none of its own: the nearest earlier word, then the next. */
+    fun hold(sentence: String, pageWords: List<PageAlign.Word>, wordIndex: Int): Int? {
+        var i = wordIndex - 1
+        while (i >= 0) { PageAlign.boxForWord(sentence, i, pageWords)?.let { return it }; i-- }
+        var j = wordIndex + 1
+        while (j <= wordIndex + 40) { PageAlign.boxForWord(sentence, j, pageWords)?.let { return it }; j++ }
+        return null
     }
 }

@@ -1,0 +1,43 @@
+import com.iamahmedgamal.reader.extract.PageAlign
+import com.iamahmedgamal.reader.pager.PageLayout
+import com.iamahmedgamal.reader.player.WordHighlight
+
+var bad = 0
+fun ck(name: String, c: Boolean, extra: String = "") { if (c) println("PASS $name $extra") else { println("FAIL $name $extra"); bad++ } }
+
+fun main() {
+    val measure: (String) -> Float = { s -> s.length * 10f }
+    val spec = PageLayout.Spec(columnWidth = 300f, lineHeight = 40f, linesPerPage = 10, rtl = true)
+    val text = (1..60).joinToString(" ") { "كلمة$it" }
+    val pages = PageLayout.paginate(text, spec, measure)
+
+    ck("no word is lost", pages.flatMap { it.lines }.flatMap { it.words }.map { it.text } == text.split(" "))
+    ck("lines fit the column", pages.all { p -> p.lines.all { l -> l.words.maxOfOrNull { it.right } ?: 0 <= 300 } })
+    ck("rtl line starts at the right edge", pages[0].lines[0].words.first().right == 300, "${pages[0].lines[0].words.first()}")
+    ck("page numbers count from one", pages.map { it.number } == pages.indices.map { it + 1 })
+    ck("a page holds at most its lines", pages.all { it.lines.size <= 10 })
+    ck("long text makes more than one page", pages.size > 1, "${pages.size}")
+    ck("boxes sit inside their line", pages.all { p -> p.lines.all { l -> l.words.all { it.top == l.top.toInt() && it.bottom == l.bottom.toInt() } } })
+    ck("page of a sentence", PageLayout.pageOf(pages, pages[1].lines[0].text) == 2, "${PageLayout.pageOf(pages, pages[1].lines[0].text)}")
+    ck("unknown sentence is page zero", PageLayout.pageOf(pages, "نص ليس في الصفحات") == 0)
+
+    val ltr = PageLayout.paginate("hello world this is a line of latin text", PageLayout.Spec(200f, 20f, 5, false), measure)
+    ck("ltr line starts at the left edge", ltr[0].lines[0].words.first().left == 0)
+
+    val wide = PageLayout.paginate("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bb", PageLayout.Spec(100f, 20f, 5, false), measure)
+    ck("an over-wide word still appears", wide.flatMap { it.lines }.flatMap { it.words }.any { it.text.startsWith("aaa") })
+
+    ck("empty text has no pages", PageLayout.paginate("   ", spec, measure).isEmpty())
+    ck("rtl detection", PageLayout.isRtl("هذا نص عربي") && !PageLayout.isRtl("this is latin"))
+
+    // the marker holds the nearest box when the spoken word has none: OCR loses words on a scan
+    val words = listOf(PageAlign.Word("واحد", 0, 0, 50, 20), PageAlign.Word("ثلاثة", 60, 0, 110, 20))
+    val sentence = "واحد اثنين ثلاثة"
+    ck("marker holds the previous box", WordHighlight.hold(sentence, words, 1) == 0)
+    ck("marker paints the held box", WordHighlight.pick(sentence, words, 1).map { it.text } == listOf("واحد"))
+    ck("marker uses its own box when it has one", WordHighlight.pick(sentence, words, 2).map { it.text } == listOf("ثلاثة"))
+    ck("nothing to hold before the first box", WordHighlight.hold("أ ب", listOf(PageAlign.Word("ب", 5, 0, 15, 20)), 0) == 0)
+
+    println(if (bad == 0) "ALL PASS" else "$bad FAILED")
+    if (bad > 0) kotlin.system.exitProcess(1)
+}

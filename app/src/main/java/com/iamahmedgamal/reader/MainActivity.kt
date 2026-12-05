@@ -329,7 +329,6 @@ class MainActivity : ComponentActivity() {
         var chapters by remember { mutableStateOf(false) }
         var timer by remember { mutableStateOf(false) }
         var voice by remember { mutableStateOf(false) }
-        var pageView by remember { mutableStateOf(false) }
         androidx.activity.compose.BackHandler { screen = "library"; docs = store.list() }
         Scaffold(topBar = {
             TopAppBar(
@@ -339,7 +338,6 @@ class MainActivity : ComponentActivity() {
                     IconButton({ chapters = true }) { Icon(Icons.Default.List, stringResource(R.string.chapters)) }
                     IconButton({ timer = true }) { Icon(Icons.Default.Bedtime, stringResource(R.string.sleep_timer)) }
                     IconButton({ voice = true }) { Icon(Icons.Default.RecordVoiceOver, stringResource(R.string.voice_title)) }
-                    IconButton({ pageView = !pageView }) { Icon(Icons.Default.PictureAsPdf, stringResource(R.string.page_view)) }
                 })
         }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -378,35 +376,30 @@ class MainActivity : ComponentActivity() {
                     Text(stringResource(R.string.no_voice), color = MaterialTheme.colorScheme.error)
                     TextButton({ startActivity(Intent("com.android.settings.TTS_SETTINGS")) }) { Text(stringResource(R.string.open_tts)) }
                 }
-                if (pageView) {
-                    // the page number being known is not the same as the scan being there: a book imported
-                    // before scans were kept, or one whose scan he deleted, has a page number and no file
-                    val pane = com.iamahmedgamal.reader.PagePane.state(st.page, st.docId?.let { store.sourcePdf(it).isFile } == true)
-                    if (pane == com.iamahmedgamal.reader.PagePaneState.NO_FILE) {
-                        Text(stringResource(R.string.page_gone), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
-                        TextButton({ pageView = false }) { Text(stringResource(R.string.text_only)) }
-                    }
-                    if (pane == com.iamahmedgamal.reader.PagePaneState.SHOW) {
-                        val shown = remember(st.docId, st.page, st.word, st.sentence) {
-                            val id = st.docId
-                            if (id == null) st.page to emptyList()
-                            else com.iamahmedgamal.reader.player.WordHighlight.locate(st.sentence, st.word, st.page) { p -> store.boxes(id, p) }
-                        }
-                        androidx.compose.ui.viewinterop.AndroidView(
-                            factory = { c -> PageView(c) },
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(vertical = 6.dp),
-                            update = { v ->
-                                v.open(st.docId?.let { store.sourcePdf(it) })
-                                v.showPage(shown.first)
-                                v.setHighlight(shown.second.map { android.graphics.Rect(it.left, it.top, it.right, it.bottom) })
-                            })
-                    }
-                    if (pane == com.iamahmedgamal.reader.PagePaneState.NO_PAGE_YET) {
-                        Text(stringResource(R.string.page_none), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
-                    }
+                // The page is the reading surface. A scan shows the page itself with the marker on the
+                // word being read; a book with no page image (EPUB, Word, a PDF with real text) is laid
+                // out as pages of our own, with the same marker. The floating sentence is gone: what is
+                // on screen is the page, because that is what he asked to look at.
+                val chapterText = remember(st.docId, st.chapterIdx) {
+                    st.docId?.let { id -> store.load(id)?.chapters?.getOrNull(st.chapterIdx)?.text.orEmpty() }.orEmpty()
                 }
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(st.sentence, fontSize = 22.sp, lineHeight = 36.sp, textAlign = TextAlign.Center, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
+                val hasScan = remember(st.docId, st.page) { st.docId?.let { store.sourcePdf(it).isFile } == true }
+                if (hasScan && st.page > 0) {
+                    val shown = remember(st.docId, st.page, st.word, st.sentence) {
+                        val id = st.docId
+                        if (id == null) st.page to emptyList<com.iamahmedgamal.reader.extract.PageAlign.Word>()
+                        else com.iamahmedgamal.reader.player.WordHighlight.locate(st.sentence, st.word, st.page) { p -> store.boxes(id, p) }
+                    }
+                    androidx.compose.ui.viewinterop.AndroidView(
+                        factory = { c -> PageView(c) },
+                        modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp),
+                        update = { v ->
+                            v.open(st.docId?.let { store.sourcePdf(it) })
+                            v.showPage(shown.first)
+                            v.setHighlight(shown.second.map { android.graphics.Rect(it.left, it.top, it.right, it.bottom) })
+                        })
+                } else {
+                    TextPageSurface(chapterText, st.sentence, st.word, Modifier.weight(1f).fillMaxWidth())
                 }
                 if (st.timerEndsAt < 0) Text(stringResource(R.string.timer_end_chapter), style = MaterialTheme.typography.labelMedium)
                 if (st.timerEndsAt > 0) {
