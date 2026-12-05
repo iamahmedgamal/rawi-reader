@@ -61,6 +61,8 @@ class MainActivity : ComponentActivity() {
     private var themeMode by mutableStateOf(0)
     private var update by mutableStateOf<com.iamahmedgamal.reader.data.Updater.Info?>(null)
     private var updateProgress by mutableStateOf(-1)
+    // a failed download is a state of the same dialog, not a second dialog with a stack trace in it
+    private var updateFailed by mutableStateOf(false)
     // the reading keeps the phone awake through a notification, so a refused permission is not fatal but
     // it does cost him the stop button outside the app: say so once, in one line, instead of swallowing it
     private var notifBlocked by mutableStateOf(false)
@@ -165,7 +167,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { com.iamahmedgamal.reader.data.Updater.download(this@MainActivity, u) { updateProgress = it } }
                 .onSuccess { f -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { updateProgress = -1; update = null; com.iamahmedgamal.reader.data.Updater.install(this@MainActivity, f) } }
-                .onFailure { updateProgress = -1; update = null; errorMsg = getString(R.string.update_failed, it.message ?: "?") }
+                // keep the dialog open on the sentence and the action: the exception's own text is not
+                // something a person can act on, and closing the dialog leaves him with nothing to press
+                .onFailure { updateProgress = -1; updateFailed = true }
         }
     }
 
@@ -186,8 +190,13 @@ class MainActivity : ComponentActivity() {
         val ocr by com.iamahmedgamal.reader.extract.Ocr.progress.collectAsStateWithLifecycle()
         update?.let { u -> AlertDialog(onDismissRequest = { if (updateProgress < 0) update = null },
             title = { Text(stringResource(R.string.update_title)) },
-            text = { Text(if (updateProgress >= 0) stringResource(R.string.update_downloading, updateProgress) else stringResource(R.string.update_body, u.versionName) + if (u.notes.isNotBlank()) "\n\n" + u.notes else "") },
-            confirmButton = { if (updateProgress < 0) TextButton({ startUpdate(u) }) { Text(stringResource(R.string.update_now)) } },
+            text = { Text(when {
+                updateFailed -> stringResource(R.string.update_failed_plain)
+                updateProgress >= 0 -> stringResource(R.string.update_downloading, updateProgress)
+                else -> stringResource(R.string.update_body, u.versionName) + if (u.notes.isNotBlank()) "\n\n" + u.notes else ""
+            }) },
+            confirmButton = { if (updateProgress < 0) TextButton({ updateFailed = false; startUpdate(u) }) {
+                Text(stringResource(if (updateFailed) R.string.update_retry else R.string.update_now)) } },
             dismissButton = { if (updateProgress < 0) TextButton({
                 // remember the version he said not to bother him about, not just this dialog
                 store.skippedUpdate = u.versionCode
@@ -255,6 +264,8 @@ class MainActivity : ComponentActivity() {
                             // the page-reading stop is the more urgent line: it is the reason the book is
                             // still being prepared, so it wins over a moved place
                             note = store.ocrNote(d.id)?.let { getString(R.string.ocr_stopped, it) }
+                                ?: store.clampNote(d.id),
+                            cellNote = store.ocrNote(d.id)?.let { getString(R.string.ocr_stopped_short, it) }
                                 ?: store.clampNote(d.id),
                             finished = store.finished(d.id),
                         )

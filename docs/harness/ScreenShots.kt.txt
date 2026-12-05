@@ -48,7 +48,8 @@ class ScreenShots {
         LibRow("a4", "رسائل إلى ابنتي", LibraryView.Kind.TEXT, LibraryView.Status.NEW, "", 0, 0),
         // the two new states, so a frame can show them: a place that had to move, and a book read to its end
         LibRow("a5", "زقاق المدق", LibraryView.Kind.PDF, LibraryView.Status.READING, "p42", 0, 0,
-            note = "القراءة وقفت عند الصفحة ٤٢. تكمل من هنا؟"),
+            note = "القراءة وقفت عند الصفحة ٤٢. تكمل من هنا؟",
+            cellNote = "القراءة وقفت عند الصفحة ٤٢"),
         LibRow("a6", "بين القصرين", LibraryView.Kind.PDF, LibraryView.Status.READING, "c3", 0, 0, finished = true),
     )
 

@@ -44,6 +44,11 @@ data class LibRow(
     val scanTotal: Int,
     /** One line about a place that had to move, shown once; null when nothing moved. */
     val note: String? = null,
+    /**
+     * The same fact as a statement, for the shelf cell. A question with no button under it reads as a bug,
+     * and the cell is where most books will show this line first.
+     */
+    val cellNote: String? = note,
     /** He read it to the end. The position is kept, so the action offers a new start rather than a rewind. */
     val finished: Boolean = false,
 )
@@ -121,7 +126,7 @@ private fun BookCell(r: LibRow, onOpen: () -> Unit, onDelete: () -> Unit, onDrop
         // a note is a sentence, not a label: one line clipped it mid-word, so the state line gets two when
         // there is something to say and stays one line for the short states
         Text(cellState(r), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = if (r.note != null) 2 else 1)
+            maxLines = if (r.cellNote != null) 2 else 1)
     }
 }
 
@@ -130,7 +135,7 @@ private fun BookCell(r: LibRow, onOpen: () -> Unit, onDelete: () -> Unit, onDrop
 private fun cellState(r: LibRow): String = when {
     // the note is the reason the book is where it is, so it is the state: a shelf cell has no room for a
     // second line, and a note that only the resume card shows is a note most books never show
-    r.note != null -> r.note
+    r.cellNote != null -> r.cellNote
     r.finished -> stringResource(R.string.lib_finished)
     r.status == LibraryView.Status.SCANNING -> stringResource(R.string.lib_status_scanning)
     r.position.startsWith("p") -> stringResource(R.string.lib_page, r.position.drop(1).toIntOrNull() ?: 0)

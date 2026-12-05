@@ -60,6 +60,8 @@
     <string name="update_body">فيه نسخة أحدث (%1$s). تحدث دلوقتي؟</string>
     <string name="update_now">تحديث</string>
     <string name="update_later">بعدين</string>
+    <string name="update_failed_plain">التحديث مكنش ناجح. تجرب تاني؟</string>
+    <string name="update_retry">جرب تاني</string>
     <string name="update_failed">التحديث مكنش ناجح: %1$s</string>
     <string name="update_downloading">بينزل… %1$d%%</string>
     <string name="replacements_title">استبدالات النطق</string>
@@ -147,6 +149,7 @@
     <string name="clamp_moved_sentence">مكانك اتغير لأن الصفحة اتقصرت، رجعناك لأول جملة فيها</string>
     <string name="chapter_seam">الفصل %1$d</string>
     <string name="chapter_seam_end">خلصت الكتاب</string>
+    <string name="ocr_stopped_short">القراءة وقفت عند الصفحة %1$d</string>
     <string name="ocr_stopped">القراءة وقفت عند الصفحة %1$d. تكمل من هنا؟</string>
     <string name="lib_finished">خلصته</string>
     <string name="lib_start_over">إعادة من البداية</string>
