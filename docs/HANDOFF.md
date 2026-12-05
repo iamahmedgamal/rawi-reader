@@ -574,3 +574,25 @@ Unverified without a phone: every pixel of both states, the bottom action block 
 last-read card at 320 dp, and whether the card plus rows scroll as one list on a small screen. No pixels were
 seen.
 
+## 2026-12-05 13:32 - the picker cannot print an engine string, in any state (0.1.14)
+
+Build: /downloads/rawi-0.1.14.apk, 24,898,205 bytes, versionCode 14.
+
+The acceptance test is now "no engine string in any state", and one state was still wrong: when the phone's
+TTS engine failed to initialise, `ready` stayed false for ever and the screen said "loading" in a loop. A
+person reads that as a hang, and it is exactly the state where the old build had surfaced a raw engine name.
+The init callback now records the failure (`failed`), and the screen says in plain words that the phone's
+voices are not reachable right now and that reading will use the default voice. Nothing else changed in the
+picker.
+
+States, and what each says now:
+- loading: one line, no id.
+- engine failed to start: one line saying so, and that the default voice will read.
+- no Arabic voice installed: `voice_none`, plus the picker's own note.
+- an English voice chosen: the guard sentence sits inside that voice's own row and the reader refuses Arabic
+  text with `voice_not_arabic`; sampling an English voice is allowed, which is what the spec asked for.
+- a voice that dies mid-sentence: the service's `onError` path keeps the position and re-picks; the screen
+  keeps the readable name it already published, never the id.
+
+Copy check green at 153 keys in both files. Suites copy, ui, libview, voicelabel, voiceguard pass.
+

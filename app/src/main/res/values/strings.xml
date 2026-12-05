@@ -152,4 +152,5 @@
     <string name="kind_docx">Word</string>
     <string name="kind_text">Text</string>
     <string name="kind_link">Link</string>
+    <string name="voice_engine_failed">The voices on this phone are not reachable right now. Reading will use the default voice.</string>
 </resources>

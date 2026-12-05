@@ -31,6 +31,9 @@ import com.iamahmedgamal.reader.data.Store
 fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
     var engine by remember { mutableStateOf<TextToSpeech?>(null) }
     var ready by remember { mutableStateOf(false) }
+    // an engine that never initialises must not leave the screen saying "loading" for ever: that is a
+    // state a person reads as a hang, and it is the one place a raw engine string used to surface
+    var failed by remember { mutableStateOf(false) }
     var voices by remember { mutableStateOf<List<Voice>>(emptyList()) }
     var query by remember { mutableStateOf("") }
     var lang by remember { mutableStateOf("ar") }
@@ -38,7 +41,10 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
     var chosen by remember { mutableStateOf(store.voice) }
 
     DisposableEffect(Unit) {
-        val tts = TextToSpeech(ctx) { status -> ready = status == TextToSpeech.SUCCESS }
+        val tts = TextToSpeech(ctx) { status ->
+            ready = status == TextToSpeech.SUCCESS
+            failed = status != TextToSpeech.SUCCESS
+        }
         engine = tts
         onDispose {
             runCatching { tts.stop() }
@@ -75,7 +81,8 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                     }
                 }
                 if (!ready) {
-                    Text(stringResource(R.string.voice_loading), Modifier.padding(8.dp))
+                    Text(stringResource(if (failed) R.string.voice_engine_failed else R.string.voice_loading),
+                        Modifier.padding(8.dp))
                 } else if (shown.isEmpty()) {
                     Text(stringResource(R.string.voice_none), Modifier.padding(8.dp))
                 }
