@@ -64,6 +64,17 @@ class Store(private val ctx: Context) {
         }
     }
 
+    /**
+     * The sleep timer outlives the process. A deadline in wall-clock millis (0 when none), and the chapter
+     * to stop after for the end-of-chapter mode (-1 when that mode is off).
+     */
+    var timerEndAt: Long
+        get() = prefs.getLong("timer_end", 0L)
+        set(v) { prefs.edit().apply { if (v > 0) putLong("timer_end", v) else remove("timer_end") }.apply() }
+    var timerEndChapter: Int
+        get() = prefs.getInt("timer_ch", -1)
+        set(v) { prefs.edit().apply { if (v >= 0) putInt("timer_ch", v) else remove("timer_ch") }.apply() }
+
     /** The page the reading last reached, 0 when this book has no page number (EPUB, Word, pasted text). */
     fun savedPage(id: String): Int = prefs.getInt("pg_$id", 0)
     fun savePage(id: String, page: Int) { if (page > 0) prefs.edit().putInt("pg_$id", page).apply() }

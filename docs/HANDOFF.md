@@ -659,3 +659,17 @@ a phone question:
   `spokenFrom`. A force-stop resume lands on the same sentence, not the same word, because the offset is not
   persisted with the position. Still open.
 
+## 2026-12-05 15:08 - the sleep timer survives a kill (0.1.18)
+
+Build: /downloads/rawi-0.1.18.apk, 24,898,205 bytes, versionCode 18.
+
+The timer lived only in the service's memory, so a process kill during a timed session lost it and the
+reading carried on, which is the app's fault and not the phone's. The deadline is now persisted as wall-clock
+time (`Store.timerEndAt`, plus `timerEndChapter` for the end-of-chapter mode), and `restoreTimer()` puts it
+back when the service starts: a timer still in the future is restored with the minutes it actually has left
+(`SleepTimer.restoreDeadline`), a timer that ran out while the app was dead is cleared so nothing plays on its
+own, and `stopAll` clears both because a timer he stopped is spent. 7 checks in the new `sleeptimer` suite.
+
+Still open on this path: nothing has run on a phone, so "kill the app during a two-minute timer, reopen, it
+must not read past the deadline" is the device test, not a fact yet.
+

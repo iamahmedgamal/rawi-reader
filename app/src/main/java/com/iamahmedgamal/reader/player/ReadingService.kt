@@ -111,7 +111,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && playing) pauseNow()
         }
     }
-    private val timerRunnable = Runnable { if (sleep.expired(System.currentTimeMillis())) pauseNow(); publish() }
+    private val timerRunnable = Runnable {
+        if (sleep.expired(System.currentTimeMillis())) { store.timerEndAt = 0L; pauseNow() }
+        publish()
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -220,6 +223,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             @Deprecated("deprecated") override fun onError(id: String) { main.post { onUtteranceDone(id) } }
         })
         ttsReady = true
+        restoreTimer()
         if (pendingPlay) { pendingPlay = false; playNow() }
     }
 
@@ -328,6 +332,23 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun openLast() { store.lastDocId?.let { openDoc(it, true) } }
 
     /**
+     * A timer set before the app was killed still has to stop the reading: "it kept going after I told it to
+     * stop" is the app's fault, not the phone's. The deadline is wall-clock, so a timer that ran out while
+     * the app was dead is simply cleared and nothing plays on its own.
+     */
+    private fun restoreTimer() {
+        val ch = store.timerEndChapter
+        if (ch >= 0) { sleep.setEndOfChapter(ch); publish(); return }
+        val end = store.timerEndAt
+        if (end <= 0L) return
+        val now = System.currentTimeMillis()
+        if (end <= now) { store.timerEndAt = 0L; sleep.cancel(); publish(); return }
+        sleep.restoreDeadline(end)
+        main.postDelayed(timerRunnable, end - now)
+        publish()
+    }
+
+    /**
      * Hold the CPU while reading with the screen off. A single six-hour acquire was a real limit: a long
      * listening session lost the guarantee in the middle of a book and the reading could stall with the
      * screen off. Renewed at every sentence instead, so the lock only ever has to cover one sentence.
@@ -349,6 +370,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun stopAll() {
         pauseNow()
         main.removeCallbacks(timerRunnable); sleep.cancel()
+        // he stopped reading, so the timer he set is spent: nothing should still be waiting to stop him
+        store.timerEndAt = 0L; store.timerEndChapter = -1
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -527,11 +550,16 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private fun setTimer(min: Int) {
         main.removeCallbacks(timerRunnable)
-        if (min < 0) sleep.setEndOfChapter(chIdx) // -1: stop when this chapter ends
+        if (min < 0) { sleep.setEndOfChapter(chIdx); store.timerEndChapter = chIdx } // -1: stop when this chapter ends
         else {
-            sleep.setMinutes(min, System.currentTimeMillis())
-            if (min > 0) main.postDelayed(timerRunnable, min * 60_000L)
+            val now = System.currentTimeMillis()
+            sleep.setMinutes(min, now)
+            if (min > 0) {
+                store.timerEndAt = now + min * 60_000L
+                main.postDelayed(timerRunnable, min * 60_000L)
+            } else store.timerEndAt = 0L
         }
+        store.timerEndChapter = if (min < 0) chIdx else -1
         publish()
     }
 

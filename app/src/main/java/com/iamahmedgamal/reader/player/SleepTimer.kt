@@ -26,6 +26,12 @@ class SleepTimer {
 
     fun cancel() { endsAt = 0L; chapter = -1 }
 
+    /**
+     * Put back a timer whose deadline was saved before the process died. The deadline is wall-clock time,
+     * not a duration, so the remaining minutes are however many are left, not however many he chose.
+     */
+    fun restoreDeadline(endsAt: Long) { chapter = -1; this.endsAt = endsAt.coerceAtLeast(0L) }
+
     /** Time left on a minutes timer; 0 for off or end-of-chapter. */
     fun remainingMs(now: Long): Long = if (endsAt > 0L) (endsAt - now).coerceAtLeast(0L) else 0L
 
