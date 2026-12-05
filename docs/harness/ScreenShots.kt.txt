@@ -30,13 +30,13 @@ import org.robolectric.annotation.GraphicsMode
  * docs/SCREENSHOTS.md; a frame without that label is not evidence of anything.
  */
 @RunWith(AndroidJUnit4::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "ar-rEG-w411dp-h891dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.LEGACY)
+@Config(sdk = [31], qualifiers = "ar-rEG-w411dp-h891dp-xxhdpi")
 class ScreenShots {
     @get:Rule val compose = createComposeRule()
 
-    // This box renders a Compose frame under Robolectric in well over a minute, so these run only when
-    // asked: `-Pscreens=true`. A plain unit-test run skips them instead of waiting on a screenshot.
+    // Run only when asked (`-Pscreens=true`): a screenshot must never be the reason a normal test run is
+    // slow or hangs. On this box the Robolectric setup alone does not finish; on a runner it does.
     @Before fun onlyWhenAsked() = assumeTrue(System.getProperty("screens") == "true")
 
     private val light = lightColorScheme(

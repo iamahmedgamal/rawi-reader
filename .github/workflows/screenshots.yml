@@ -1,0 +1,39 @@
+name: screenshots
+# Frames of the real screens, rendered on the JVM by Roborazzi under Robolectric.
+# Manual only: this is not a gate, it is a camera. The harness lives in docs/harness and is applied here
+# rather than committed to the build, so a normal test run never waits on a screenshot.
+on:
+  workflow_dispatch:
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
+      - name: Apply the harness
+        run: |
+          git apply docs/harness/build-changes.patch
+          mkdir -p app/src/test/java/com/iamahmedgamal/reader
+          cp docs/harness/ScreenShots.kt.txt app/src/test/java/com/iamahmedgamal/reader/ScreenShots.kt
+          git status --short
+      - name: Record the frames
+        run: >
+          gradle :app:testReleaseUnitTest
+          --tests "com.iamahmedgamal.reader.ScreenShots"
+          -Pscreens=true --no-daemon --stacktrace
+      - name: Where the frames landed
+        if: always()
+        run: find app/build/screenshots -type f | sort || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ github.sha }}
+          path: app/build/screenshots/**/*.png
+          if-no-files-found: warn
