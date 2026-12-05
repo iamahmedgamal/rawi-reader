@@ -187,7 +187,8 @@ fun main() {
     val pages = (1..6).map { "c$it" to "p$it.xhtml" }
     val pageBodies = pages.associate { (_, href) -> href to xhtml("<p>" + "نص صفحة من الكتاب الممسوح ضوئيا. ".repeat(50) + "</p>") }
     val scanned = EpubReader.read(bookOf(pages, pageBodies), "x")
-    ck("epub page-per-file grouped into chapters", scanned.chapters.size < 6 && scanned.chapters.all { it.text.length >= 4000 }, "${scanned.chapters.size}")
+    // the test must fail if the grouping is removed: without it all six pages become one 8,400-char chapter
+    ck("epub page-per-file grouped into chapters", scanned.chapters.size >= 2 && scanned.chapters.all { it.text.length in 4000..6000 }, "${scanned.chapters.size} ${scanned.chapters.map { it.text.length }}")
 
     // ---- docx: heading styles and text boxes
     val headDoc = "<?xml version=\"1.0\"?><w:document $w><w:body>" +
