@@ -78,16 +78,12 @@ run VoiceGuardCheckKt voiceguard \
 
 run WordTimingCheckKt wordtiming \
   "$SRC/player/WordTimings.kt" "$SRC/player/WordHighlight.kt" "$SRC/extract/PageAlign.kt" \
-  "$SRC/player/PiperModel.kt" "$SRC/voice/ArabicG2P.kt" \
+  "$SRC/voice/ArabicG2P.kt" \
   "$SRC/extract/Json.kt" tests/WordTimingCheck.kt
 
 run SpeechRouteCheckKt route \
   "$SRC/player/SpeechRoute.kt" "$SRC/extract/NumberWords.kt" "$SRC/extract/Text.kt" \
   "$SRC/data/Doc.kt" tests/SpeechRouteCheck.kt
-
-run PiperCheckKt piper \
-  "$SRC/player/PiperModel.kt" "$SRC/player/PhonemeIds.kt" "$SRC/player/PiperPhonemiser.kt" \
-  "$SRC/voice/ArabicG2P.kt" tests/PiperCheck.kt
 
 if [ -n "$JSOUP" ]; then
   p1=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$')
@@ -146,7 +142,7 @@ fi
 run PageCheckKt pagecheck \
   "$SRC/pager/PageLayout.kt" "$SRC/extract/PageAlign.kt" "$SRC/extract/Text.kt" \
   "$SRC/data/Doc.kt" "$SRC/extract/Json.kt" "$SRC/extract/PageTrim.kt" "$SRC/player/WordHighlight.kt" \
-  "$SRC/player/WordTimings.kt" "$SRC/player/PiperModel.kt" "$SRC/voice/ArabicG2P.kt" tests/PageCheck.kt
+  "$SRC/player/WordTimings.kt" "$SRC/voice/ArabicG2P.kt" tests/PageCheck.kt
 
 run ChapterFlowCheckKt chapterflow \
   "$SRC/data/Doc.kt" "$SRC/extract/PageFlow.kt" "$SRC/extract/Paragraphs.kt" \

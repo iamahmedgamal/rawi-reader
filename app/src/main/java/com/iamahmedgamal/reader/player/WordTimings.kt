@@ -34,13 +34,16 @@ object WordTimings {
         return out.ifEmpty { null }
     }
 
+    /** Sample rate the timings are computed against: 22.05 kHz, what the phone's own audio uses. */
+    const val SAMPLE_RATE = 22050
+
     /**
      * Timings for audio that arrives without any: the rendered waveform and its text. Each word gets a
      * share of the duration in proportion to its phoneme count, then each boundary is moved to the
      * nearest real silence in the waveform. It is an estimate, and a highlight a little early or late
      * is invisible to a listener, while a whole sentence lighting up at once is not.
      */
-    fun estimate(text: String, pcm: ShortArray, rate: Int = PiperModel.SAMPLE_RATE): List<Word> {
+    fun estimate(text: String, pcm: ShortArray, rate: Int = SAMPLE_RATE): List<Word> {
         val words = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (words.isEmpty() || pcm.isEmpty() || rate <= 0) return emptyList()
         val totalMs = (pcm.size.toLong() * 1000L / rate).toInt()
