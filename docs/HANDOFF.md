@@ -541,3 +541,36 @@ not Arabic keeps its own name and its row says it cannot read Arabic. Nothing ca
 Unverified without a phone: row layout at phone width (star + play button), that the sample speaks, whether
 the reader screen's voice line truncates at long labels, and what country Google's engine reports.
 
+## 2026-12-05 13:25 - the library is a screen of its own (0.1.13)
+
+Build: /downloads/rawi-0.1.13.apk, 24,898,205 bytes, versionCode 13.
+
+The home screen was a toolbar of three buttons over a bare ListItem list. It is now one screen with two
+states, in its own file (`LibraryScreen.kt`):
+
+- **Books present.** The last book he read is a card on top: title, format, live position, a progress bar,
+  the last-read time, and one button ("كمل من مكانك", or "ابدأ القراءة" if he never started it). The rest
+  follow as rows with format, position and a state word. Adding a book is at the bottom: pick a file as the
+  primary action, paste a link and paste text under it, always visible rather than behind a menu.
+- **No books yet.** "ابدأ بأول كتاب", one line saying the library is empty, the same three add actions with
+  choosing a file as the primary one, and the one honest sentence about a scan: a photographed book has its
+  text prepared before it can be read.
+
+What a row says is derived, never guessed: `ui/LibraryView.kt` holds the rules (kind, status, position) and
+15 checks in `tests/LibraryViewCheck.kt` (suite `libview`, registered in run-jvm.sh). The file type is
+recorded once at import (`Store.setKind`, written by the Importer for pdf, epub, docx, text and link); a book
+imported before this build has no recorded type and its row says nothing about the type rather than calling
+it a PDF. The position is the page the reading service last reached (`Store.savePage`, written from
+`publishState`), and when a book has no page number it is the chapter; when neither is known the row shows
+no number at all.
+
+The voice picker gained the one thing the redesign asked for that the engine can actually back up: two
+voices that share a label are told apart by what the voice itself declares about its gender
+(`VoiceLabel.detail`, 6 checks). Download size is NOT shown, because Android's TTS API does not report a
+voice's size; showing a number there would be invented. A voice that needs the network says so through the
+quality word the engine gives, not through a byte count.
+
+Unverified without a phone: every pixel of both states, the bottom action block against the keyboard, the
+last-read card at 320 dp, and whether the card plus rows scroll as one list on a small screen. No pixels were
+seen.
+

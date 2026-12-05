@@ -58,6 +58,9 @@ run() { # run <suite class> <label> <files...>
 run UiCheckKt ui \
   "$SRC/PagePane.kt" tests/UiCheck.kt
 
+run LibraryViewCheckKt libview \
+  "$SRC/ui/LibraryView.kt" tests/LibraryViewCheck.kt
+
 run BidiCheckKt bidi \
   "$SRC/ui/Titles.kt" "$SRC/ui/LangTag.kt" tests/BidiCheck.kt
 

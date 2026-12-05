@@ -23,7 +23,7 @@ class Importer(private val ctx: Context, private val store: Store) {
         val clean = ArabicFix.normalize(Text.clean(text))
         if (clean.isBlank()) throw ImportException("empty text")
         val t = title?.takeIf { it.isNotBlank() } ?: clean.lineSequence().first { it.isNotBlank() }.trim().take(60)
-        return store.add(t, Text.chapterize(clean, t))
+        return store.add(t, Text.chapterize(clean, t)).also { store.setKind(it.id, "text") }
     }
 
     fun fromUrl(url: String): Doc {
@@ -37,7 +37,7 @@ class Importer(private val ctx: Context, private val store: Store) {
         val text = if (body.isBlank()) article.textContent.orEmpty() else body
         if (text.length < 80) throw ImportException("no readable article text at this link")
         val title = article.title?.takeIf { it.isNotBlank() } ?: URL(url).host
-        return store.add(title, Text.chapterize(ArabicFix.normalize(Text.clean(text)), title))
+        return store.add(title, Text.chapterize(ArabicFix.normalize(Text.clean(text)), title)).also { store.setKind(it.id, "link") }
     }
 
     fun fromUri(uri: Uri, mimeHint: String?, nameHint: String? = null): Doc {
@@ -88,6 +88,7 @@ class Importer(private val ctx: Context, private val store: Store) {
                     Chapter(ctx.getString(com.iamahmedgamal.reader.R.string.pages_range, from, minOf(from + Ocr.PAGES_PER_CHAPTER - 1, pages)), "")
                 }
                 val doc = store.add(title, chapters, id)
+                store.setKind(id, "pdf")
                 store.setOcrNext(id, 0)
                 OcrService.start(ctx)
                 return doc
@@ -107,7 +108,7 @@ class Importer(private val ctx: Context, private val store: Store) {
             val raw = StringBuilder()
             for (t in Ocr.dropWatermarks(pageTexts, knownWords)) raw.append(Ocr.dropPageLines(t)).append("\n\n")
             val fixed = ArabicFix.fix(Text.clean(raw.toString()))
-            return store.add(title, Text.chapterize(joinWrappedLines(fixed), title), id)
+            return store.add(title, Text.chapterize(joinWrappedLines(fixed), title), id).also { store.setKind(id, "pdf") }
         }
     }
 
@@ -132,7 +133,7 @@ class Importer(private val ctx: Context, private val store: Store) {
             while (e != null) { if (!e.isDirectory) files[e.name] = z.readBytes(); e = z.nextEntry }
         }
         val book = EpubReader.read(files, title)
-        return store.add(book.title, book.chapters)
+        return store.add(book.title, book.chapters).also { store.setKind(it.id, "epub") }
     }
 
     private fun fromDocx(uri: Uri, title: String): Doc {
@@ -145,8 +146,8 @@ class Importer(private val ctx: Context, private val store: Store) {
         // A manuscript marks its headings with Word's Heading styles; only when it does not are the
         // chapters guessed from the words in the text.
         val sections = DocxReader.sections(doc, title)
-        if (sections != null) return store.add(title, sections)
-        return store.add(title, Text.chapterize(ArabicFix.normalize(Text.clean(DocxReader.text(doc))), title))
+        if (sections != null) return store.add(title, sections).also { store.setKind(it.id, "docx") }
+        return store.add(title, Text.chapterize(ArabicFix.normalize(Text.clean(DocxReader.text(doc))), title)).also { store.setKind(it.id, "docx") }
     }
 
     private fun connect(url: String): HttpURLConnection {

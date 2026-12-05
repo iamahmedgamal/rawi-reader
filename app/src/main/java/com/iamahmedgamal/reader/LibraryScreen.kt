@@ -1,0 +1,190 @@
+package com.iamahmedgamal.reader
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.iamahmedgamal.reader.ui.LibraryView
+
+/** One row of the library, already worked out: the screen has no rules of its own to get wrong. */
+data class LibRow(
+    val id: String,
+    val title: String,
+    val kind: LibraryView.Kind,
+    val status: LibraryView.Status,
+    /** Live position: page when the book has one, otherwise the chapter. 0 means "say nothing". */
+    val position: String,
+    val scanDone: Int,
+    val scanTotal: Int,
+)
+
+/**
+ * The library: the books he has, the last one he read on top with the button that carries him back into
+ * it, and adding a book kept apart from pasting a link or text. With nothing imported yet it is not an
+ * empty list with a toolbar: the one thing to do is choose a file, and the one thing to know is that a
+ * photographed book is prepared before it can be read.
+ */
+@Composable
+fun LibraryScreen(
+    rows: List<LibRow>,
+    busy: Boolean,
+    onPick: () -> Unit,
+    onLink: () -> Unit,
+    onText: () -> Unit,
+    onOpen: (LibRow) -> Unit,
+    onDelete: (LibRow) -> Unit,
+    onDropScan: (LibRow) -> Unit,
+    scanBytesOf: (String) -> Long,
+) {
+    if (rows.isEmpty()) { FirstBook(busy, onPick, onLink, onText); return }
+    val last = rows.firstOrNull()
+    val rest = rows.drop(1)
+    LazyColumn(Modifier.fillMaxSize()) {
+        if (busy) item {
+            Column {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text(stringResource(R.string.importing), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    fontSize = 15.sp)
+            }
+        }
+        last?.let { r -> item { ContinueCard(r, onOpen) } }
+        item {
+            Text(stringResource(R.string.lib_your_books),
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
+                fontSize = 16.sp, style = MaterialTheme.typography.titleMedium)
+        }
+        items(rest, key = { it.id }) { r ->
+            Column {
+                ListItem(
+                    headlineContent = { Text(r.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 16.sp) },
+                    supportingContent = { RowSupport(r) },
+                    trailingContent = {
+                        IconButton({ onDelete(r) }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) }
+                    },
+                    modifier = Modifier.clickable { onOpen(r) }
+                )
+                if (scanBytesOf(r.id) > 80L * 1024 * 1024) TextButton({ onDropScan(r) },
+                    Modifier.padding(start = 12.dp)) {
+                    Text(stringResource(R.string.drop_scan), style = MaterialTheme.typography.labelMedium)
+                }
+                HorizontalDivider()
+            }
+        }
+        item {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onPick, Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.lib_add), maxLines = 1)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onLink, Modifier.weight(1f)) {
+                        Icon(Icons.Default.Link, null); Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.paste_link), maxLines = 1)
+                    }
+                    OutlinedButton(onText, Modifier.weight(1f)) {
+                        Icon(Icons.Default.ContentPaste, null); Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.paste_text), maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The book he is in the middle of: named, with the one button that puts him back where he stopped. */
+@Composable
+private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(16.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.lib_last_read), fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
+            Text(r.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            RowSupport(r)
+            Button({ onOpen(r) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp))
+                Text(stringResource(if (r.status == LibraryView.Status.NEW) R.string.lib_start else R.string.lib_continue))
+            }
+        }
+    }
+}
+
+/** What the file is, where he got to, and whether it is still being prepared, in that order. */
+@Composable
+private fun RowSupport(r: LibRow) {
+    val kind = when (r.kind) {
+        LibraryView.Kind.PDF -> stringResource(R.string.kind_pdf)
+        LibraryView.Kind.EPUB -> stringResource(R.string.kind_epub)
+        LibraryView.Kind.DOCX -> stringResource(R.string.kind_docx)
+        LibraryView.Kind.TEXT -> stringResource(R.string.kind_text)
+        LibraryView.Kind.LINK -> stringResource(R.string.kind_link)
+        LibraryView.Kind.UNKNOWN -> ""
+    }
+    val bits = ArrayList<String>()
+    if (kind.isNotBlank()) bits.add(kind)
+    when {
+        r.position.startsWith("p") -> bits.add(stringResource(R.string.lib_page, r.position.drop(1).toIntOrNull() ?: 0))
+        r.position.startsWith("c") -> bits.add(stringResource(R.string.lib_chapter_pos, r.position.drop(1).toIntOrNull() ?: 0))
+    }
+    bits.add(stringResource(when (r.status) {
+        LibraryView.Status.NEW -> R.string.lib_status_new
+        LibraryView.Status.READING -> R.string.lib_status_reading
+        LibraryView.Status.SCANNING -> R.string.lib_status_scanning
+    }))
+    Column {
+        Text(bits.joinToString(" · "), fontSize = 15.sp)
+        if (r.status == LibraryView.Status.SCANNING && r.scanTotal > 0) {
+            LinearProgressIndicator(progress = { r.scanDone.toFloat() / r.scanTotal },
+                Modifier.fillMaxWidth().padding(top = 6.dp))
+            Text(stringResource(R.string.lib_scanning_progress, r.scanDone, r.scanTotal),
+                fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+/** Nothing imported yet: one action, one sentence, no settings. */
+@Composable
+private fun FirstBook(busy: Boolean, onPick: () -> Unit, onLink: () -> Unit, onText: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(stringResource(R.string.lib_empty_title), style = MaterialTheme.typography.headlineSmall,
+            fontSize = 22.sp, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.lib_empty_body), fontSize = 16.sp, textAlign = TextAlign.Center)
+        Button(onPick, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy) {
+            Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.pick_file), maxLines = 1)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onLink, Modifier.weight(1f), enabled = !busy) {
+                Icon(Icons.Default.Link, null); Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.paste_link), maxLines = 1)
+            }
+            OutlinedButton(onText, Modifier.weight(1f), enabled = !busy) {
+                Icon(Icons.Default.ContentPaste, null); Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.paste_text), maxLines = 1)
+            }
+        }
+        Text(stringResource(R.string.lib_scan_hint), fontSize = 15.sp, textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (busy) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text(stringResource(R.string.importing), fontSize = 15.sp)
+        }
+    }
+}

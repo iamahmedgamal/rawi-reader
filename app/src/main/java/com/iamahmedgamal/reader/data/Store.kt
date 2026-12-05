@@ -50,9 +50,23 @@ class Store(private val ctx: Context) {
             // count is read from the list itself, never from the number written at import time; a book
             // that is finished cannot change, and its stored count was written from that same list
             val n = if (ocrNext(id) != null) chapterCountInDoc(id) else j.getInt("n")
-            DocMeta(id, j.getString("title"), n, j.getLong("at"))
+            DocMeta(id, j.getString("title"), n, j.getLong("at"), j.optString("k", ""))
         }.getOrNull()
     }.sortedByDescending { it.createdAt }
+
+    /** The file type, recorded once at import so the library can say what a book is without guessing. */
+    fun setKind(id: String, kind: String) {
+        runCatching {
+            val f = File(dir, "$id.meta")
+            val j = JSONObject(f.readText())
+            j.put("k", kind)
+            f.writeText(j.toString())
+        }
+    }
+
+    /** The page the reading last reached, 0 when this book has no page number (EPUB, Word, pasted text). */
+    fun savedPage(id: String): Int = prefs.getInt("pg_$id", 0)
+    fun savePage(id: String, page: Int) { if (page > 0) prefs.edit().putInt("pg_$id", page).apply() }
 
     /** The real chapter count of a book, straight from its document. 0 when it cannot be read. */
     fun chapterCountInDoc(id: String): Int =

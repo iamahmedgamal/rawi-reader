@@ -93,17 +93,21 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                     items(shown, key = { it.name }) { v ->
                         val fav = v.name in favs
                         val label = readableLabel(v.locale.toLanguageTag(), v.locale.displayName)
+                        val detail = com.iamahmedgamal.reader.player.VoiceLabel.detail(
+                            v.features,
+                            stringResource(R.string.voice_male),
+                            stringResource(R.string.voice_female))
                         val sampleText = stringResource(R.string.voice_sample_text)
                         ListItem(
                             headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             supportingContent = {
-                                Text(
-                                    stringResource(R.string.voice_quality, v.quality) +
-                                        if (com.iamahmedgamal.reader.player.VoiceLabel.kind(v.locale.toLanguageTag()) ==
-                                            com.iamahmedgamal.reader.player.VoiceLabel.Kind.OTHER)
-                                            "  " + stringResource(R.string.voice_foreign_note) else "",
-                                    maxLines = 2
-                                )
+                                val bits = mutableListOf<String>()
+                                if (detail.isNotBlank()) bits += detail
+                                bits += stringResource(R.string.voice_quality, v.quality)
+                                if (com.iamahmedgamal.reader.player.VoiceLabel.kind(v.locale.toLanguageTag()) ==
+                                    com.iamahmedgamal.reader.player.VoiceLabel.Kind.OTHER)
+                                    bits += stringResource(R.string.voice_foreign_note)
+                                Text(bits.joinToString(" · "), maxLines = 2)
                             },
                             leadingContent = {
                                 IconButton({

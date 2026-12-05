@@ -34,6 +34,15 @@ fun main() {
     ck("the engine id never appears in a label for a known Arabic voice",
         VoiceLabel.label("ar-xa-x-arc-local", "Arabic", fusha, regional).contains("x-arc").not())
 
+    // two voices can share a label; what the engine declares has to be able to tell them apart
+    ck("a voice that says it is male says so", VoiceLabel.detail(listOf("gender=male"), "male", "female") == "male")
+    ck("a voice that says it is female says so", VoiceLabel.detail(listOf("gender=female"), "male", "female") == "female")
+    ck("a voice that declares nothing gets no word, not a guess",
+        VoiceLabel.detail(emptySet(), "male", "female") == "")
+    ck("no feature list at all is not a crash", VoiceLabel.detail(null, "male", "female") == "")
+    ck("a contradictory engine gets no word", VoiceLabel.detail(listOf("gender=male", "gender=female"), "male", "female") == "")
+    ck("an unrelated feature is ignored", VoiceLabel.detail(listOf("network", "notInstalled"), "male", "female") == "")
+
     println(if (failed == 0) "ALL PASS" else "FAILED $failed")
     if (failed != 0) kotlin.system.exitProcess(1)
 }

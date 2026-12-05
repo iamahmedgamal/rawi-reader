@@ -129,5 +129,27 @@
     <string name="voice_sample_text">This is a sample of the selected voice.</string>
     <string name="voice_fusha_name">Fusha</string>
     <string name="voice_regional_name">Arabic (%1$s)</string>
+
+    <string name="voice_male">male voice</string>
+    <string name="voice_female">female voice</string>
     <string name="voice_not_arabic">The selected voice is not an Arabic voice, so it cannot read Arabic text. Pick an Arabic voice.</string>
+    <string name="lib_empty_title">Start with your first book</string>
+    <string name="lib_empty_body">The library is empty. Pick a file from the phone, or paste a link or text.</string>
+    <string name="lib_scan_hint">If the book is photos, Rawi prepares the text first.</string>
+    <string name="lib_add">Add a book</string>
+    <string name="lib_continue">Continue where you left off</string>
+    <string name="lib_start">Start reading</string>
+    <string name="lib_your_books">Your books</string>
+    <string name="lib_last_read">Last read</string>
+    <string name="lib_status_new">not started yet</string>
+    <string name="lib_status_reading">started</string>
+    <string name="lib_status_scanning">preparing</string>
+    <string name="lib_page">page %1$d</string>
+    <string name="lib_chapter_pos">chapter %1$d</string>
+    <string name="lib_scanning_progress">preparing: %1$d of %2$d</string>
+    <string name="kind_pdf">PDF</string>
+    <string name="kind_epub">EPUB</string>
+    <string name="kind_docx">Word</string>
+    <string name="kind_text">Text</string>
+    <string name="kind_link">Link</string>
 </resources>

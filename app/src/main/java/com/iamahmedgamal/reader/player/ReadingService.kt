@@ -563,6 +563,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private fun publishState() {
         val d = doc
+        val pg = pageFor()
+        if (d != null && pg > 0) store.savePage(d.id, pg)
         Reader.state.value = PlayState(
             docId = d?.id, title = d?.title.orEmpty(), chapterIdx = chIdx,
             chapterTitle = d?.chapters?.getOrNull(chIdx)?.title.orEmpty(),
@@ -577,7 +579,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             preparing = waitingForOcr,
             preparingDone = if (waitingForOcr) com.iamahmedgamal.reader.extract.Ocr.progress.value.done else 0,
             preparingTotal = if (waitingForOcr) com.iamahmedgamal.reader.extract.Ocr.progress.value.total else 0,
-            page = pageFor(),
+            page = pg,
             word = wordIdx,
         )
     }

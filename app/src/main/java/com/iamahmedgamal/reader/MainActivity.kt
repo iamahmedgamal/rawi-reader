@@ -220,62 +220,40 @@ class MainActivity : ComponentActivity() {
                 IconButton({ rep = com.iamahmedgamal.reader.data.Replacements.load(this@MainActivity) }) { Icon(Icons.Default.Edit, stringResource(R.string.replacements_title)) }
             }) }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
-                if (ocr.total > 0) {
-                    Text(stringResource(R.string.ocr_progress, ocr.done, ocr.total), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium)
-                    Text(stringResource(R.string.ocr_notice, maxOf(1, ((ocr.total - ocr.done) * 3 + 59) / 60)), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelSmall)
-                }
-                if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(R.string.importing), Modifier.padding(16.dp)) }
-                // three buttons in one row were squeezed until the third wrapped one letter per line;
-                // the paste-text pill gets its own full-width row and every label stays on one line
-                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton({ dialog = "link" }, Modifier.weight(1f)) {
-                        Icon(Icons.Default.Link, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.paste_link), maxLines = 1) }
-                    FilledTonalButton({ picker.launch(arrayOf("application/pdf", "application/epub+zip",
-                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain")) }, Modifier.weight(1f)) {
-                        Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.pick_file), maxLines = 1) }
-                }
-                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
-                    FilledTonalButton({ dialog = "text" }, Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.ContentPaste, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.paste_text), maxLines = 1) }
-                }
-                if (docs.isEmpty()) Text(stringResource(R.string.empty), Modifier.padding(24.dp), textAlign = TextAlign.Center)
-                LazyColumn {
-                    items(docs, key = { it.id }) { d ->
+                val ocrNow = ocr
+                val rows = remember(docs, ocrNow.done, ocrNow.total) {
+                    com.iamahmedgamal.reader.data.Library.order(docs) { store.openedAt(it) }.map { d ->
                         val p = store.progress(d.id)
-                        val scan = remember(d.id, docs) { store.scanBytes(d.id) }
-                        Column {
-                            ListItem(
-                                headlineContent = { Text(com.iamahmedgamal.reader.ui.Titles.display(d.title), maxLines = 2) },
-                                supportingContent = {
-                                    Column {
-                                        // a count that cannot be derived yet is not shown at all: a wrong
-                                        // "chapter 1 of 81" is specific enough to be believed
-                                        if (d.chapterCount > 0) Text(stringResource(R.string.chapter_of, p.chapter + 1, d.chapterCount))
-                                        // a scanned book keeps its PDF for the page view, so say what it costs
-                                        if (scan > 0) Text(stringResource(R.string.scan_kept, com.iamahmedgamal.reader.data.Sizes.text(scan)),
-                                            style = MaterialTheme.typography.labelSmall)
-                                        // the book being read right now says so on its own row, not only in the header
-                                        if (ocr.docId == d.id && ocr.total > 0) {
-                                            LinearProgressIndicator(progress = { ocr.done.toFloat() / ocr.total },
-                                                Modifier.fillMaxWidth().padding(top = 6.dp))
-                                            Text(stringResource(R.string.ocr_progress, ocr.done, ocr.total),
-                                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                                        }
-                                    }
-                                },
-                                trailingContent = { IconButton({ pendingDelete = d }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } },
-                                modifier = Modifier.clickable { Reader.open(this@MainActivity, d.id, play = true); screen = "reader" }
-                            )
-                            if (scan > 80L * 1024 * 1024) TextButton({
-                                store.dropScan(d.id); docs = store.list()
-                                notice = getString(R.string.scan_dropped)
-                            }, Modifier.padding(start = 12.dp)) {
-                                Text(stringResource(R.string.drop_scan), style = MaterialTheme.typography.labelMedium)
-                            }
-                            HorizontalDivider()
-                        }
+                        LibRow(
+                            id = d.id,
+                            title = com.iamahmedgamal.reader.ui.Titles.display(d.title),
+                            kind = com.iamahmedgamal.reader.ui.LibraryView.kindOf(d.kind),
+                            status = com.iamahmedgamal.reader.ui.LibraryView.statusOf(
+                                started = p.chapter > 0 || p.sentence > 0,
+                                scanning = ocrNow.docId == d.id && ocrNow.total > 0),
+                            position = com.iamahmedgamal.reader.ui.LibraryView.positionOf(store.savedPage(d.id), p.chapter),
+                            scanDone = if (ocrNow.docId == d.id) ocrNow.done else 0,
+                            scanTotal = if (ocrNow.docId == d.id) ocrNow.total else 0,
+                        )
                     }
                 }
+                LibraryScreen(
+                    rows = rows,
+                    busy = busy,
+                    onPick = {
+                        picker.launch(arrayOf("application/pdf", "application/epub+zip",
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"))
+                    },
+                    onLink = { dialog = "link" },
+                    onText = { dialog = "text" },
+                    onOpen = { r -> Reader.open(this@MainActivity, r.id, play = true); screen = "reader" },
+                    onDelete = { r -> pendingDelete = docs.firstOrNull { it.id == r.id } },
+                    onDropScan = { r ->
+                        store.dropScan(r.id); docs = store.list()
+                        notice = getString(R.string.scan_dropped)
+                    },
+                    scanBytesOf = { id -> store.scanBytes(id) },
+                )
             }
         }
         when (dialog) {

@@ -32,6 +32,23 @@ object VoiceLabel {
         }
     }
 
+    /**
+     * What else the engine declares about a voice, so two voices that share a label can still be told
+     * apart: Google ships a male and a female ar-XA voice, and two rows reading "فصحى" with nothing else
+     * are a choice nobody can make. Only what the engine itself says is used; an engine that declares
+     * nothing gets no word rather than a guess.
+     */
+    fun detail(features: Collection<String>?, male: String, female: String): String {
+        val f = features.orEmpty().map { it.trim().lowercase() }
+        val isMale = f.any { it == "gender=male" || it == "male" }
+        val isFemale = f.any { it == "gender=female" || it == "female" }
+        return when {
+            isMale && !isFemale -> male
+            isFemale && !isMale -> female
+            else -> ""
+        }
+    }
+
     /** The country the voice declares, or null when it declares none (which is what Fusha voices do). */
     fun regionOf(tag: String): String? = tag.replace('_', '-').split('-')
         .getOrNull(1)?.uppercase()
