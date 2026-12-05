@@ -1381,3 +1381,16 @@ spoken form and the page form having to agree before a word number means anythin
 The rule itself was already audio-driven on both paths — `onRange` from the engine's own character reports, and
 `indexAtMs` against the audio clock for cached paragraphs — so nothing in the service changed. What was missing
 was a way to state that, which is what this suite is.
+
+## 01:01 — the multi-voice split, as a rule the engine lane can receive
+
+`player/VoiceCast.kt`: `segments(sentence)` splits a sentence into narration and quoted spans using
+`DialogueCues.quotes`, covering it with no gaps; `castFor(speaker, narrator, male, female)` sends a segment to the
+character's voice when the speaker is known and a voice exists for it, and to the narrator otherwise - an unknown
+speaker is never guessed into a character voice, because a wrong voice is more noticeable than one narrator.
+`needsCast` answers whether a sentence needs more than the narrator at all.
+
+Suite `voicecast`, fourteen checks: no-quote sentences, a sentence with a quote, coverage with no gaps, the
+woman's line resolved as a woman's, and the cast rule's four cases including a missing voice and a missing
+narrator. This is the shape the voice lane's engine will receive; nothing in the player calls it yet, on purpose:
+wiring a per-segment voice into the service before the engine lane has voices would be untestable.

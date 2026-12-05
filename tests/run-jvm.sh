@@ -103,6 +103,9 @@ else
   echo "phaseone: SKIPPED, jsoup jar not found in ~/.gradle"; fails=$((fails+1))
 fi
 
+run VoiceCastCheckKt voicecast \
+  "$SRC/player/VoiceCast.kt" "$SRC/extract/DialogueCues.kt" tests/VoiceCastCheck.kt
+
 run WordHighlightCheckKt wordhighlight \
   "$SRC/player/WordHighlight.kt" "$SRC/player/WordTimings.kt" "$SRC/extract/PageAlign.kt" \
   "$SRC/extract/Json.kt" "$SRC/voice/ArabicG2P.kt" tests/WordHighlightCheck.kt
