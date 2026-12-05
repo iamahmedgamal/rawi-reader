@@ -42,6 +42,12 @@ class Store(private val ctx: Context) {
 
     fun sourcePdf(id: String) = File(ctx.filesDir, "src").also { it.mkdirs() }.let { File(it, "$id.pdf") }
 
+    /** Where a book's cover lives: the app's own files, not the cache, so it survives a storage squeeze. */
+    fun coverFile(id: String) = File(ctx.filesDir, "covers").also { it.mkdirs() }.let { File(it, "$id.jpg") }
+
+    /** The cover to show for this book, or null while it has none and the drawn one stands in. */
+    fun coverOf(id: String): String? = coverFile(id).takeIf { it.isFile }?.absolutePath
+
     fun list(): List<DocMeta> = (dir.listFiles { f -> f.extension == "meta" } ?: emptyArray()).mapNotNull {
         runCatching {
             val j = JSONObject(it.readText())
@@ -196,7 +202,7 @@ class Store(private val ctx: Context) {
     fun setFinished(id: String, done: Boolean) { prefs.edit().putBoolean("fin_$id", done).apply() }
 
     fun delete(id: String) {
-        File(dir, "$id.json").delete(); File(dir, "$id.meta").delete()
+        File(dir, "$id.json").delete(); File(dir, "$id.meta").delete(); coverFile(id).delete()
         prefs.edit().remove("p_$id").remove("ocr_$id").remove("o_$id").remove("f_$id").remove("sw_$id").apply()
         sourcePdf(id).delete()
     }

@@ -39,7 +39,10 @@ object LocaleChoice {
     fun other(tag: String): String = LangTag.other(tag)
 
     fun wrap(base: Context): Context {
-        val locale = Locale.forLanguageTag(current(base))
+        // Latin digits in both languages. Arabic-Indic numerals in a page number read as decoration, and
+        // two digit systems in one screen is harder to scan than either one alone; the tag only changes
+        // the numbering system, so the language and the RTL layout stay exactly as they were.
+        val locale = Locale.forLanguageTag(current(base) + "-u-nu-latn")
         val cfg = Configuration(base.resources.configuration)
         cfg.setLocale(locale)
         cfg.setLayoutDirection(locale)

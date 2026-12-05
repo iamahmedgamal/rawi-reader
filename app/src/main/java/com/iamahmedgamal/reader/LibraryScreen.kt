@@ -23,8 +23,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +52,8 @@ data class LibRow(
      * and the cell is where most books will show this line first.
      */
     val cellNote: String? = note,
+    /** The rendered first page of the scan, when there is one; the drawn cover stands in until then. */
+    val coverPath: String? = null,
     /** He read it to the end. The position is kept, so the action offers a new start rather than a rewind. */
     val finished: Boolean = false,
 )
@@ -151,6 +156,20 @@ private fun cellState(r: LibRow): String = when {
  */
 @Composable
 private fun Cover(r: LibRow, modifier: Modifier) {
+    // the real cover, when the first page of the scan has been rendered: a book he knows by sight is
+    // faster to find than any drawn placeholder, and the drawn one only fills the gap while it lands
+    val bitmap = remember(r.coverPath) {
+        r.coverPath?.let { path ->
+            runCatching {
+                android.graphics.BitmapFactory.decodeFile(path)?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    if (bitmap != null) {
+        Image(bitmap, contentDescription = null, modifier = modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)),
+            contentScale = ContentScale.Crop)
+        return
+    }
     val shades = com.iamahmedgamal.reader.ui.Palette.coverShades
     val pair = shades[(r.id.hashCode() and 0x7fffffff) % shades.size]
     Box(

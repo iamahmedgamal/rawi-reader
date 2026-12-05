@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.iamahmedgamal.reader.data.DocMeta
+import com.iamahmedgamal.reader.data.Covers
 import com.iamahmedgamal.reader.data.Store
 import com.iamahmedgamal.reader.extract.Importer
 import com.iamahmedgamal.reader.player.Reader
@@ -248,7 +249,22 @@ class MainActivity : ComponentActivity() {
             }) }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
                 val ocrNow = ocr
-                val rows = remember(docs, ocrNow.done, ocrNow.total) {
+                // Covers are rendered after the import is already finished, a few per launch, and never on
+                // the main thread: the shelf shows the drawn cover until each one lands.
+                var coverTick by remember { mutableStateOf(0) }
+                LaunchedEffect(docs, coverTick) {
+                    val todo = Covers.missing(
+                        docs.map { it.id },
+                        hasScan = { store.sourcePdf(it).isFile },
+                        hasCover = { store.coverOf(it) != null },
+                    )
+                    if (todo.isEmpty()) return@LaunchedEffect
+                    withContext(Dispatchers.IO) {
+                        todo.forEach { Covers.render(store.sourcePdf(it), store.coverFile(it)) }
+                    }
+                    coverTick++
+                }
+                val rows = remember(docs, ocrNow.done, ocrNow.total, coverTick) {
                     com.iamahmedgamal.reader.data.Library.order(docs) { store.openedAt(it) }.map { d ->
                         val p = store.progress(d.id)
                         LibRow(
@@ -268,6 +284,7 @@ class MainActivity : ComponentActivity() {
                             cellNote = store.ocrNote(d.id)?.let { getString(R.string.ocr_stopped_short, it) }
                                 ?: store.clampNote(d.id),
                             finished = store.finished(d.id),
+                            coverPath = store.coverOf(d.id),
                         )
                     }
                 }
