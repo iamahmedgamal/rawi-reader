@@ -21,12 +21,13 @@ refusal and the back arrow. Do them on the 0.1.25 build.
    Pass: the reading pauses at once, and carries on by itself at the same sentence when the other audio
    ends. It must not need a tap, and it must not restart the sentence from its first word.
 
-3. **A kill, then reopen.**
-   While it reads, open Settings, Apps, Rawi, and press Force stop. Look at the notification shade, then
-   reopen Rawi.
-   Pass: the notification is gone after the force stop, and nothing starts talking by itself. Reopening
-   the app puts you back in the book at the sentence you stopped on. If you only ever see the app reopen
-   with no notification left behind, that is the pass.
+3. **A kill while reading, and a kill while paused.**
+   This one needs a cable and a terminal: `adb shell am kill com.iamahmedgamal.reader` while it reads with
+   the screen off. If you have no terminal handy, skip it and note that it was skipped.
+   Pass: it starts reading again by itself within a few seconds, at the sentence it was on, with the
+   notification back. Then pause it, run the same command, and pass means nothing starts. If you run the
+   command twice inside a minute while it reads, pass means it resumes the first time and stays stopped the
+   second: that is the guard against a phone that kills it over and over.
 
 4. **Notifications refused.**
    Settings, Apps, Rawi, Notifications, turn them off, then open a book.

@@ -4,6 +4,7 @@
 // No Android, no device.
 
 import com.iamahmedgamal.reader.player.Reload
+import com.iamahmedgamal.reader.player.Restart
 import com.iamahmedgamal.reader.player.Resume
 import com.iamahmedgamal.reader.player.UtteranceWatch
 import com.iamahmedgamal.reader.player.VoicePick
@@ -119,6 +120,18 @@ fun main() {
     ck("the done deadline is longer than the start deadline",
         UtteranceWatch.doneTimeoutMs(100, 1f) > UtteranceWatch.startTimeoutMs(100, 1f))
     ck("the done deadline is capped", UtteranceWatch.doneTimeoutMs(10_000, 0.5f) <= 90_000L)
+
+    // a restart after the system killed the process (Restart): it resumes only what was actually reading,
+    // and it does not fight a phone that kills it again straight away
+    ck("a kill while reading resumes", Restart.decide(true, true, 0L, 1_000_000L))
+    ck("a kill while paused stays stopped", !Restart.decide(false, true, 0L, 1_000_000L))
+    ck("nothing saved stays stopped", !Restart.decide(true, false, 0L, 1_000_000L))
+    ck("a second kill within a minute stays stopped",
+        !Restart.decide(true, true, 1_000_000L, 1_030_000L))
+    ck("a kill a minute later may resume again",
+        Restart.decide(true, true, 1_000_000L, 1_060_000L))
+    ck("a clock that went backwards does not resume in a loop",
+        !Restart.decide(true, true, 2_000_000L, 1_000_000L))
 
     println(if (bad == 0) "ALL PASS" else "$bad FAILED")
 }

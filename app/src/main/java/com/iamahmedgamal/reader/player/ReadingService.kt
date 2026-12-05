@@ -245,7 +245,24 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         // START_STICKY brings the service back with no intent after the system kills it. The document only
         // ever lived in memory, so there is nothing here to read and nothing to show: stop cleanly and let
         // him reopen the app, which resumes at the saved sentence. It does not start talking on its own.
-        if (intent == null) { stopAll(); return START_NOT_STICKY }
+        if (intent == null) {
+            // START_STICKY brings the service back with no intent after the system kills it. The document
+            // only ever lived in memory, so the saved document and sentence are what put the reading back:
+            // resume there when it was actually reading, and stay stopped when he had paused or stopped,
+            // when nothing is saved, or when this phone has already killed it again within a minute.
+            val id = store.lastDocId
+            val now = System.currentTimeMillis()
+            val resume = id != null && Restart.decide(store.wasPlaying, true, store.lastAutoResumeAt, now)
+            if (resume) {
+                store.lastAutoResumeAt = now
+                startFg()
+                openDoc(id!!, true)
+            } else {
+                stopAll()
+            }
+            // never sticky again: a second automatic restart is the loop this guard exists to avoid
+            return START_NOT_STICKY
+        }
         startFg()
         when (intent?.action) {
             Reader.ACTION_OPEN -> openDoc(intent.getStringExtra("id") ?: return START_NOT_STICKY, intent.getBooleanExtra("play", true))
@@ -344,6 +361,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (!ttsReady) { pendingPlay = true; return }
         if (!requestFocus()) return
         playing = true
+        store.wasPlaying = true
         holdAwake()
         speakCurrent()
         publish()
@@ -382,6 +400,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private fun pauseNow() {
         playing = false; resumeAfterFocus = false
+        store.wasPlaying = false
         interrupt()
         abandonFocus()
         if (wake?.isHeld == true) wake?.release()

@@ -823,12 +823,15 @@ does not release the lock any more: the reading resumes by itself when the call 
 off that resume is the moment the CPU is needed. Releasing on transient loss was the shape of the leak that
 looked like a fix. Only a user pause or a stop gives the lock back.
 
-**A sticky restart stops instead of sitting there dead.** `onStartCommand` with a null intent used to
-`stopSelf()` only when no document was loaded; a restart with an intent-less service now goes through
-`stopAll()` (pause, timer cleared, notification gone) and returns `START_NOT_STICKY`. It does not start
-reading on its own after a process kill: the document lives in memory only, and the earlier ruling stands
-that a killed app does not resume by itself. Reopening the app resumes at the saved sentence, which is the
-saved-document path, not a service restart.
+**A restart after a kill puts the reading back, once.** The document only ever lived in memory, so a
+restarted service has nothing to read. It now resumes from the saved document and the saved sentence when
+it was actually reading, and stays stopped when he had paused or stopped, when nothing is saved, or when
+this phone has already killed it again within a minute (`Restart.decide`, six checks in the resume suite).
+`Store.wasPlaying` is written when playback starts and cleared on a pause or a stop; the transient focus
+loss does not clear it, because that pause is the app's, not his. `Store.lastAutoResumeAt` is the loop
+guard: one automatic resume, and a phone that kills it again inside a minute is left alone rather than
+fought. The service returns `START_NOT_STICKY` from that restart so there is no second automatic one. The
+null-intent branch never resumes without a saved document.
 
 **An utterance has a deadline.** `onStart` and `onDone` were both single points of failure: a voice that
 never loads answers nothing, and a lost `onDone` leaves the reading silent while the UI says it is playing.

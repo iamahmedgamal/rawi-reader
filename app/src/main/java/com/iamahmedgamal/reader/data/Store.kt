@@ -205,6 +205,19 @@ class Store(private val ctx: Context) {
         get() = prefs.getString("last", null)
         set(v) { prefs.edit().putString("last", v).apply() }
 
+    /**
+     * Whether the reading was playing when the process last went away. Written when playback starts and
+     * when he pauses or stops, so a restart after a kill can tell "it was reading" from "he had stopped".
+     */
+    var wasPlaying: Boolean
+        get() = prefs.getBoolean("was_playing", false)
+        set(v) { prefs.edit().putBoolean("was_playing", v).apply() }
+
+    /** When the service last resumed itself after a kill; the guard against a restart loop on a killer OEM. */
+    var lastAutoResumeAt: Long
+        get() = prefs.getLong("auto_resume_at", 0L)
+        set(v) { prefs.edit().putLong("auto_resume_at", v).apply() }
+
     /** When the book was last opened; the library lists the most recent first. */
     fun openedAt(id: String): Long = prefs.getLong("o_$id", 0L)
     fun touch(id: String) { prefs.edit().putLong("o_$id", System.currentTimeMillis()).apply() }
