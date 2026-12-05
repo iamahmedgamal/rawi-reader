@@ -46,12 +46,15 @@ run() { # run <suite class> <label> <files...>
   # which is how a green line can be a lie: always build into a fresh file
   rm -f "$jar"
   local cpflag=()
-  [ -n "${CP:-}" ] && cpflag=(-cp "$CP")
+  # every suite gets the two libraries the sources need to compile at all (PdfWords.kt needs PDFBox, the
+  # HTML path needs jsoup); a suite that adds its own CP adds to these rather than replacing them
+  local libs="${CP:-}${CP:+:}$JSOUP${PDFBOX:+:$PDFBOX}"
+  [ -n "$libs" ] && cpflag=(-cp "$libs")
   if ! bash "$KOTLINC" "${cpflag[@]}" "$@" -include-runtime -d "$jar" > "$OUT/$label.log" 2>&1; then
     echo "BUILD FAILED $label (see $OUT/$label.log)"; fails=$((fails+1)); return
   fi
   local last
-  last=$(java -Dfile.encoding=UTF-8 -cp "$jar${CP:+:$CP}" "$cls" 2>&1 | tail -1)
+  last=$(java -Dfile.encoding=UTF-8 -cp "$jar${libs:+:$libs}" "$cls" 2>&1 | tail -1)
   echo "$label: $last"
   # a check written by another lane prints its own summary line ("12 checks, 0 failed")
   case "$last" in ALL\ PASS*|*"0 failed"*) ;; *) fails=$((fails+1));; esac
@@ -89,7 +92,7 @@ run SpeechRouteCheckKt route \
 
 if [ -n "$JSOUP" ]; then
   p1=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$')
-  CP="$JSOUP:$PDFBOX" run PhaseOneCheckKt phaseone $p1 \
+  run PhaseOneCheckKt phaseone $p1 \
     "$SRC/data/Doc.kt" "$SRC/data/Library.kt" "$SRC/data/ReplacementRules.kt" \
     "$SRC/player/Position.kt" "$SRC/player/SleepTimer.kt" "$SRC/player/PlaybackPlan.kt" \
     "$SRC/player/SpeakRules.kt" "$SRC/player/Resume.kt" tests/Known.kt tests/PhaseOneCheck.kt
