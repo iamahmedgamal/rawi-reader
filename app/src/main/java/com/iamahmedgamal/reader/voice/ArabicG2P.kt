@@ -26,6 +26,10 @@
  *    ha. The oracle emits the t everywhere and never the waqf form; a reader does both, so this
  *    is a deliberate divergence.
  *
+ * Waqf beyond the ta marbuta: at a sentence end, a clause end or any pause the last short vowel
+ * or tanwin of the last word is not pronounced, so the reading stops on a consonant
+ * (\u0645\u0641\u062A\u0648\u062D\u064C is "maftu\u02D0\u0127" at a stop, "maftu\u02D0\u0127un" inside a phrase).
+ *
  * Three rules where we deliberately part company with the oracle, because it is wrong there:
  *  - the article's carrier alef is silent after a prefixed preposition, so \u0628\u0650\u0627\u0644\u0644\u0647 is "billahi",
  *    not the oracle's "bi\u0294allahi" and not a lengthened "bi\u02D0-";
@@ -203,13 +207,11 @@ object ArabicG2P {
 
             if (L == '\u0629') {
                 if (nxt == null) {
-                    if (!cur.noMarks) { sb.append('t'); sb.append(cur.shortVowel()) }
+                    // at a pause the ta marbuta is a ha whatever case vowel it carries
+                    if (pauseAfter) { if (i == 0 || u[i - 1].shortVowel().isEmpty()) sb.append("ah") else sb.append('h') }
+                    else if (!cur.noMarks) { sb.append('t'); sb.append(cur.shortVowel()) }
                     // a reader pauses: pausal -a at a stop, construct -t when a word follows.
                     // The preceding short vowel already supplies the a when there is one.
-                    else if (pauseAfter) {
-                        // waqf: in a pause the ta marbuta is read as ha, so almaktabah, not almaktaba
-                        if (i == 0 || u[i - 1].shortVowel().isEmpty()) sb.append("ah") else sb.append('h')
-                    }
                     else sb.append('t')
                 } else sb.append('t')
                 i++; continue
@@ -249,7 +251,11 @@ object ArabicG2P {
                 i += 2; continue
             }
             if (v.isNotEmpty()) {
-                sb.append(v)
+                // waqf: the last vowel of the last word before a pause is not pronounced, so the
+                // reading stops on a consonant. Tanwin -un and -in drop entirely, -an keeps its a,
+                // and a vowel on a shadda'd last letter stays because a geminate cannot end a word.
+                val waqf = pauseAfter && i == u.size - 1 && !cur.hasShadda
+                if (waqf) { if (v == "an") sb.append('a') } else sb.append(v)
                 if (L in EMPHATIC) sb.append('.')
             } else if (i == 0 && cur.noMarks) sb.append('a')
             i++
