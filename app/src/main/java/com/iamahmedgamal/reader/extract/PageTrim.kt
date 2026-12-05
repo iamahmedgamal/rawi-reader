@@ -16,6 +16,24 @@ object PageTrim {
     const val INK_LEVEL = 235
     const val PAD = 6
 
+    /**
+     * The bitmap size to render a page at: twice its own width for crisp text, but never more pixels than a
+     * phone will hand out. A 300 dpi A4 scan is 2480 x 3508 points, and at twice the width that is 139 MB of
+     * ARGB, which is an out-of-memory crash the moment he opens the page view. The aspect is kept, so the
+     * marker maths downstream is untouched.
+     */
+    fun fit(pageW: Int, pageH: Int, maxPixels: Long = 8_000_000L): IntArray {
+        if (pageW <= 0 || pageH <= 0) return intArrayOf(1, 1)
+        var w = (pageW * 2).coerceAtLeast(600)
+        var h = (pageH.toFloat() * w / pageW).toInt().coerceAtLeast(1)
+        if (w.toLong() * h > maxPixels) {
+            val k = Math.sqrt(maxPixels.toDouble() / (w.toLong() * h)).toFloat()
+            w = (w * k).toInt().coerceAtLeast(300)
+            h = (pageH.toFloat() * w / pageW).toInt().coerceAtLeast(1)
+        }
+        return intArrayOf(w, h)
+    }
+
     /** [left, top, right, bottom] in pixels, or null when the page should be left untrimmed. */
     fun bounds(w: Int, h: Int, ink: (Int, Int) -> Boolean): IntArray? {
         if (w < 8 || h < 8) return null

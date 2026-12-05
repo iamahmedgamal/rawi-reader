@@ -88,8 +88,11 @@ class PageView(context: Context) : View(context) {
         if (index == pageIndex && bitmap != null) return
         runCatching {
             r.openPage(index).use { p ->
-                val w = (p.width * 2).coerceAtLeast(600) // 2x for crisp text on high-density screens
-                val h = (p.height.toFloat() * w / p.width).toInt()
+                // 2x for crisp text, but capped: a 300 dpi A4 page at 2x is 139 MB of bitmap and would
+                // crash the app on the one book most likely to be a scan
+                val size = com.iamahmedgamal.reader.extract.PageTrim.fit(p.width, p.height)
+                val w = size[0]
+                val h = size[1]
                 val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 bmp.eraseColor(Color.WHITE)
                 p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)

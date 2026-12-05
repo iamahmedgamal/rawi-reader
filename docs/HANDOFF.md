@@ -688,3 +688,16 @@ WordHighlight and PageAlign with it.
 A number becoming one word does not change the count, which is why the old code was right for most pages and
 wrong only where a replacement rewrites a phrase.
 
+## 2026-12-05 15:20 - the page view cannot run out of memory on a scan (0.1.21)
+
+Build: /downloads/rawi-0.1.21.apk, 24,898,205 bytes, versionCode 21.
+
+`PageView.showPage` rendered every page at twice its own width with no ceiling. A 300 dpi A4 scan is
+2480 x 3508 points, so twice the width is 4960 x 7016 pixels, which is 139 MB of ARGB for one page: an
+out-of-memory crash on exactly the books that are scans, and the page view is the reading surface for them.
+`PageTrim.fit` now returns the bitmap size: twice the width for a normal page, and for a large one the largest
+size that keeps the aspect inside 8 million pixels (about 32 MB). 5 checks in the pagecheck suite.
+
+Unverified without a phone: the actual memory headroom on the S26, and whether the capped page is still sharp
+enough to read at his font size.
+

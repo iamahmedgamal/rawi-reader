@@ -48,6 +48,18 @@ fun main() {
     ck("a speck is not a border", PageTrim.bounds(100, 160) { x, y -> x == 50 && y == 80 } == null)
     ck("an already tight page is left alone", PageTrim.bounds(100, 160) { _, _ -> true } == null)
 
+    // a 300 dpi A4 scan at twice its width is 139 MB of bitmap: the cap is what stops the page view from
+    // crashing on exactly the books that are scans
+    val a4 = com.iamahmedgamal.reader.extract.PageTrim.fit(2480, 3508)
+    ck("a big scan page is capped instead of blowing up the bitmap",
+        a4[0].toLong() * a4[1] <= 8_000_000L)
+    ck("the capped page keeps its aspect", Math.abs(a4[0].toDouble() / a4[1] - 2480.0 / 3508.0) < 0.02)
+    val small = com.iamahmedgamal.reader.extract.PageTrim.fit(300, 400)
+    ck("a small page is still rendered at twice its width", small[0] == 600)
+    ck("a tiny page never goes below the readable width", com.iamahmedgamal.reader.extract.PageTrim.fit(100, 140)[0] >= 600)
+    ck("a nonsense page size does not produce a zero bitmap",
+        com.iamahmedgamal.reader.extract.PageTrim.fit(0, 0)[0] >= 1)
+
     println(if (bad == 0) "ALL PASS" else "$bad FAILED")
     if (bad > 0) kotlin.system.exitProcess(1)
 }
