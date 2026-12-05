@@ -1306,3 +1306,9 @@ voice at the bottom.
 
 That closes the picker lane. The one thing left in the whole lane list is the app's name, which is Ahmed's to
 settle: `app_name` says «القارئ», the copy says «راوي». Strings are untouched until he answers, per main.
+
+## 00:16 — a resume offset belongs to its own sentence
+
+`Library.resumeChar(savedChar, moved)` and one line in `ReadingService`: the saved character offset is restored
+only when the place did not move. Before this, a book whose chapter the OCR had replaced restored the offset
+into a different sentence, so a resume skipped words he had never heard. Four checks in `libview`.

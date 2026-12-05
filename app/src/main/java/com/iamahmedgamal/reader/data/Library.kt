@@ -63,6 +63,17 @@ object Library {
         return ClampResult(to, moved, p)
     }
 
+    /**
+     * How far into the sentence a resume may start.
+     *
+     * The saved character offset belongs to the sentence it was saved in. If the place had to move - a
+     * re-imported book, a chapter the OCR replaced - the offset points into words he never heard, and
+     * resuming there would skip the beginning of a sentence he is about to hear for the first time. So the
+     * offset survives only when nothing moved.
+     */
+    fun resumeChar(savedChar: Int, moved: Moved): Int =
+        if (moved == Moved.NO) savedChar.coerceAtLeast(0) else 0
+
     fun clamp(p: Progress, chapterCount: Int, sentenceCount: (Int) -> Int): Progress {
         if (chapterCount <= 0) return Progress(0, 0)
         val c = p.chapter.coerceIn(0, chapterCount - 1)

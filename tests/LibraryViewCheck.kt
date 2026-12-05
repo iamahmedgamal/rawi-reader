@@ -40,6 +40,12 @@ fun main() {
     ck("a book with a minute left still says one", Library.minutesLeft(180, 900, fiveMin) == 1)
     ck("the floor is the five minute default", Library.PACE_FLOOR_MS == fiveMin)
 
+    // a resume offset belongs to the sentence it was saved in
+    ck("nothing moved keeps the offset", Library.resumeChar(140, Library.Moved.NO) == 140)
+    ck("a moved chapter drops the offset", Library.resumeChar(140, Library.Moved.CHAPTER) == 0)
+    ck("a moved sentence drops the offset", Library.resumeChar(140, Library.Moved.SENTENCE) == 0)
+    ck("a negative offset is not a position", Library.resumeChar(-5, Library.Moved.NO) == 0)
+
     println(if (failed == 0) "ALL PASS" else "FAILED $failed")
     if (failed != 0) kotlin.system.exitProcess(1)
 }

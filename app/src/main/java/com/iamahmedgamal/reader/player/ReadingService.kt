@@ -321,7 +321,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         // the offset is only meaningful for the sentence it was saved in, so it is restored together with
         // the sentence index and nothing else: a resume after a kill continues from the word he heard, not
         // from the first word of the sentence
-        lastChar = store.savedChar(id)
+        // only when the place did not move: an offset into a sentence that is no longer the same sentence
+        // would skip words he has never heard
+        lastChar = com.iamahmedgamal.reader.data.Library.resumeChar(store.savedChar(id), clamped.moved)
         curSentence = sIdx
         if (play) playNow()
     }
