@@ -262,6 +262,13 @@ Started 2026-12-04 night (lane G). What exists so far, all local and tested:
   36k-word list; on a 3-page scanned PDF in Chrome the running header was gone from all three
   cleaned pages and every body line kept. OCR output can be copied or saved as .txt.
 
+## Never seen on a screen (read this before the next build goes to him)
+Nothing in this repo has run on a phone or an emulator from this build box. Everything below is compile-checked and logic-tested only, so when the voice is settled and the next build goes out, these are the first things to look at, in this order:
+1. The library row: the book title, "Chapter n of m", and the new "Scan kept: 5.3 MB" line under it. Check it does not crowd the row or push the delete button off, and that it reads correctly in Arabic (RTL) and at 200 % font scale.
+2. The over-80 MB dialog: it appears once, names the book and the size, and both buttons land where they say. There is no book that big in his library yet, so it needs a deliberate test (a large scanned PDF) rather than waiting for it to happen.
+3. The reader's preparing block: the preparing line, the progress bar and "Reading pages: N of 645" while a scanned chapter is still being read. It must not jump or reflow as the counter moves, and it must disappear the moment the chapter has text.
+4. The first-run screen: the four points and the Start button on a 6.9-inch screen, in Arabic, in the dark theme, and that it only ever appears once.
+
 ## Review passes
 - Scan in the library (2026-12-05, owner lane): a scanned book's row now shows what its kept scan costs (`data/Sizes.kt`, e.g. "Scan kept: 5.3 MB"), a book whose scan is over 80 MB gets one warning with the size and a "delete the scan, keep the text" choice (`Store.scanWarned` / `markScanWarned`, so it is shown once per book and never again), and the row keeps that button afterwards so the choice is still there later. `Store.dropScan` deletes only the PDF: the chapters, the word boxes and the reading position stay, and a short confirmation says so. The reader now uses the preparing state: while the current chapter is still being read from the scan it shows the preparing line, a progress bar and "Reading pages: N of 645", whether or not he has pressed play, so a 645-page book never looks stuck. `tests/ToolsCheck.kt` 29 checks ALL PASS (8 new for the size rounding), release compile green. The layout is compile-checked only: there is no device or emulator here, so the row and the dialog still need one visual pass on his phone.
 ## Lane change (2026-12-05, from Ahmed through main)

@@ -13,6 +13,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,6 +24,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -157,6 +160,8 @@ class MainActivity : ComponentActivity() {
         // the over-80 MB scan warning, shown once per book; the row keeps the button afterwards
         var bigScan by remember { mutableStateOf<DocMeta?>(null) }
         var notice by remember { mutableStateOf<String?>(null) }
+        // the first run gets one screen that says what the app does and what a scan costs, once
+        var intro by remember { mutableStateOf(!store.seenIntro) }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) importUri(uri, null)
         }
@@ -174,6 +179,7 @@ class MainActivity : ComponentActivity() {
                 b > 80L * 1024 * 1024 && !store.scanWarned(it.id)
             }?.let { bigScan = it }
         }
+        if (intro) { IntroScreen { store.seenIntro = true; intro = false }; return }
         if (screen == "reader") { ReaderScreen(); return }
         if (rep != null) AlertDialog(onDismissRequest = { rep = null },
             title = { Text(stringResource(R.string.replacements_title)) },
@@ -267,6 +273,39 @@ class MainActivity : ComponentActivity() {
                     OutlinedTextField(v, { v = it }, label = { Text(hint) }, minLines = if (withTitle) 6 else 1)
                 }
             })
+    }
+
+    /**
+     * First run, once. Says what the app does and, plainly, what a scanned book costs in time: the wait
+     * is the thing a new reader is most likely to read as a hang. Colours come from the theme only, so it
+     * sits right in the dark theme like every other screen.
+     */
+    @Composable
+    fun IntroScreen(onDone: () -> Unit) {
+        Scaffold { pad ->
+            Column(
+                Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(22.dp)
+            ) {
+                Text(stringResource(R.string.intro_title), style = MaterialTheme.typography.headlineMedium)
+                IntroPoint(Icons.Default.FileOpen, stringResource(R.string.intro_import_title), stringResource(R.string.intro_import))
+                IntroPoint(Icons.Default.List, stringResource(R.string.intro_scan_title), stringResource(R.string.intro_scan))
+                IntroPoint(Icons.Default.RecordVoiceOver, stringResource(R.string.intro_voice_title), stringResource(R.string.intro_voice))
+                IntroPoint(Icons.Default.Warning, stringResource(R.string.intro_battery_title), stringResource(R.string.intro_battery))
+                FilledTonalButton(onDone, Modifier.fillMaxWidth()) { Text(stringResource(R.string.intro_start)) }
+            }
+        }
+    }
+
+    @Composable
+    private fun IntroPoint(icon: ImageVector, title: String, body: String) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(body, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 
     @OptIn(ExperimentalMaterial3Api::class)

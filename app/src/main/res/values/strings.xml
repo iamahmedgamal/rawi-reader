@@ -42,6 +42,16 @@
     <string name="scan_big_title">This scan takes a lot of space</string>
     <string name="scan_big_body">The scan of \"%1$s\" is %2$s. You can delete the scan and keep the text: the words, the chapters and your place stay, only the page images go.</string>
     <string name="keep_scan">Keep it</string>
+    <string name="intro_title">Welcome to Rawi</string>
+    <string name="intro_import_title">Bring your own books</string>
+    <string name="intro_import">Import a PDF, an EPUB, a Word file or plain text. A book that already has text inside it is ready the moment it lands in the library.</string>
+    <string name="intro_scan_title">Scanned books take a little longer</string>
+    <string name="intro_scan">A scanned book has no text inside it, so Rawi reads its pages one by one. The first part is ready in about half a minute, and the page counter moves the whole time: page 12 of 645. Any part that is already read can be played while the rest is still being read, and the reading keeps going while you are on another screen.</string>
+    <string name="intro_voice_title">The voice</string>
+    <string name="intro_voice">Rawi reads with an Arabic voice on the phone. If it sounds wrong, open Voice in the reader and pick another one; the Arabic voice from Google sounds best when it is installed.</string>
+    <string name="intro_battery_title">Reading with the screen off</string>
+    <string name="intro_battery">Allow Rawi to run without battery limits, so the reading does not stop when the screen goes dark.</string>
+    <string name="intro_start">Start</string>
     <string name="scan_dropped">Scan deleted. The text and your place in the book are untouched.</string>
     <string name="update_title">Update available</string>
     <string name="update_body">A newer version (%1$s) is ready. Update now?</string>

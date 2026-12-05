@@ -168,6 +168,11 @@ class Store(private val ctx: Context) {
     fun folder(id: String): String = prefs.getString("f_$id", "") ?: ""
     fun setFolder(id: String, name: String) { prefs.edit().apply { if (name.isBlank()) remove("f_$id") else putString("f_$id", name.trim()) }.apply() }
 
+    /** Whether the first-run screen has been read and dismissed; it is shown once, on the first launch. */
+    var seenIntro: Boolean
+        get() = prefs.getBoolean("seen_intro", false)
+        set(v) { prefs.edit().putBoolean("seen_intro", v).apply() }
+
     /** 0 follows the phone, 1 light, 2 dark, 3 pure black (saves battery on OLED). */
     var theme: Int
         get() = prefs.getInt("theme", 0)

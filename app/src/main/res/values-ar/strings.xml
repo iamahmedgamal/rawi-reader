@@ -42,6 +42,16 @@
     <string name="scan_big_title">النسخة الممسوحة واخدة مساحة كبيرة</string>
     <string name="scan_big_body">نسخة \"%1$s\" الممسوحة حجمها %2$s. تقدر تمسح النسخة وتسيب النص: الكلام والفصول ومكانك في الكتاب هيفضلوا زي ما هما، بس صور الصفحات هي اللي هتروح.</string>
     <string name="keep_scan">سيبها زي ما هي</string>
+    <string name="intro_title">أهلاً بيك في راوي</string>
+    <string name="intro_import_title">هات كتبك</string>
+    <string name="intro_import">استورد PDF أو EPUB أو ملف وورد أو نص عادي. الكتاب اللي جواه نص بيبقى جاهز أول ما يدخل المكتبة.</string>
+    <string name="intro_scan_title">الكتب الممسوحة بتاخد شوية وقت</string>
+    <string name="intro_scan">الكتاب الممسوح مفيش جواه نص، فراوي بيقرا صفحاته صفحة صفحة. أول جزء بيبقى جاهز في حدود نص دقيقة، وعدّاد الصفحات ماشي طول الوقت: صفحة ١٢ من ٦٤٥. أي جزء خلص تقدر تسمعه والباقي بيتقرا، والقراية بتكمل وانت على شاشة تانية.</string>
+    <string name="intro_voice_title">الصوت</string>
+    <string name="intro_voice">راوي بيقرا بصوت عربي من الموبايل. لو الصوت مش عاجبك، افتح «الصوت» جوه القارئ واختار صوت تاني؛ صوت جوجل العربي أحسن واحد لو كان متسطب.</string>
+    <string name="intro_battery_title">القراية والشاشة مقفولة</string>
+    <string name="intro_battery">خلّي راوي يشتغل من غير حدود البطارية، عشان القراية متقفش لما الشاشة تقفل.</string>
+    <string name="intro_start">يلا بينا</string>
     <string name="scan_dropped">النسخة الممسوحة اتمسحت. النص ومكانك في الكتاب زي ما هما.</string>
     <string name="update_title">تحديث جديد</string>
     <string name="update_body">فيه نسخة أحدث (%1$s). تحدّث دلوقتي؟</string>
