@@ -111,21 +111,19 @@ highlighted), `VoicePicker` (system TTS voices).
 - Play: `targetSdk 36` when it is bumped, SAF/MediaStore only, never `MANAGE_EXTERNAL_STORAGE`, and
   no Play upload without the founder's explicit go-ahead.
 
-## Next, in order
+## Next, in order (rewritten 2026-12-05 15:12)
 
-1. Two-column pages: measured on a two-column Arabic page, and Tesseract's own page segmentation
-   already reads the right column first, then the left, in order, exactly as Arabic reads. Cropping
-   the columns apart gave the same text with more junk, so nothing is needed here. `OcrScore.gutterOf`
-   stays unused.
-2. Skip a scanned table of contents at the start: done. `PageFlow.looksLikeContents` flags a page
-   whose lines are mostly short entries ending in a page number, or mostly chapter entries when the
-   numbers were lost. Verified against real OCR of two synthetic scanned contents pages
-   (`tests/TocScanCheck.kt`): a clean scan comes back with the Arabic-Indic digits mangled into
-   Latin digits and slashes (detected by the number rule), and a degraded one loses most numbers
-   and reads the dotted leaders as full stops (detected by the chapter-entry rule after leaders are
-   stripped from the stop count). None of the twelve scanned body pages is flagged.
-3. Skew: measured, and rotating a page back made OCR worse (41.6% vs 36.9%), so it stays out until a
-   real sample says otherwise.
+The OCR questions that used to head this list are answered and closed (two-column pages need nothing, a
+scanned contents page is skipped, skew makes OCR worse). What is actually next:
+
+1. **Device truth.** Builds 0.1.12 to 0.1.19 have never run on a phone. `docs/DEVICE-TEST.md` is the
+   pass/fail list, ten items, about fifteen minutes.
+2. **Phase two voice, when Ahmed opens it.** One comparison on his ear: the phone's own Arabic voice against
+   one bundled neural voice. Nabra is out (no ض ط ص ظ), Piper kareem-medium was rejected three times, so
+   whatever is tried next needs a new model, not a new tuning of the old one.
+3. **The diacritiser**, held on purpose. It comes back only with a bundled voice and a measurement on that
+   voice; the 5.42% -> 26.22% phoneme number was measured through our own phonemiser, not through a system
+   engine.
 
 ## Left over from the OCR passes
 
@@ -144,52 +142,43 @@ committed at `tests/fixtures/degraded/`, and `java -jar cf.jar tests/fixtures/de
 chapter loop over it - two chapters, the carried sentence intact across the page 8/9 boundary, no
 book word lost.
 
-## Open items
+## Open items (rewritten 2026-12-05 15:12)
 
-- **Where reading starts.** A fresh import starts at chapter 0, sentence 0: `Store.add` writes progress
-  0:0 for every new book, and there is a "start from the beginning" button under the chapter title
-  (sends `ACTION_CHAPTER` 0). The reader also restores the saved
-  position of the last document and plays it (`openLast` -> `openDoc(play=true)` -> `store.progress`),
-  which is why a book reopened mid-listen shows "Pages 1-8" with text from the middle. Front matter
-  inside the first 8 pages (cover, title) is skipped now, and a scanned table of contents is too.
+- **Where reading starts.** A fresh import starts at chapter 0, sentence 0 (`Store.add` writes progress
+  0:0), and the reader restores the saved position of the last document and plays it, which is why a book
+  reopened mid-listen shows the middle of the book. Front matter inside the first 8 pages is dropped now, and
+  so is a scanned table of contents. A "start from the beginning" button sits under the chapter title.
+1. **Device run.** Every build from 0.1.12 to 0.1.19 is code-complete and none has been on a phone. The APK
+   is 24.9 MB and installs over earlier test builds (same throwaway key, SHA-256 5b8dd237...).
+2. **The online voice is inert and stays inert in phase one.** `voiceWorkerUrl` is empty in `RemoteConfig`,
+   so nothing leaves the phone and the system voice reads everything. `ProviderPolicy` and `ProxyThrottle`
+   are consulted, but in a regime where the only source is the system voice; on-device coverage as a policy
+   input is unwired. This is phase-two work, not a defect.
+3. **The page view** highlights the spoken word when the engine reports a position and falls back to the
+   sentence. Word timings from cached audio are parsed and served but unused, because no cached audio is ever
+   produced now.
+4. **Supertonic** stays out until its dependency and config setter names are verified (docs/BATCH-DAY.md).
+5. **The sleep timer and the resume offset now persist**, and both are unverified on a device: see the device
+   list below.
 
+## What still needs a device, in order (rewritten 2026-12-05 15:12)
 
-1. Packaging build and a device run. `:app:assembleRelease` builds a 45 MB APK at tip `925a97d`;
-   nothing after the rebuild has run on a device.
-2. Offline Supertonic engine is out of the build until its dependency and config setter names are
-   verified (see docs/BATCH-DAY.md).
-3. The page view highlights the spoken word when the engine reports a position, and falls back to the
-   sentence. Word timings from cached online audio are parsed and served but not yet used by the
-   service, because cached-audio playback is not wired into it yet.
-4. ~~`PLAY.md` release steps are stale if they still mention Actions.~~ Checked 2026-12-04: no
-   Actions or CI mentions left in `PLAY.md`.
-5. **`ProviderPolicy` and `ProxyThrottle` are consulted by the service since the lane F merge, but only
-   in the simple cached-or-system-voice regime** (the online voice is still off, item 6): `speakCurrent`
-   picks its source through `ProviderPolicy.sourceFor` and honors its backoff, and the Worker enforces a
-   per-user daily cap next to the global one. Still unwired: on-device coverage as an input to the policy
-   (lane F continues this).
-6. The online voice is inert until remote settings name the Worker (`voiceWorkerUrl` in the remote
-   config JSON, empty today). With it set, the service downloads the current paragraph and the next
-   two off the main thread, then plays them; without it, nothing leaves the phone and the system
-   voice reads everything. There is no dashboard section publishing that URL yet.
+Short, ordered list of things no amount of local building can prove. The cached-audio items that used to be
+here are gone with the online voice: nothing renders audio on this build.
 
-## What still needs a device, in order
-
-Short, ordered list of things no amount of local building can prove:
-
-1. **Cached audio plays at all.** With at least one paragraph on disk, does it play, does the word
-   highlight follow it, does it advance to the next sentence, and does a corrupt file fall back to
-   the system voice instead of stalling.
-2. **The system voice path still behaves** after the clip work: play, pause, next, previous, speed,
-   sleep timer, lock-screen and headset buttons, resuming after a phone call.
-3. **The page view is right on a real scanned book**: correct page for the sentence, boxes over the
-   right words, no drift at the end of a chapter.
-4. **OCR import on a real scanned book**: background progress, resumability after a kill, and whether
-   the text is readable enough to listen to.
-5. **Every import path**: share sheet, PDF, EPUB, DOCX, TXT, and a link to an article.
-6. **A long session**: thirty minutes with the screen off, audio focus changes, and the sleep timer.
-7. **Cache size on a real device** after a few chapters, and that eviction never deletes the chapter
-   being read.
+1. **The voice picker's rows** at phone width: a readable name, the gender word, a star and a sample button
+   on one row, and the sample actually speaking.
+2. **The library, both states**: the last-read card, the rows, the bottom add actions against the keyboard,
+   and a long Arabic title truncating rather than pushing the row apart.
+3. **Background reading with the screen off** past a lock, and the wake lock surviving a session longer than
+   ten minutes now that it renews per sentence.
+4. **The sleep timer**: two minutes stopping within one sentence, end-of-chapter stopping at the next one, and
+   a kill during a timed session not reading past the deadline when the app comes back.
+5. **Resume from the same word** after a force-stop, and the offset being ignored when the sentence changed.
+6. **The page view on a real scanned book**: right page for the sentence, boxes over the right words.
+7. **Every import path**: share sheet, PDF, EPUB, DOCX, TXT, and a link to an article.
+8. **A phone with no Arabic voice at all**: the picker's own sentence and the settings button, not a silent
+   refusal.
 
 ### Watermark rule vs repeated real content (found 2026-12-04 evening, FIXED same night)
 
