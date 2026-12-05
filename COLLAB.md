@@ -24,6 +24,8 @@ the field to `PlayState` and uses it in the same change; there is nobody to requ
 reviews a screen, the output is a written review: what is wrong, what it should be, and why. The owner
 implements, tests and answers.
 
+**Arabic copy rules live in `docs/ARABIC-COPY.md`.** No shadda in UI copy, helper text never below 15sp, Egyptian register, and no claim the build cannot back up. Read it before proposing or changing a string.
+
 **No APK until the voice is settled.** Nobody but the owner builds, and the owner is not packaging
 releases right now.
 
