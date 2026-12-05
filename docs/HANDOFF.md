@@ -1084,3 +1084,48 @@ these, and a frame goes out after each group.
 ### Still owed before this batch
 The clamp line in the library row, the finished flag with «إعادة من البداية», the spoken chapter seam, the
 page-read and update failure sentences, and the lock-screen player. None of them are written yet.
+
+## 2026-12-05 21:08 - the batch, with the exact shape of each change
+
+The toolchain is local and warm: `JAVA_HOME=/tmp/dl/jdk-17.0.21.1+2`, `ANDROID_HOME=/tmp/dl/sdk`,
+`/tmp/dl/gradle-8.10.2/bin/gradle --offline --daemon --configuration-cache :app:compileReleaseKotlin`.
+The first compile needs more than one command's worth of time on this box (1 CPU, 2 GB); once the task has
+completed, the same command returns in about 9 seconds. `aapt2 compile` on both string files is the
+one-second check for a values-string escape. No push may start a workflow: `screenshots` is dispatch-only now.
+
+### 1. The clamp line (do this first)
+- `data/Store.kt`: two functions next to `markScanWarned`, same shape -
+  `fun clampNote(id: String): String? = prefs.getString("cn_$id", null)` and
+  `fun setClampNote(id: String, note: String?)` writing or removing `cn_$id`.
+- `player/ReadingService.kt:308`: use `Library.clampWithReason(...)` instead of `clamp(...)`; when
+  `moved == CHAPTER` write `store.setClampNote(id, ctx.getString(R.string.clamp_moved_chapter))`, when
+  `SENTENCE` the other string, when `NO` clear it.
+- `LibRow` gains `note: String?` - and `docs/harness/ScreenShots.kt.txt` builds `LibRow(...)` with positional
+  arguments, so add the field at the end with a default (`= null`) and the harness needs no edit.
+- `LibraryScreen.kt` state line: when `note != null`, print it under the position line in the secondary ink.
+- Strings (both files): `clamp_moved_chapter` = «مكانك اتغيّر لأن الملف اتحدّث، رجعناك لأول الفصل»,
+  `clamp_moved_sentence` = «مكانك اتغيّر لأن الصفحة اتقصرت، رجعناك لأول جملة فيها».
+- Test in `tests/PhaseOneCheck.kt`: the four `clampWithReason` checks are already written; add one that the
+  note text is chosen by `Moved` and not by anything else.
+
+### 2. The finished flag
+- `Store`: `fun finished(id: String): Boolean = prefs.getBoolean("fin_$id", false)` and `setFinished`.
+- `advanceChapter`, last-chapter branch (already changed to pause and keep the place): also
+  `store.setFinished(d.id, true)`.
+- Opening a book clears the flag (`setFinished(id, false)`) unless the open is the "start again" action.
+- Library row: a finished book shows «خلصته» and its action becomes «إعادة من البداية», which opens at
+  chapter 0 and clears the flag.
+
+### 3. The chapter seam
+- `advanceChapter`, when it moves to the next chapter: speak `«الفصل « + (idx+1)` before the chapter's first
+  sentence. The service speaks sentences from the document, so the seam needs one extra utterance that is not
+  in the document: the cheapest honest way is a `seam: String?` field on the service that `speakCurrent()`
+  emits first and clears, rather than a fake sentence pushed into the text.
+- Last chapter: speak the end line (Codex's wording: the end of the book) and keep the finished flag.
+
+### 4. Page-read and update failure
+- Page read: the OCR path has no sentence for "this page could not be read". One string
+  «القراءة وقفت عند الصفحة %1$d. تكمّل من هنا؟» with one action that resumes from that page.
+- Update: `update_downloading` exists; a failed download needs one sentence and one retry action.
+- Progress wording while preparing: «بنجهّز الصفحة» / «بنجهّز الصوت» above the two bars that currently carry
+  no words (`LibraryScreen.kt:86`, `:230`, `MainActivity.kt:442`).
