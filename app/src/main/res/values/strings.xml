@@ -20,7 +20,6 @@
     <string name="minutes">%1$d min</string>
     <string name="chapter_of">Chapter %1$d of %2$d</string>
     <string name="delete">Delete</string>
-    <string name="fix_arabic">Fix Arabic text order</string>
     <string name="no_voice">No voice installed for this language. Install one in Text-to-speech settings.</string>
     <string name="open_tts">Open voice settings</string>
     <string name="back">Back</string>
@@ -71,7 +70,6 @@
     <string name="voice_arabic">Arabic</string>
     <string name="voice_english">English</string>
     <string name="voice_all">All</string>
-    <string name="voice_favorite">Favourite</string>
     <string name="voice_loading">Reading the voice list…</string>
     <string name="voice_none">No voices match</string>
     <string name="voice_note">Voices come from the phone\'s text-to-speech engine.</string>

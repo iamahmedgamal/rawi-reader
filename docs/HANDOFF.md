@@ -268,6 +268,19 @@ Started 2026-12-04 night (lane G). What exists so far, all local and tested:
 ## Copy that must change when the bundled voice ships (2026-12-05)
 Audited every string that mentions the voice. None of them promises a human voice or a quality the build cannot back up; the first-run line says only that the reading uses an Arabic voice and that Voice changes it. Two strings become false the moment the bundled ClArTTS voice replaces the system engine and must change in the same commit as the engine wiring: `voice_note` ("Voices come from the phone's text-to-speech engine." / "الأصوات بتيجي من محرك تحويل النص إلى كلام في الموبايل.") and `no_voice` / `open_tts`, which send him to the phone's Text-to-speech settings. After the bundled voice, the picker lists the voices we ship and the phone-settings route is only a fallback.
 
+## A test that cannot run is a claim about your harness until you prove otherwise (2026-12-05)
+Written down because it cost real time three times in one night, in this project and in another lane the
+same night:
+1. A design render lied about two Arabic words: the face and the size broke the glyphs, not the copy. The
+   picture was evidence only after it was regenerated in the face Android uses and read cropped at 3x.
+2. A guard kept passing because the failure had changed shape and the guard no longer looked at it.
+3. Three suites were reported as "cannot run" because of a stale jar and two wrong file lists. Two of the
+   three needed nothing but their exact file set. One of the three was genuinely blocked and was fixed by
+   splitting a pure core out of an Android file.
+The rule: before reporting that something cannot run, fails or is broken, prove the claim is about the code
+and not about the recipe. Evidence that can come from a previous run is not evidence; delete the artifact,
+name the exact inputs, and check the shape of the failure matches the shape of the code you changed.
+
 ## Arabic copy rules (2026-12-05)
 `docs/ARABIC-COPY.md` is now the place for them, and `COLLAB.md` points at it: no shadda in UI copy (a shadda plus a following meem collapses into one glyph at small sizes and correct Arabic reads as broken), helper text never below 15sp, Egyptian register, digits and claim rules, and the key-parity check. Read it before writing or changing a string.
 

@@ -42,6 +42,18 @@ for k, v in en.items():
     if not v.strip():
         fail(f'{k} is empty in the English file')
 
-print(f'{len(en)} keys in each file')
+# every string the code asks for must exist, and a key nothing uses is worth knowing about
+import glob, os
+used = set()
+for f in glob.glob('app/src/main/java/**/*.kt', recursive=True):
+    src = open(f, encoding='utf-8').read()
+    used |= set(re.findall(r'R\.string\.([A-Za-z0-9_]+)', src))
+for k in sorted(used - set(en)):
+    fail(f'{k} is used in the code and missing from both strings files')
+unused = sorted(set(en) - used)
+if unused:
+    print('note: defined and not used in Kotlin: ' + ', '.join(unused))
+
+print(f'{len(en)} keys in each file, {len(used)} used in the code')
 print('ALL PASS' if bad == 0 else f'{bad} FAILED')
 sys.exit(1 if bad else 0)

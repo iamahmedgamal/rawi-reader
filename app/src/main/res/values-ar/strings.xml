@@ -20,7 +20,6 @@
     <string name="minutes">%1$d دقيقة</string>
     <string name="chapter_of">الفصل %1$d من %2$d</string>
     <string name="delete">حذف</string>
-    <string name="fix_arabic">تصحيح ترتيب النص العربي</string>
     <string name="no_voice">مفيش صوت مثبت للغة دي. ثبت واحد من إعدادات تحويل النص إلى كلام.</string>
     <string name="open_tts">فتح إعدادات الصوت</string>
     <string name="back">رجوع</string>
@@ -71,7 +70,6 @@
     <string name="voice_arabic">عربي</string>
     <string name="voice_english">إنجليزي</string>
     <string name="voice_all">الكل</string>
-    <string name="voice_favorite">مفضل</string>
     <string name="voice_loading">جار قراءة قائمة الأصوات…</string>
     <string name="voice_none">لا يوجد صوت مطابق</string>
     <string name="voice_note">الأصوات تأتي من محرك النطق في الهاتف.</string>
