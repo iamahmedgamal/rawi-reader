@@ -84,6 +84,127 @@ fun main() {
     val big = EpubReader.read(files + ("OEBPS/ch 1.xhtml" to "<html><body><h1>طويل</h1>$long</body></html>".toByteArray()), "x")
     ck("epub very long chapter is split", big.chapters.size > 2, "${big.chapters.size}")
 
+    // ---- epub: the layouts real books use, not just the happy path
+    fun opfOf(title: String, docs: List<Pair<String, String>>, navHref: String?, ncxHref: String?): String {
+        val items = docs.joinToString("") { (id, href) -> "<item id=\"$id\" href=\"$href\"/>" }
+        val navItem = if (navHref != null) "<item id=\"nav\" href=\"$navHref\" properties=\"nav\"/>" else ""
+        val ncxItem = if (ncxHref != null) "<item id=\"ncx\" href=\"$ncxHref\" media-type=\"application/x-dtbncx+xml\"/>" else ""
+        val spine = docs.joinToString("") { (id, _) -> "<itemref idref=\"$id\"/>" }
+        return "<?xml version=\"1.0\"?><package xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><metadata><dc:title>$title</dc:title></metadata>" +
+            "<manifest>$items$navItem$ncxItem</manifest><spine>$spine</spine></package>"
+    }
+
+    fun bookOf(
+        docs: List<Pair<String, String>>,
+        bodies: Map<String, String>,
+        title: String = "كتاب العينة",
+        navHref: String? = null,
+        navBody: String? = null,
+        ncxHref: String? = null,
+        ncxBody: String? = null,
+    ): Map<String, ByteArray> {
+        val m = LinkedHashMap<String, String>()
+        m["META-INF/container.xml"] = container
+        m["OEBPS/content.opf"] = opfOf(title, docs, navHref, ncxHref)
+        for ((_, href) in docs) m["OEBPS/$href"] = bodies.getValue(href)
+        if (navHref != null && navBody != null) m["OEBPS/$navHref"] = navBody
+        if (ncxHref != null && ncxBody != null) m["OEBPS/$ncxHref"] = ncxBody
+        return zip(m)
+    }
+
+    fun xhtml(vararg blocks: String) = "<html><body>" + blocks.joinToString("") + "</body></html>"
+    fun para(times: Int) = "نص عربي طويل يكفي ليكون فصلا في الكتاب. ".repeat(times)
+
+    // a paragraph inside a blockquote or a list item was collected twice: the book read it out twice
+    val nested = bookOf(listOf("c1" to "n1.xhtml"), mapOf("n1.xhtml" to xhtml(
+        "<blockquote><p>اقتباس داخل صندوق النص العربي الطويل.</p></blockquote>",
+        "<ul><li><p>عنصر قائمة فيه فقرة كاملة من النص العربي.</p></li></ul>",
+        "<p>" + para(2) + "</p>")))
+    val nestedText = EpubReader.read(nested, "x").chapters.joinToString(" ") { it.text }
+    ck("epub nested block read once", Regex("اقتباس داخل صندوق").findAll(nestedText).count() == 1, nestedText.take(60))
+    ck("epub list item paragraph read once", Regex("عنصر قائمة").findAll(nestedText).count() == 1)
+
+    // old converters put the chapter in bare divs with <br> and no <p> at all
+    val bareDiv = bookOf(listOf("c1" to "b1.xhtml"), mapOf("b1.xhtml" to
+        "<html><body><div>سطر أول من النص العربي في هذا الفصل<br/>سطر ثانٍ من النص العربي في هذا الفصل<br/>سطر ثالث من النص العربي في هذا الفصل</div></body></html>"))
+    ck("epub bare div chapter read", EpubReader.read(bareDiv, "x").chapters.joinToString(" ") { it.text }.contains("سطر ثالث"))
+
+    // the book's own table of contents names the chapters; without it a 242-file book is "كتاب (37)"
+    val twoDocs = listOf("c1" to "n1.xhtml", "c2" to "n2.xhtml")
+    val twoBodies = mapOf("n1.xhtml" to xhtml("<p>" + para(3) + "</p>"), "n2.xhtml" to xhtml("<p>" + para(3) + " الفصل الثاني</p>"))
+    val navDoc = "<html><body><nav><ol><li><a href=\"n1.xhtml\">مقدمة الكتاب</a></li><li><a href=\"n2.xhtml\">الفصل الثاني</a></li></ol></nav></body></html>"
+    val withNav = EpubReader.read(bookOf(twoDocs, twoBodies, navHref = "nav.xhtml", navBody = navDoc), "x")
+    ck("epub nav titles", withNav.chapters.map { it.title } == listOf("مقدمة الكتاب", "الفصل الثاني"), withNav.chapters.map { it.title }.toString())
+
+    val ncxDoc = "<?xml version=\"1.0\"?><ncx><navMap>" +
+        "<navPoint id=\"p1\"><navLabel><text>الباب الأول</text></navLabel><content src=\"n1.xhtml\"/></navPoint>" +
+        "<navPoint id=\"p2\"><navLabel><text>الباب الثاني</text></navLabel><content src=\"n2.xhtml#s\"/></navPoint>" +
+        "</navMap></ncx>"
+    val withNcx = EpubReader.read(bookOf(twoDocs, twoBodies, ncxHref = "toc.ncx", ncxBody = ncxDoc), "x")
+    ck("epub ncx titles", withNcx.chapters.map { it.title } == listOf("الباب الأول", "الباب الثاني"), withNcx.chapters.map { it.title }.toString())
+
+    // producer front matter must not be read aloud as page one
+    val noticePage = "<html><body><h1>Notice</h1><p>This book was produced in EPUB format by the Internet Archive. " +
+        "The book pages were scanned and converted to EPUB format automatically. This process relies on optical character recognition.</p></body></html>"
+    val withNotice = EpubReader.read(bookOf(
+        listOf("c0" to "notice.html", "c1" to "n1.xhtml"),
+        mapOf("notice.html" to noticePage, "n1.xhtml" to xhtml("<p>" + para(4) + "</p>"))), "x")
+    ck("epub producer notice dropped", withNotice.chapters.size == 1 && !withNotice.chapters[0].text.contains("Internet Archive"), "${withNotice.chapters.size}")
+
+    val bannerPage = xhtml("<p>The text on this page is estimated to be only 30.78% accurate</p>", "<p>Page 7</p>", "<p>" + para(3) + "</p>")
+    val withBanner = EpubReader.read(bookOf(listOf("c1" to "n1.xhtml"), mapOf("n1.xhtml" to bannerPage)), "x")
+    val bannerText = withBanner.chapters.joinToString(" ") { it.text }
+    ck("epub ocr banner and page label dropped", !bannerText.contains("estimated") && !bannerText.contains("Page 7"), bannerText.take(50))
+
+    // a Project Gutenberg licence block sits between markers inside the text
+    val gutenberg = xhtml(
+        "<p>*** START OF THE PROJECT GUTENBERG EBOOK كتاب ***</p>",
+        "<p>" + para(4) + "</p>",
+        "<p>*** END OF THE PROJECT GUTENBERG EBOOK كتاب ***</p>",
+        "<p>This licence text must never be read aloud to the reader.</p>")
+    val gbText = EpubReader.read(bookOf(listOf("c1" to "n1.xhtml"), mapOf("n1.xhtml" to gutenberg)), "x")
+        .chapters.joinToString(" ") { it.text }
+    ck("epub gutenberg markers removed", !gbText.contains("GUTENBERG") && !gbText.contains("licence text") && gbText.contains("نص عربي"), gbText.take(50))
+
+    val shared = xhtml("<p>The text on this page is estimated to be only 12.50% accurate " + para(2) + "</p>")
+    val sharedText = EpubReader.read(bookOf(listOf("c1" to "n1.xhtml"), mapOf("n1.xhtml" to shared)), "x")
+        .chapters.joinToString(" ") { it.text }
+    ck("epub accuracy banner cut from a shared line", !sharedText.contains("estimated") && sharedText.contains("نص عربي"), sharedText.take(40))
+
+    // a Windows-1256 page used to arrive as replacement characters
+    val cp1256 = java.nio.charset.Charset.forName("windows-1256")
+    val cpFiles = LinkedHashMap<String, ByteArray>()
+    cpFiles["META-INF/container.xml"] = container.toByteArray()
+    cpFiles["OEBPS/content.opf"] = opfOf("كتاب قديم", listOf("c1" to "n1.xhtml"), null, null).toByteArray()
+    cpFiles["OEBPS/n1.xhtml"] = xhtml("<p>" + para(3) + "</p>").toByteArray(cp1256)
+    ck("epub windows-1256 page decoded", EpubReader.read(cpFiles, "x").chapters.joinToString(" ") { it.text }.contains("نص عربي"))
+
+    // the metadata title is often the file's name
+    ck("epub title drops a pdf prefix", EpubReader.read(
+        bookOf(listOf("c1" to "n1.xhtml"), mapOf("n1.xhtml" to xhtml("<p>" + para(2) + "</p>")), title = "pdf ارتياض العلوم"), "x").title == "ارتياض العلوم")
+
+    // a scan converted to EPUB is one file per page: 1,637 pages became 1,637 chapters
+    val pages = (1..6).map { "c$it" to "p$it.xhtml" }
+    val pageBodies = pages.associate { (_, href) -> href to xhtml("<p>" + "نص صفحة من الكتاب الممسوح ضوئيا. ".repeat(50) + "</p>") }
+    val scanned = EpubReader.read(bookOf(pages, pageBodies), "x")
+    ck("epub page-per-file grouped into chapters", scanned.chapters.size < 6 && scanned.chapters.all { it.text.length >= 4000 }, "${scanned.chapters.size}")
+
+    // ---- docx: heading styles and text boxes
+    val headDoc = "<?xml version=\"1.0\"?><w:document $w><w:body>" +
+        "<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t>المقدمة</w:t></w:r></w:p>" +
+        "<w:p><w:r><w:t>نص المقدمة في المخطوط العربي.</w:t></w:r></w:p>" +
+        "<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t>الفصل الأول</w:t></w:r></w:p>" +
+        "<w:p><w:r><w:t>نص الفصل الأول في المخطوط العربي.</w:t></w:r></w:p></w:body></w:document>"
+    val sections = DocxReader.sections(headDoc, "س")
+    ck("docx headings become chapters", sections != null && sections.size == 2 && sections[0].title == "المقدمة", sections?.map { it.title }.toString())
+    ck("docx headings carry their own text", sections != null && sections[1].text.contains("نص الفصل الأول") && !sections[1].text.contains("نص المقدمة"))
+    ck("docx without heading styles has no sections", DocxReader.sections(docx, "س") == null)
+
+    val textBox = "<?xml version=\"1.0\"?><w:document $w><w:body><w:p><w:r><w:t>قبل الصندوق</w:t></w:r>" +
+        "<w:r><w:pict><w:txbxContent><w:p><w:r><w:t>نص الصندوق</w:t></w:r></w:p></w:txbxContent></w:pict></w:r></w:p></w:body></w:document>"
+    val boxText = DocxReader.text(textBox)
+    ck("docx text box read once", Regex("نص الصندوق").findAll(boxText).count() == 1, boxText)
+
     println(if (bad == 0) "ALL PASS" else "$bad FAILED")
     if (bad > 0) kotlin.system.exitProcess(1)
 }

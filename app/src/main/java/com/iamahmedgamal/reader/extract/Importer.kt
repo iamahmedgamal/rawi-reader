@@ -137,8 +137,12 @@ class Importer(private val ctx: Context, private val store: Store) {
             var e = z.nextEntry
             while (e != null) { if (e.name == "word/document.xml") { xml = z.readBytes().toString(Charsets.UTF_8); break }; e = z.nextEntry }
         }
-        val text = DocxReader.text(xml ?: throw ImportException("not a valid Word file"))
-        return store.add(title, Text.chapterize(ArabicFix.normalize(Text.clean(text)), title))
+        val doc = xml ?: throw ImportException("not a valid Word file")
+        // A manuscript marks its headings with Word's Heading styles; only when it does not are the
+        // chapters guessed from the words in the text.
+        val sections = DocxReader.sections(doc, title)
+        if (sections != null) return store.add(title, sections)
+        return store.add(title, Text.chapterize(ArabicFix.normalize(Text.clean(DocxReader.text(doc))), title))
     }
 
     private fun connect(url: String): HttpURLConnection {
