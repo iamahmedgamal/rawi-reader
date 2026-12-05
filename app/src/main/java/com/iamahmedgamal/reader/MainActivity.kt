@@ -390,14 +390,18 @@ class MainActivity : ComponentActivity() {
                         if (id == null) st.page to emptyList<com.iamahmedgamal.reader.extract.PageAlign.Word>()
                         else com.iamahmedgamal.reader.player.WordHighlight.locate(st.sentence, st.word, st.page) { p -> store.boxes(id, p) }
                     }
-                    androidx.compose.ui.viewinterop.AndroidView(
-                        factory = { c -> PageView(c) },
-                        modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp),
-                        update = { v ->
-                            v.open(st.docId?.let { store.sourcePdf(it) })
-                            v.showPage(shown.first)
-                            v.setHighlight(shown.second.map { android.graphics.Rect(it.left, it.top, it.right, it.bottom) })
-                        })
+                    // the page keeps its aspect, so the slot is centred around it rather than the
+                    // page being stretched to the slot
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.ui.viewinterop.AndroidView(
+                            factory = { c -> PageView(c) },
+                            modifier = Modifier.fillMaxSize(),
+                            update = { v ->
+                                v.open(st.docId?.let { store.sourcePdf(it) })
+                                v.showPage(shown.first)
+                                v.setHighlight(shown.second.map { android.graphics.Rect(it.left, it.top, it.right, it.bottom) })
+                            })
+                    }
                 } else {
                     TextPageSurface(chapterText, st.sentence, st.word, Modifier.weight(1f).fillMaxWidth())
                 }

@@ -91,12 +91,18 @@ class PageView(context: Context) : View(context) {
         invalidate()
     }
 
+    /**
+     * The page takes the largest size that fits, keeping its aspect: on a phone that is the full
+     * height with the width the page needs. Filling the width instead left the page letterboxed into
+     * the middle of the screen, which is not a reading surface.
+     */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val bmp = bitmap
-        val width = MeasureSpec.getSize(widthMeasureSpec)
-        if (bmp == null) { setMeasuredDimension(width, 1); return }
-        val height = (bmp.height.toFloat() * width / bmp.width).toInt()
-        setMeasuredDimension(width, height)
+        val availW = MeasureSpec.getSize(widthMeasureSpec).toFloat()
+        if (bmp == null) { setMeasuredDimension(availW.toInt(), 1); return }
+        val availH = MeasureSpec.getSize(heightMeasureSpec).toFloat()
+        val scale = minOf(availW / bmp.width, if (availH > 1f) availH / bmp.height else Float.MAX_VALUE)
+        setMeasuredDimension((bmp.width * scale).toInt().coerceAtLeast(1), (bmp.height * scale).toInt().coerceAtLeast(1))
     }
 
     override fun onDraw(canvas: Canvas) {

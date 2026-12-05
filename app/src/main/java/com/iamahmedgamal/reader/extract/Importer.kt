@@ -97,6 +97,10 @@ class Importer(private val ctx: Context, private val store: Store) {
             for (p in 1..pages) {
                 stripper.startPage = p; stripper.endPage = p
                 pageTexts.add(stripper.getText(d))
+                // a real text layer already knows where its words are, so the page view can mark them
+                // exactly as it does on a scan, with no recognition and no extra cost at read time
+                val words = PdfWords.words(d, p)
+                if (words.isNotEmpty()) store.saveBoxes(id, p, words)
             }
             // running headers/footers (first or last lines repeating on 3+ pages) and bare page-number lines
             val knownWords = OcrRepair.dictionary(ctx).keys.mapTo(HashSet()) { PageFlow.key(it) }
