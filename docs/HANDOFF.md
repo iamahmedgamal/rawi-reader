@@ -437,3 +437,27 @@ How to wire it, from reading speakCurrent() (ReadingService.kt:327):
 
 Also owed: int8 model comparison for the voice lane (45 MB saved) once the voice question settles; do not
 switch models unasked.
+
+## 2026-12-05 12:00 - engine in the reading path
+
+Head 51ac0b7. 0.1.8 built: /downloads/rawi-0.1.8.apk, 102,689,770 bytes, versionCode 8, unpublished.
+
+Done since the last note: PiperEngine.start() hands the live AudioTrack back and the service stops it in
+interrupt(), so pause really pauses; tryOnDevice() routes Arabic sentences to the model with the
+service's own replacements/resume/save/done rules; startPiper() opens the model off the main thread;
+queue-ahead renders the next sentence into a three-entry cache keyed by rendered text (one back too, so
+a seek backwards does not re-render); the highlight is driven by WordTimings.estimate through wordIdx;
+a mixed sentence (Latin word or link) is NOT handed to the model, because it would say nothing for those
+parts, so it stays on the phone voice until run splicing lands.
+
+Log lines to read on a device (tag RawiPiper):
+  firstPcmMs=<n> samples=<n> rate=22050      once, on the first sentence after a service start
+  sentence=<i> renderMs=<n> cached=<bool> gapMs=<n>   per sentence; gapMs is the silence between sentences
+
+Next, in order: (1) real gap and cold-start numbers from one install; (2) run splicing so a mixed
+sentence uses both voices instead of falling back whole; (3) int8 model comparison when the voice lane
+settles the model question (45 MB saved, do not switch unasked).
+
+Branch note: lane/voice-wiring is at f1310ef (my re-application of the voice lane's stress rule, since
+its e80bc96 never left its sandbox). Its copy of ArabicG2P.kt differs in bytes from the repo's
+(9ac627de vs 106031bc) even though the content overlapped; check that before the next patch from it.
