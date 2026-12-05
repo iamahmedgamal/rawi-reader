@@ -639,3 +639,23 @@ There is no bundled voice in this build and none in the picker: the picker has o
 "remove our voice from the picker" needed no code change; what was left of the Piper lane is
 `PiperModel.SAMPLE_RATE`, a constant `WordTimings` uses, not a selectable voice.
 
+## 2026-12-05 15:04 - the wake lock covers one sentence, not six hours (0.1.17)
+
+Build: /downloads/rawi-0.1.17.apk, 24,898,205 bytes, versionCode 17.
+
+`playNow` took one PARTIAL_WAKE_LOCK for six hours and never renewed it, so a screen-off session longer than
+that lost the CPU guarantee in the middle of a book. `keepAwake()` now renews a ten-minute lock at the start
+of every sentence (`speakCurrent`, only while playing). The lock is not reference counted, so acquiring again
+just moves the expiry forward; there is no release/re-acquire gap.
+
+Background playback, the sleep timer and resume, as the code stands after this build, and what is still only
+a phone question:
+- Background, screen off: foreground service (mediaPlayback) + renewed wake lock + MediaSession with a
+  MediaStyle notification (previous, play/pause, next, stop) + audio focus + becoming-noisy receiver. Not run
+  on a phone.
+- Sleep timer: minutes (one-shot postDelayed) and end-of-chapter. It lives in memory only, so a process kill
+  during a timed session loses the timer and the reading carries on. That is a real defect, still open.
+- Resume: same sentence, from the engine's character offset through `SpeakRules.resumeOffset` and
+  `spokenFrom`. A force-stop resume lands on the same sentence, not the same word, because the offset is not
+  persisted with the position. Still open.
+

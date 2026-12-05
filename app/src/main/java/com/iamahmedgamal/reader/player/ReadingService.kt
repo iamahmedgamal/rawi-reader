@@ -320,12 +320,23 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (!ttsReady) { pendingPlay = true; return }
         if (!requestFocus()) return
         playing = true
-        wake?.acquire(6 * 60 * 60 * 1000L)
+        keepAwake()
         speakCurrent()
         publish()
     }
 
     private fun openLast() { store.lastDocId?.let { openDoc(it, true) } }
+
+    /**
+     * Hold the CPU while reading with the screen off. A single six-hour acquire was a real limit: a long
+     * listening session lost the guarantee in the middle of a book and the reading could stall with the
+     * screen off. Renewed at every sentence instead, so the lock only ever has to cover one sentence.
+     */
+    private fun keepAwake() {
+        // the lock is not reference counted, so acquiring again just moves its expiry forward: every
+        // sentence extends it and a session can run as long as the book does
+        runCatching { wake?.acquire(10 * 60 * 1000L) }
+    }
 
     private fun pauseNow() {
         playing = false; resumeAfterFocus = false
@@ -393,6 +404,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         )
         // speak with the fallback voice now, and have the online audio for next time when that is allowed
         if (source.kind == ProviderPolicy.Kind.ONLINE_CACHED && source.needsNetwork) prefetchAround(sIdx)
+        if (playing) keepAwake()
         val engine = tts ?: return
         val arabic = Text.arabicRatio(s) > 0.3
         val loc = if (arabic) Locale("ar") else Locale.ENGLISH
