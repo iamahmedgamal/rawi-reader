@@ -131,7 +131,8 @@ fi
 
 run PageCheckKt pagecheck \
   "$SRC/pager/PageLayout.kt" "$SRC/extract/PageAlign.kt" "$SRC/extract/Text.kt" \
-  "$SRC/data/Doc.kt" "$SRC/extract/Json.kt" "$SRC/extract/PageTrim.kt" "$SRC/player/WordHighlight.kt" "$SRC/player/WordTimings.kt" tests/PageCheck.kt
+  "$SRC/data/Doc.kt" "$SRC/extract/Json.kt" "$SRC/extract/PageTrim.kt" "$SRC/player/WordHighlight.kt" \
+  "$SRC/player/WordTimings.kt" "$SRC/player/PiperModel.kt" "$SRC/voice/ArabicG2P.kt" tests/PageCheck.kt
 
 run ChapterFlowCheckKt chapterflow \
   "$SRC/data/Doc.kt" "$SRC/extract/PageFlow.kt" "$SRC/extract/Paragraphs.kt" \
