@@ -729,3 +729,37 @@ No APK, no release: the parent holds the only one he gets today (0.1.22).
 3. **A 15-minute floor on the sleep timer.** The list was 15/30/45/60/90 plus off and end-of-chapter; it is now
    1/5/10/15/30/45/60/90 plus the same two.
 
+## 2026-12-05 15:42 - the update path (manifest only), and a text path that was two
+
+**The update path was offering him older code than he has.** The reader's manifest
+(`data/Updater.kt`: github.com/iamahmedgamal/reader-updates, `releases/latest/download/version.json`) served
+versionCode 24 / 0.1.24, pointing at an `app.apk` of 18,710,241 bytes. That APK is from the 0.1.2/0.1.3 era:
+its dex has `OcrService`, `Updater`, `Titles` and none of `SleepTimer`, `VoicePicker`, `WordHighlight`,
+`SpeechEngine`, `ProviderPolicy`, `VoiceLabel`. It is signed with the same test key as everything else
+(CN=Reader Test), so Android would have installed it over 0.1.22 without complaint and he would have lost
+every fix since 0.1.2 with nothing on screen to say so.
+
+The release in reader-updates (tag `latest`) now carries exactly two assets: `rawi-0.1.22-arm64.apk` and
+`version.json`. `app.apk` is deleted, so no URL in that repo hands out the old code. The APK is byte-identical
+to the `reader-0.1.22` asset on the private repo (both sha256 97350c4c...), not a copy of unknown origin.
+
+Verified the way the app does it, anonymously: fetched the manifest URL, read `apkUrl` from the body,
+downloaded that URL (24,898,205 bytes), matched its sha256 against the manifest string, parsed the
+downloaded APK's own binary manifest (versionCode 22, versionName 0.1.22, package com.iamahmedgamal.reader),
+confirmed its dex has today's code and lacks the two commits made after the build, and checked the signer
+against the key already on his phone. `releases/download/latest/app.apk` returns 404.
+
+Consequence worth remembering: the check is `versionCode > installedCode`, and he is on 22, so the prompt
+stops entirely rather than moving to a "0.1.22 available" one. The once-per-version memory in commit 215841e
+is not in his APK, so the moment anything publishes above 22 the every-launch prompt comes back until that
+build reaches him. Nothing publishes above 22 until the once-per-version code is in the build he gets.
+
+**The first sentence was prepared and the rest were not.** `ReadingService` built the spoken text in two
+places: the sentence that started a run went through `Replacements` -> `NumberWords` -> `ArabicTextPrep`,
+and every sentence queued behind it (the prefetch path, `onStart` for a queued sentence, `onDone` picking up
+a queued one) went through only the first two. So the pause marks, the safe text layer, applied to sentence
+one of a session and nothing after it: the voice changed character a sentence in. All four call sites now go
+through one `spokenFor(s)`, so what he hears does not depend on whether a sentence was queued.
+
+Compile green (`:app:compileReleaseKotlin`), all seventeen JVM suites green including textprep (12 checks),
+speakrules, resume and wordtiming. No build, no release: this is in the tree for the next APK, not in 0.1.22.

@@ -404,6 +404,19 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private fun spoken(s: String) = if (Text.arabicRatio(s) > 0.3) com.iamahmedgamal.reader.extract.NumberWords.apply(s) else s
 
+    /**
+     * The text a sentence is actually spoken from: replacements, then numbers as words, then the safe
+     * text layer. It lives in one function because it used to live in two: the sentence that started a run
+     * went through ArabicTextPrep and every sentence queued behind it did not, so only the first sentence of
+     * a session got the pause marks the rest of the book went without. One path, so what he hears does not
+     * depend on whether a sentence was queued.
+     */
+    private fun spokenFor(s: String): String {
+        val arabic = Text.arabicRatio(s) > 0.3
+        val withRules = spoken(com.iamahmedgamal.reader.data.Replacements.apply(this, s))
+        return if (TEXT_PREP_ON && arabic) com.iamahmedgamal.reader.voice.ArabicTextPrep.prepare(withRules) else withRules
+    }
+
     private fun localeFor(s: String) = if (Text.arabicRatio(s) > 0.3) Locale("ar") else Locale.ENGLISH
 
     /** Hand the next sentence to the engine while the current one plays, so there is no gap between sentences. */
@@ -412,7 +425,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val cur = sentences.getOrNull(from) ?: return
         val nxt = sentences.getOrNull(from + 1) ?: return
         if (localeFor(cur) != localeFor(nxt)) return
-        engine.speak(com.iamahmedgamal.reader.data.Replacements.apply(this, nxt).let { spoken(it) }, TextToSpeech.QUEUE_ADD, null, "$gen:${from + 1}")
+        engine.speak(spokenFor(nxt), TextToSpeech.QUEUE_ADD, null, "$gen:${from + 1}")
         queuedIdx = from + 1
     }
 
@@ -455,8 +468,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         }
         val missing = false
         save(); publish()
-        val full = com.iamahmedgamal.reader.data.Replacements.apply(this, s).let { spoken(it) }
-            .let { if (TEXT_PREP_ON && arabic) com.iamahmedgamal.reader.voice.ArabicTextPrep.prepare(it) else it }
+        val full = spokenFor(s)
         // resuming a paused sentence continues from the word he stopped in, not from its first letter
         val elapsed = if (spokenAt > 0L) System.currentTimeMillis() - spokenAt else 0L
         val from = SpeakRules.resumeOffset(full, curSentence == sIdx, lastChar, elapsed, rate)
@@ -482,7 +494,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val idx = id.substringAfter(':', "").toIntOrNull() ?: return
         if (idx == sIdx) return
         val text = sentences.getOrNull(idx) ?: return
-        spokenText = com.iamahmedgamal.reader.data.Replacements.apply(this, text).let { spoken(it) }
+        spokenText = spokenFor(text)
         spokenFrom = 0
         lastChar = 0
         curSentence = idx
@@ -510,7 +522,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (SpeakRules.afterDone(sIdx - 1, sentences.size) == SpeakStep.ChapterEnd) advanceChapter()
         else if (queuedIdx == sIdx) {
             // already playing: it was queued behind the last one
-            spokenText = sentences.getOrNull(sIdx)?.let { sp -> spoken(com.iamahmedgamal.reader.data.Replacements.apply(this, sp)) }.orEmpty()
+            spokenText = sentences.getOrNull(sIdx)?.let { sp -> spokenFor(sp) }.orEmpty()
             spokenFrom = 0
             lastChar = 0
             spokenAt = System.currentTimeMillis()
