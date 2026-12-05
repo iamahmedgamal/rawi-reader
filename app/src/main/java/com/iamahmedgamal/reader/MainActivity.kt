@@ -171,7 +171,7 @@ class MainActivity : ComponentActivity() {
             text = { Text(if (updateProgress >= 0) stringResource(R.string.update_downloading, updateProgress) else stringResource(R.string.update_body, u.versionName) + if (u.notes.isNotBlank()) "\n\n" + u.notes else "") },
             confirmButton = { if (updateProgress < 0) TextButton({ startUpdate(u) }) { Text(stringResource(R.string.update_now)) } },
             dismissButton = { if (updateProgress < 0) TextButton({ update = null }) { Text(stringResource(R.string.update_later)) } }) }
-        errorMsg?.let { m -> AlertDialog(onDismissRequest = { errorMsg = null }, confirmButton = { TextButton({ errorMsg = null }) { Text("OK") } }, text = { Text(m) }) }
+        errorMsg?.let { m -> AlertDialog(onDismissRequest = { errorMsg = null }, confirmButton = { TextButton({ errorMsg = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(m) }) }
         // one look at the list for a book whose scan is over 80 MB and has not been warned about yet
         // the chapter count on a scanned book's row changes as the OCR replaces the placeholder blocks,
         // so the list is re-read when the reading moves on instead of showing a stale total
@@ -206,7 +206,7 @@ class MainActivity : ComponentActivity() {
                     notice = getString(R.string.scan_dropped)
                 }) { Text(stringResource(R.string.drop_scan)) } },
                 dismissButton = { TextButton({ store.markScanWarned(d.id); bigScan = null }) { Text(stringResource(R.string.keep_scan)) } }) }
-        notice?.let { m -> AlertDialog(onDismissRequest = { notice = null }, confirmButton = { TextButton({ notice = null }) { Text("OK") } }, text = { Text(m) }) }
+        notice?.let { m -> AlertDialog(onDismissRequest = { notice = null }, confirmButton = { TextButton({ notice = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(m) }) }
         Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.library)) },
             actions = {
                 IconButton({ startActivity(Intent(this@MainActivity, com.iamahmedgamal.reader.tools.ToolsActivity::class.java)) }) { Icon(Icons.Default.Build, stringResource(R.string.tools_title)) }
@@ -224,7 +224,8 @@ class MainActivity : ComponentActivity() {
                     FilledTonalButton({ picker.launch(arrayOf("application/pdf", "application/epub+zip",
                         "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain")) }) {
                         Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.pick_file)) }
-                    FilledTonalButton({ dialog = "text" }) { Icon(Icons.Default.ContentPaste, null) }
+                    FilledTonalButton({ dialog = "text" }) {
+                        Icon(Icons.Default.ContentPaste, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.paste_text)) }
                 }
                 if (docs.isEmpty()) Text(stringResource(R.string.empty), Modifier.padding(24.dp), textAlign = TextAlign.Center)
                 LazyColumn {
@@ -355,7 +356,7 @@ class MainActivity : ComponentActivity() {
                 }
                 // a scanned chapter that is still being read from the scan has nothing to speak yet: say
                 // what is happening and how far the reading has got, so the screen never looks stuck
-                if (st.preparing) {
+                if (com.iamahmedgamal.reader.ReaderNotice.showPreparing(st.preparing, st.playing, st.sentCount)) {
                     Text(stringResource(R.string.ocr_waiting), Modifier.padding(top = 12.dp), textAlign = TextAlign.Center)
                     if (st.preparingTotal > 0) {
                         LinearProgressIndicator(progress = { st.preparingDone.toFloat() / st.preparingTotal }, Modifier.fillMaxWidth().padding(top = 8.dp))
@@ -378,7 +379,14 @@ class MainActivity : ComponentActivity() {
                     TextButton({ startActivity(Intent("com.android.settings.TTS_SETTINGS")) }) { Text(stringResource(R.string.open_tts)) }
                 }
                 if (pageView) {
-                    if (st.page > 0) {
+                    // the page number being known is not the same as the scan being there: a book imported
+                    // before scans were kept, or one whose scan he deleted, has a page number and no file
+                    val pane = com.iamahmedgamal.reader.PagePane.state(st.page, st.docId?.let { store.sourcePdf(it).isFile } == true)
+                    if (pane == com.iamahmedgamal.reader.PagePaneState.NO_FILE) {
+                        Text(stringResource(R.string.page_gone), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                        TextButton({ pageView = false }) { Text(stringResource(R.string.text_only)) }
+                    }
+                    if (pane == com.iamahmedgamal.reader.PagePaneState.SHOW) {
                         val shown = remember(st.docId, st.page, st.word, st.sentence) {
                             val id = st.docId
                             if (id == null) st.page to emptyList()
@@ -392,7 +400,8 @@ class MainActivity : ComponentActivity() {
                                 v.showPage(shown.first)
                                 v.setHighlight(shown.second.map { android.graphics.Rect(it.left, it.top, it.right, it.bottom) })
                             })
-                    } else {
+                    }
+                    if (pane == com.iamahmedgamal.reader.PagePaneState.NO_PAGE_YET) {
                         Text(stringResource(R.string.page_none), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
                     }
                 }

@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">القارئ</string>
     <string name="library">المكتبة</string>
-    <string name="empty">لسه مفيش حاجة. شارك لينك أو نص أو ملف للتطبيق، أو استخدم الأزرار تحت.</string>
+    <string name="empty">مكتبتك لسه فاضية. اختار ملف، أو الصق لينك، أو الصق نص، وابدأ.</string>
     <string name="paste_link">لصق لينك</string>
     <string name="pick_file">اختيار ملف</string>
     <string name="paste_text">لصق نص</string>
@@ -78,7 +78,12 @@
     <string name="voice_quality">%1$d</string>
     <string name="from_start">من البداية</string>
     <string name="page_view">الصفحة</string>
-    <string name="page_none">هذا الكتاب بلا صور صفحات</string>
+    <string name="page_none">لسه مفيش صفحة جاهزة للعرض</string>
+    <string name="page_gone">الصفحة الأصلية مش متاحة. تقدر تكمّل من النص.</string>
+    <string name="text_only">اعرض النص بس</string>
+    <string name="ok">تمام</string>
+    <string name="fav_add">أضف للمفضلة</string>
+    <string name="fav_remove">شيل من المفضلة</string>
     <string name="tools_title">الأدوات</string>
     <string name="tools_text">نص عربي</string>
     <string name="tools_pdf">PDF</string>

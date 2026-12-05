@@ -100,7 +100,8 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                                 IconButton({
                                     favs = if (fav) favs - v.name else favs + v.name
                                     store.favVoices = favs
-                                }) { Icon(if (fav) Icons.Default.Star else Icons.Default.StarBorder, stringResource(R.string.voice_favorite)) }
+                                }) { Icon(if (fav) Icons.Default.Star else Icons.Default.StarBorder,
+                                    stringResource(if (fav) R.string.fav_remove else R.string.fav_add)) }
                             },
                             trailingContent = {
                                 if (chosen == v.name) Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary)

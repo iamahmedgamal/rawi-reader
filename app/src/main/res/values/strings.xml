@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Reader</string>
     <string name="library">Library</string>
-    <string name="empty">Nothing here yet. Share a link, text or file to this app, or use the buttons below.</string>
+    <string name="empty">Your library is empty. Pick a file, paste a link or paste text to start.</string>
     <string name="paste_link">Paste link</string>
     <string name="pick_file">Pick file</string>
     <string name="paste_text">Paste text</string>
@@ -78,7 +78,12 @@
     <string name="voice_quality">%1$d</string>
     <string name="from_start">Start from the beginning</string>
     <string name="page_view">Page</string>
-    <string name="page_none">This book has no page images</string>
+    <string name="page_none">No page ready to show yet</string>
+    <string name="page_gone">The original page is not available. You can carry on from the text.</string>
+    <string name="text_only">Show text only</string>
+    <string name="ok">OK</string>
+    <string name="fav_add">Add to favourites</string>
+    <string name="fav_remove">Remove from favourites</string>
     <string name="tools_title">Tools</string>
     <string name="tools_text">Arabic text</string>
     <string name="tools_pdf">PDF</string>
