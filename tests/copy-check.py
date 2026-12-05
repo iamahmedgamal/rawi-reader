@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""The Arabic copy rules from docs/ARABIC-COPY.md, as a check instead of a note.
+
+Fails on: a key in one strings file and not the other, an empty value, Arabic copy that carries
+shadda or harakat, and Latin letters inside an Arabic string that are not a format placeholder or an
+allowed technical term. Run from the repo root or through tests/run-jvm.sh.
+"""
+import re
+import sys
+
+EN = 'app/src/main/res/values/strings.xml'
+AR = 'app/src/main/res/values-ar/strings.xml'
+HARAKAT = re.compile('[\u064B-\u0652\u0670]')
+ALLOWED_LATIN = {'PDF', 'EPUB', 'OCR', 'TXT', 'DOCX', 'MB', 'KB'}
+
+def strings(path):
+    text = open(path, encoding='utf-8').read()
+    return dict(re.findall(r'<string name="([^"]+)">(.*?)</string>', text, re.S))
+
+bad = 0
+def fail(msg):
+    global bad
+    print('FAIL ' + msg)
+    bad += 1
+
+en, ar = strings(EN), strings(AR)
+for k in sorted(set(en) - set(ar)):
+    fail(f'{k} is in the English file and not in the Arabic one')
+for k in sorted(set(ar) - set(en)):
+    fail(f'{k} is in the Arabic file and not in the English one')
+for k, v in ar.items():
+    if not v.strip():
+        fail(f'{k} is empty')
+    m = HARAKAT.search(v)
+    if m:
+        fail(f'{k} carries a harakat mark, and Arabic UI copy is unvocalized: {v[:60]}')
+    latin = re.sub(r'%[0-9]*\$?[sd]', '', v)
+    for word in re.findall(r'[A-Za-z]{2,}', latin):
+        if word.upper() not in ALLOWED_LATIN:
+            fail(f'{k} has Latin text "{word}" inside Arabic copy')
+for k, v in en.items():
+    if not v.strip():
+        fail(f'{k} is empty in the English file')
+
+print(f'{len(en)} keys in each file')
+print('ALL PASS' if bad == 0 else f'{bad} FAILED')
+sys.exit(1 if bad else 0)

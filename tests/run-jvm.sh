@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# Evidence that can come from a previous run is not evidence.
+# Three greens tonight were artifacts rather than results: a render that lied about two words because
+# of its face and size, a guard that kept passing because the failure had changed shape, and a jar from
+# an earlier session reporting ALL PASS for code it never compiled. Hence: every jar is deleted before
+# it is built, and every suite names its own file set here rather than in anyone's memory.
+#
 # Runs the JVM harnesses that need no Android, with the exact file set each one needs.
 # The file sets live here because guessing them costs a compile per guess, and a suite nobody can
 # rebuild is a suite that rots. Suites that need Android (SessionCheck, ImportCheck, TestMain) are
@@ -13,6 +19,18 @@ mkdir -p "$OUT"
 SRC=app/src/main/java/com/iamahmedgamal/reader
 
 fails=0
+
+# The Arabic copy rules are a check, not a note (docs/ARABIC-COPY.md).
+if command -v python3 >/dev/null; then
+  if ! python3 tests/copy-check.py | tail -1 | grep -q "ALL PASS"; then
+    echo "copy: FAILED (run python3 tests/copy-check.py)"; fails=$((fails+1))
+  else
+    echo "copy: ALL PASS"
+  fi
+else
+  echo "copy: SKIPPED, no python3"
+fi
+
 run() { # run <suite class> <label> <files...>
   local cls=$1 label=$2; shift 2
   local jar="$OUT/$label.jar"
