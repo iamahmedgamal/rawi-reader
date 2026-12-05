@@ -608,3 +608,15 @@ a person out of the app to fix something the app can fix itself. The refusal now
 engine has no Arabic voice installed at all. The sentence itself is unchanged, and the picker still never
 prints an engine id.
 
+## 2026-12-05 13:47 - hear the current voice without pressing play (0.1.16, code only)
+
+The reading screen now carries one control that speaks a short sample in whatever voice is selected
+(`VoiceSample.kt`), on its own throwaway engine, so the sample never interrupts playback or moves his
+position. It sits above the voice line, which still opens the picker. No engine string is shown in any state:
+if the engine cannot start, the control says so in plain words.
+
+NOT BUILT YET: the Kotlin compiles (`:app:compileReleaseKotlin` green for vcode 16) but the APK build was
+still running when the run ended, so `/downloads/rawi-0.1.16.apk` does not exist and nothing is committed
+under that version. 0.1.15 stays the build to install. Next run: `./tools/build-apk.sh 16`, commit, and only
+publish if the behaviour change is worth a release.
+
