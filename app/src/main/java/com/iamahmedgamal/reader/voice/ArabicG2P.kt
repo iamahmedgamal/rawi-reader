@@ -8,6 +8,18 @@
  *
  * Clean-room: written from Arabic phonology plus observed output samples.
  * No espeak-ng source was copied or linked.
+ *
+ * Quirks reproduced on purpose. The voice model was trained on espeak-ng "ar" output, so
+ * matching that output scores better audio than emitting textbook Arabic. Each item below is
+ * behaviour observed from the oracle and re-expressed in our own code; no espeak-ng source,
+ * table or data file was copied, and espeak-ng is never linked or shipped.
+ *  - ص and ط carry a dental diacritic (s\u032A, t\u032A), and خ is \u03C7, غ is \u0263.
+ *  - ظ maps to \u00F0: the oracle drops its emphasis entirely.
+ *  - An emphatic (ص ض ط ظ) followed by a short vowel emits a "." syllable dot, even mid-word.
+ *    Removing those dots costs about 7 points of ASR match through the model, so they stay.
+ *  - Gemination is C\u02D0 for b t d d\u0292 q k s\u032A t\u032A and CC for the rest, as the oracle does.
+ *  - The article is "al-" when the lam carries sukun and "\u0294al-" when it carries no mark.
+ *  - \u0648 and \u064A after a fatha are glides (aj, aw), not long vowels.
  */
 package com.iamahmedgamal.reader.voice
 
@@ -126,7 +138,7 @@ object ArabicG2P {
                 val c = CONS[next] ?: ""
                 if (c.isNotEmpty()) sb.append(geminate(c))
                 sb.append(u[2].shortVowel())
-                if (next in EMPHATIC && u.size > 3 && u[3].letter !in "\u0627\u0649\u0648\u064A\u0622") sb.append('.')
+                if (next in EMPHATIC && u.size > 3) sb.append('.')
                 i = 3
             } else {
                 if (u[1].hasSukun) { /* already emitted al */ } else sb.append('l')
@@ -187,7 +199,7 @@ object ArabicG2P {
             }
             if (v.isNotEmpty()) {
                 sb.append(v)
-                if (L in EMPHATIC && nxt != null && nxt !in "\u0627\u0649\u0648\u064A\u0622") sb.append('.')
+                if (L in EMPHATIC && nxt != null) sb.append('.')
             } else if (i == 0 && cur.noMarks) sb.append('a')
             i++
         }
