@@ -42,7 +42,10 @@ class ScreenShots {
     private val dark = com.iamahmedgamal.reader.ui.Palette.dark()
 
     private fun rows() = listOf(
-        LibRow("a1", "الأيام", LibraryView.Kind.PDF, LibraryView.Status.READING, "c3", 0, 0),
+        // the same fact in both of its homes: statement on the cell, question on the card at the top
+        LibRow("a1", "الأيام", LibraryView.Kind.PDF, LibraryView.Status.READING, "c3", 0, 0,
+            note = "القراءة وقفت عند الصفحة ٤٢. تكمل من هنا؟",
+            cellNote = "القراءة وقفت عند الصفحة ٤٢"),
         LibRow("a2", "مقدمة ابن خلدون", LibraryView.Kind.EPUB, LibraryView.Status.NEW, "", 0, 0),
         LibRow("a3", "حكايات مصرية", LibraryView.Kind.PDF, LibraryView.Status.SCANNING, "p12", 3, 20),
         LibRow("a4", "رسائل إلى ابنتي", LibraryView.Kind.TEXT, LibraryView.Status.NEW, "", 0, 0),
@@ -175,5 +178,22 @@ class ScreenShots {
             "وكان يجلس كل مساء على المقعد نفسه، ينتظر أن يمر به أحد فيسأله عن يومه. " +
                 "ولم يكن يعرف أن الوقت الذي يمر أمامه هو العمر كله، لا ساعة ولا ساعتين. " +
                 "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه."
+    }
+
+    // The shelf with the real thing: page 1 of a real scanned PDF, rendered by the app's own cover code,
+    // shown where the drawn placeholder used to be. If the renderer cannot run here the frame says so by
+    // showing the placeholder, which is also what a book without a cover looks like.
+    @Test fun libraryWithCovers() {
+        // The app's own renderer cannot run under Robolectric: PdfRenderer is native and returns nothing
+        // here, which is what COVER-RENDER made=null recorded. So the cover image for this frame is page 1
+        // of the same real PDF produced with pdftoppm, and the frame proves the display path - aspect,
+        // crop, legibility at cell size - not the renderer. The renderer needs a phone.
+        val made = java.io.File("build/cover-test.jpg").takeIf { it.isFile }
+        println("COVER-RENDER made=" + made)
+        val withCover = rows().mapIndexed { i, r ->
+            if (i < 3 && made != null) r.copy(coverPath = made.absolutePath) else r
+        }
+        compose.setContent { Frame(light) { LibraryScreen(withCover, false, {}, {}, {}, {}, {}, {}, { 0L }) } }
+        compose.onRoot().captureRoboImage("build/screenshots/library-covers.png")
     }
 }

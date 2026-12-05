@@ -1162,3 +1162,34 @@ is around the call and I could not make a real page fail on this box.
 button, Latin digits, time left on the resume card, the dark card lift, empty-state copy and app name); the
 picker batch (comma names, only voices that can read the open book, preview reads the book's first line, «كل
 الأصوات»). And the review file for Codex is delivered; its verdicts are not in yet.
+
+## 22:37 — covers and digits (8c96578), and what the first cover frame showed
+
+**Done and pushed (8c96578).** Covers are page 1 of the scan, rendered once into `filesDir/covers/<id>.jpg`
+(not the cache: Android empties caches and a shelf that loses its covers is worse than one that never had
+them). `Covers.missing` picks the books with a scan and no cover, `Covers.PER_LAUNCH = 4` per launch, rendered
+on `Dispatchers.IO` in a `LaunchedEffect` that runs after the import has already finished, so import speed is
+untouched; the drawn cover stands in until each one lands. `Store.delete` takes the cover with the book.
+Digits: one place, `LocaleChoice.wrap`, asks for the locale with `-u-nu-latn`, so 42 is 42 in both languages;
+language and RTL untouched.
+
+**The frame (lane-covers-display-8c96578.png) proves the display path and not the renderer.** Robolectric has
+no `PdfRenderer` — `Covers.render` on a real PDF in the harness returned `made=null`, recorded in the test's
+`COVER-RENDER` line. So the cover image in that frame came from `pdftoppm` on the same PDF, and the frame
+shows what the shelf does with a real page-1 image: **a white rectangle.** The page is a title page, mostly
+paper, and a 2:3 crop of it at cell size is indistinguishable from a cover that has not loaded. That is a
+defect the drawn cover does not have, and it is the thing to fix next, not the renderer.
+
+**Next, in order.**
+1. Covers: a real page 1 needs to read as a cover. Cheapest honest options: keep a thin edge and a very light
+   tint so a white page still has a boundary, and lay the title over the image bottom when the page is
+   mostly paper (measure: mean luminance of the rendered bitmap, pure arithmetic in `Covers`, tested). Choose
+   one, then re-render `libraryWithCovers`.
+2. The renderer itself is unproven until a phone: add it to DEVICE-TEST.md as an item ("import a PDF, force
+   stop, reopen, the cover is there and survives a cache wipe").
+3. Then the rest of the library lane: quieter «أضف كتاب» on a populated shelf, time left on the card, dark
+   card lift, secondary-ink status line, empty-state fixes.
+
+**Harness.** `libraryWithCovers` now reads `app/build/cover-test.jpg` (put it there with
+`pdftoppm -f 1 -l 1 -r 60 -jpeg <pdf> app/build/cover-p1 && cp app/build/cover-p1-1.jpg app/build/cover-test.jpg`)
+and sets `coverPath` on the first three rows. One test per Gradle invocation; seven in one dies with exit 137.
