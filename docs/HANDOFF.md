@@ -335,3 +335,20 @@ The two-lane split is over. Dot does design, ideas and independent review only: 
    on-device neural engine is bundled (`speechEngine` is null). Options to verify before choosing:
    Google Speech Services ar-XA (free, 0 MB), Piper Arabic Kareem ar_JO medium (MIT, ~60-75 MB),
    sherpa-onnx VITS Arabic (Apache-2.0, same size class). Coqui XTTS v2 is out (non-commercial, ~1.8 GB).
+
+## Import quality pass (2026-12-05, later)
+
+Measured EPUB import on real public Arabic books from the Internet Archive (3 books, 250-1638 spine
+files) because no EPUB or Word file of Ahmed's exists yet; his two real files are PDFs. Fixed and
+shipped in 474e389: producer front matter (Internet Archive notice page, "estimated to be only N%
+accurate" banners, "Page N" labels, Gutenberg markers and licence block) is no longer read aloud;
+untitled spine files are grouped to ~4000 chars so a page-per-file scan is not one chapter per page
+(1637 -> 564, 242 -> 50, 33 -> 10); chapter titles come from the book's own TOC (EPUB3 nav, EPUB2
+NCX) before headings; nested paragraphs (p in blockquote/li) are read once; bare-div chapters are no
+longer lost; Windows-1256 XHTML decodes; shelf titles lose a "pdf " file-name prefix. Word: Heading
+styles now define chapters, text-box paragraphs are read once. ImportCheck is 41 -> 58 checks.
+5f3ebca fixes a check that did not fail when the grouping was removed; all eight fixes now have a
+mutation check.
+
+Still owed: the same measurement on a real EPUB or Word file of Ahmed's (needs the file in
+/downloads), and the device items in docs/DEVICE-TEST.md, which need the APK on his phone.
