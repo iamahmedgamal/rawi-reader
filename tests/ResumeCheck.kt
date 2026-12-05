@@ -79,14 +79,16 @@ fun main() {
     val samsungAr = VoicePick.Candidate("com.samsung.SMT", "ar-eg-samsung", "ar-EG")
     val samsungEn = VoicePick.Candidate("com.samsung.SMT", "en-us-samsung", "en-US")
     val all = listOf(samsungAr, samsungEn, googleArXa)
-    ck("Google Arabic is chosen when it is installed", VoicePick.best(all, null) == googleArXa.name)
-    ck("Egyptian Arabic beats the generic one", VoicePick.best(listOf(googleArXa, googleArEg), null) == googleArEg.name)
-    ck("Google beats another engine on the same locale", VoicePick.best(listOf(samsungAr, googleArEg), null) == googleArEg.name)
-    ck("another engine's Arabic is used when Google has none", VoicePick.best(listOf(samsungEn, samsungAr), null) == samsungAr.name)
+    val genericAr = VoicePick.Candidate("com.samsung.SMT", "ar-generic", "ar")
+    // one engine, the phone's own (2026-12-05 decision): the locale ranks the voice, not the vendor
+    ck("Egyptian Arabic wins over another variant", VoicePick.best(listOf(googleArXa, googleArEg), null) == googleArEg.name)
+    ck("Egyptian Arabic wins even when it comes from another engine", VoicePick.best(listOf(googleArXa, samsungAr), null) == samsungAr.name)
+    ck("any Arabic is used when there is no Egyptian voice", VoicePick.best(listOf(googleArXa, samsungEn), null) == googleArXa.name)
+    ck("the generic Arabic voice beats a regional one that is not Egyptian", VoicePick.best(listOf(googleArXa, genericAr), null) == genericAr.name)
     ck("no Arabic voice means no choice", VoicePick.best(listOf(samsungEn), null) == null)
     ck("a saved voice wins", VoicePick.best(all, samsungAr.name) == samsungAr.name)
-    ck("a saved voice that is gone falls back to the best", VoicePick.best(all, "deleted-voice") == googleArXa.name)
-    ck("empty saved value is ignored", VoicePick.best(all, "  ") == googleArXa.name)
+    ck("a saved voice that is gone falls back to the best", VoicePick.best(all, "deleted-voice") == samsungAr.name)
+    ck("empty saved value is ignored", VoicePick.best(all, "  ") == samsungAr.name)
 
     // engines that never report a position: a speed change must not start the sentence over
     ck("no time spent means no estimate", Resume.estimateOffset(s, 0L, 1f) == 0)

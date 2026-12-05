@@ -157,7 +157,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun probeArabicVoice() {
         val e = tts ?: return
         runCatching {
-            val r = e.setLanguage(Locale("ar"))
+            val r = arabicLanguage(e)
             val langState = VoiceGuard.fromLanguage(r, e.voice?.locale?.language)
             if (VoiceGuard.blocksReading(langState)) { probeState = langState; return }
             val f = java.io.File(cacheDir, "voice-probe.wav")
@@ -189,6 +189,16 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun googleTtsInstalled(): Boolean = runCatching {
         packageManager.getPackageInfo(VoicePick.GOOGLE_ENGINE, 0) != null
     }.getOrDefault(false)
+
+    /**
+     * Egyptian Arabic, then any Arabic, and the result is what the engine said: a negative code means the
+     * phone has no Arabic voice data at all, which the guard in the reading path turns into one plain
+     * sentence with the way to install it, never into silent English.
+     */
+    private fun arabicLanguage(e: TextToSpeech): Int {
+        val eg = e.setLanguage(Locale("ar", "EG"))
+        return if (eg >= TextToSpeech.LANG_AVAILABLE) eg else e.setLanguage(Locale("ar"))
+    }
 
     /**
      * Puts the chosen voice on the engine. The saved voice outlives the app, so this has to run on
@@ -457,8 +467,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (playing) keepAwake()
         val engine = tts ?: return
         val arabic = Text.arabicRatio(s) > 0.3
-        val loc = if (arabic) Locale("ar") else Locale.ENGLISH
-        val r = engine.setLanguage(loc)
+        // Egyptian Arabic first, then any Arabic the phone has, then the engine's default. This is only the
+        // request; the guard below is what actually stops Arabic being read in an English voice.
+        val r = if (arabic) arabicLanguage(engine) else engine.setLanguage(Locale.ENGLISH)
         if (arabic) {
             // a success code is not proof: the voice actually selected has to be Arabic, and the probe
             // has to have produced sound. Reading Arabic with an English voice is the failure we do not ship.
