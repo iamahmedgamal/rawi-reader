@@ -937,3 +937,23 @@ the branch head). Each ref renders with the harness of its own palette, because 
 object and its frames must show the colours that build shipped. Native graphics mode is required: the legacy
 path draws text as blocks. It cannot run on the build box (no KVM, 2 GB, Robolectric's setup alone does not
 finish), which is why it runs on a runner.
+
+## 2026-12-05 20:05 - the picker as a pure composable, and the column at the sizes that break layouts
+
+**The picker can be rendered.** `VoicePicker` needed a `TextToSpeech` engine and a `Store`, so it could not
+appear in a frame at all. Its list is now `ui/VoicePickerBody` over a `VoiceRow` (label, detail, quality,
+foreign, favourite, chosen) and every action is a callback; `VoicePicker` is the thin wrapper that owns the
+engine, the store and the preview. The wrapper's first version did not compile - `stringResource` inside a
+`remember` calculation - and the local ui suite did not catch it because that suite compiles a subset of the
+module. The real compile is `:app:compileReleaseKotlin`, and on a runner it is the harness job.
+
+**Two frames found one real defect.** In the picker, the current voice was marked with a filled star at the
+end of the row while the favourite is a filled star at the start: two stars meaning two things, in the same
+row. The chosen marker is a check now (`voice_in_use`), in the default row too.
+
+**The column at the small end.** `reading-column-small` is 320dp wide at font scale 2: the dimmed pair takes
+the top half, the sentence being read sits below it, the word is still the only coloured thing on the screen.
+It does not look broken, which was the worry. `reading-column-long` is a sentence long enough to run to six
+lines: the highlighted word is on the fifth, above the fold. Still not rendered: a long sentence *and* the
+largest font together, where the word could fall below the fold; the column scrolls, so the next step if that
+frame shows it is to scroll the word into view rather than the top of the sentence.
