@@ -1,6 +1,6 @@
 package com.iamahmedgamal.reader.extract
 
-import com.iamahmedgamal.reader.data.Replacements
+import com.iamahmedgamal.reader.data.ReplacementRules
 
 /**
  * The single source of truth for what actually reaches the TTS engine. Playback and the
@@ -23,7 +23,7 @@ object SpokenText {
         egyNumbers: Boolean = false,
     ): String {
         var out = sentence
-        if (replacementRules.isNotEmpty()) out = Replacements.applyRules(replacementRules, out)
+        if (replacementRules.isNotEmpty()) out = ReplacementRules.apply(replacementRules, out)
         if (resolver != null) out = resolver.resolve(out, dialect)
         if (NumberWords.shouldSpell(out)) out = NumberWords.apply(out, egyNumbers)
         return out

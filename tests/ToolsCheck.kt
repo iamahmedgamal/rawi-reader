@@ -1,5 +1,6 @@
 import com.iamahmedgamal.reader.tools.TextTools
 import com.iamahmedgamal.reader.data.Sizes
+import com.iamahmedgamal.reader.data.ReplacementRules
 
 /** Pure Arabic text tools: tashkeel, letters, digits, number words, Hijri calendar. */
 var failed = 0
@@ -71,6 +72,14 @@ fun main() {
     ck("exactly 10 MB loses the decimal", Sizes.text(10485760) == "10 MB", Sizes.text(10485760))
     ck("87 MB reads as 87 MB", Sizes.text(91226112) == "87 MB", Sizes.text(91226112))
     ck("a 645-page scan reads as about 28 MB", Sizes.text(29360128) == "28 MB", Sizes.text(29360128))
+
+    // ---- user replacement rules, the pure half the harnesses and the phone share
+    val rules = ReplacementRules.parse("# comment\n\nأحمد=>Ahmed\n(ج)=>جيم\n\n")
+    ck("replacement rules skip comments and blank lines", rules.size == 2, "${rules.size}")
+    ck("a rule replaces the whole word", ReplacementRules.apply(rules, "قال أحمد كده") == "قال Ahmed كده")
+    ck("a rule does not fire inside a word", ReplacementRules.apply(rules, "أحمدي") == "أحمدي")
+    ck("regex characters in a rule are literal", ReplacementRules.apply(rules, "بين (ج) هنا") == "بين جيم هنا")
+    ck("no rules leaves the sentence alone", ReplacementRules.apply(emptyList(), "زي ما هو") == "زي ما هو")
 
     println(if (failed == 0) "ALL PASS" else "$failed FAILED")
     if (failed > 0) kotlin.system.exitProcess(1)

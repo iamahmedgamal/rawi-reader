@@ -54,7 +54,7 @@ run ResumeCheckKt resume \
 
 run ToolsCheckKt tools \
   "$SRC/tools/TextTools.kt" "$SRC/extract/NumberWords.kt" "$SRC/extract/Text.kt" \
-  "$SRC/data/Doc.kt" "$SRC/data/Sizes.kt" tests/ToolsCheck.kt
+  "$SRC/data/Doc.kt" "$SRC/data/Sizes.kt" "$SRC/data/ReplacementRules.kt" tests/ToolsCheck.kt
 
 run ChapteringCheckKt chaptering \
   "$SRC/data/Doc.kt" "$SRC/extract/Text.kt" "$SRC/extract/Chaptering.kt" \
