@@ -6,6 +6,7 @@
 # it is built, and every suite names its own file set here rather than in anyone's memory.
 #
 # Runs the JVM harnesses that need no Android, with the exact file set each one needs.
+# A full run is about two minutes on the build box: eleven suites, each compiled from source.
 # The file sets live here because guessing them costs a compile per guess, and a suite nobody can
 # rebuild is a suite that rots. Suites that need Android (SessionCheck, ImportCheck, TestMain) are
 # listed at the bottom with what they are missing, so the gap is visible rather than forgotten.
@@ -52,6 +53,16 @@ run() { # run <suite class> <label> <files...>
 
 run UiCheckKt ui \
   "$SRC/PagePane.kt" tests/UiCheck.kt
+
+if [ -n "$JSOUP" ]; then
+  p1=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$')
+  CP="$JSOUP" run PhaseOneCheckKt phaseone $p1 \
+    "$SRC/data/Doc.kt" "$SRC/data/Library.kt" "$SRC/data/ReplacementRules.kt" \
+    "$SRC/player/Position.kt" "$SRC/player/SleepTimer.kt" "$SRC/player/PlaybackPlan.kt" \
+    "$SRC/player/SpeakRules.kt" "$SRC/player/Resume.kt" tests/Known.kt tests/PhaseOneCheck.kt
+else
+  echo "phaseone: SKIPPED, jsoup jar not found in ~/.gradle"; fails=$((fails+1))
+fi
 
 run SpeakRulesCheckKt speakrules \
   "$SRC/player/SpeakRules.kt" "$SRC/player/Resume.kt" tests/SpeakRulesCheck.kt
