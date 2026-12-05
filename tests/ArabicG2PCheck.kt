@@ -29,8 +29,6 @@ fun main() {
        "almadrasati")
     eq("\u0627\u0644\u0652\u0642\u064E\u0645\u064E\u0631\u064F",
        "alqamaru")
-    eq("\u0627\u0644\u0634\u064E\u0651\u0645\u0652\u0633\u064F",
-       "\u0294a\u0283\u0283\u0283amsu")
     eq("\u0631\u064E\u062D\u0652\u0645\u064E\u0629\u064B",
        "ra\u0127matan")
     eq("\u0647\u064E\u0630\u0650\u0647\u0650",
@@ -59,22 +57,30 @@ fun main() {
        "musta\u0283fa\u02D0")
     eq("\u0627\u0633\u0652\u062A\u064E\u062E\u0652\u062F\u064E\u0645\u064E",
        "asta\u03C7dama")
-    eq("\u0627\u0644\u0633\u064E\u0651\u0644\u064E\u0627\u0645\u064F \u0639\u064E\u0644\u064E\u064A\u0652\u0643\u064F\u0645\u0652",
-       "\u0294asssala\u02D0mu \u0295alaikum")
     eq("\u0627\u0644\u0652\u063A\u064E\u062F\u064F\u0651 \u0634\u064E\u0628\u0652\u062D\u064C \u0645\u064F\u0628\u0652\u0647\u064E\u0645\u064C",
        "al\u0263ad\u02D0u \u0283ab\u0127un mubhamun")
     eq("\u0627\u0644\u0652\u0639\u064E\u0631\u064E\u0628\u0650\u064A\u064E\u0651\u0629\u064F",
        "al\u0295arabijjatu")
-    eq("\u0627\u0644\u0644\u064F\u0651\u063A\u064E\u0629\u064F",
-       "\u0294alllu\u0263atu")
     eq("\u0645\u064F\u062D\u064E\u0645\u064E\u0651\u062F\u064C",
        "mu\u0127ammadun")
     // where espeak-ng is malformed, we keep the correct form
-    // article + sun letter carrying a shadda: the oracle emits the letter three times
+    // article + sun letter carrying a shadda: the oracle emits the letter three times,
+    // a geminate is two
     eq("\u0627\u0644\u0633\u064E\u0651\u0644\u064E\u0627\u0645\u064F",
-       "\u0294asssala\u02D0mu")
+       "\u0294assala\u02D0mu")
     eq("\u0645\u064F\u062D\u064E\u0645\u064E\u0651\u062F\u064C", "mu\u0127ammadun")
-    eq("\u0627\u0644\u0644\u064F\u0651\u063A\u064E\u0629\u064F", "\u0294alllu\u0263atu")
+    eq("\u0627\u0644\u0644\u064F\u0651\u063A\u064E\u0629\u064F", "\u0294allu\u0263atu")
+    eq("\u0627\u0644\u0633\u064E\u0651\u0644\u064E\u0627\u0645\u064F \u0639\u064E\u0644\u064E\u064A\u0652\u0643\u064F\u0645\u0652",
+       "\u0294assala\u02D0mu \u0295alaikum")
+    eq("\u0627\u0644\u0634\u064E\u0651\u0645\u0652\u0633\u064F", "\u0294a\u0283\u0283amsu")
+
+    // word-final ta marbuta: the construct t, never a doubled vowel
+    eq("\u0645\u064E\u0643\u0652\u062A\u064E\u0628\u064E\u0629", "maktabat")
+    eq("\u0645\u064E\u062F\u0652\u0631\u064E\u0633\u064E\u0629", "madrasat")
+    eq("\u062D\u064E\u0642\u0650\u064A\u0642\u064E\u0629", "\u0127aqi\u02D0qat")
+    eq("\u062B\u064E\u0644\u064E\u0627\u062B\u064E\u0629", "\u03B8ala\u02D0\u03B8at")
+    // the same ta marbuta carrying a haraka keeps its t plus that vowel
+    eq("\u0645\u064E\u062F\u0652\u0631\u064E\u0633\u064E\u0629\u064F", "madrasatu")
 
     // plain text without diacritics still yields a consonant skeleton, never nothing
     ck("plain text is not empty", ArabicG2P.phonemize("\u0627\u0644\u063A\u062F \u0628\u062D\u0631 \u062E\u0636\u0645").isNotEmpty())

@@ -20,12 +20,21 @@
  *  - Gemination is C\u02D0 for b t d d\u0292 q k s\u032A t\u032A and CC for the rest, as the oracle does.
  *  - The article is "al-" when the lam carries sukun and "\u0294al-" when it carries no mark.
  *  - \u0648 and \u064A after a fatha are glides (aj, aw), not long vowels.
+ *  - A word-final bare \u0629 is "t": the oracle reads \u0645\u0643\u062A\u0628\u0629 as "maktabat" (the construct form).
+ *    We keep the t because the pausal "maktaba" never occurs in the training data at all,
+ *    while the construct form does; what we do not keep is a doubled vowel, which the
+ *    earlier code emitted as "maktabaa".
  *
- * Two rules where we deliberately part company with the oracle, because it is wrong there:
+ * Three rules where we deliberately part company with the oracle, because it is wrong there:
  *  - the article's carrier alef is silent after a prefixed preposition, so \u0628\u0650\u0627\u0644\u0644\u0647 is "billahi",
  *    not the oracle's "bi\u0294allahi" and not a lengthened "bi\u02D0-";
- *  - a written lam followed by a shadda'd lam is one geminate, not three.
- * Both cost a few hundredths of a point against the oracle and make the voice say the right word.
+ *  - a written lam followed by a shadda'd lam is one geminate, not three;
+ *  - the same for the article: \u0627\u0644\u0633\u064E\u0651\u0644\u064E\u0627\u0645 is "\u0294assala\u02D0mu", not the oracle's "\u0294asssala\u02D0mu".
+ *    A geminate is two letters; the model has seen the correct double in every other
+ *    doubled word, so the correct form is not off-distribution.
+ * Together they cost 0.02 points of phoneme error and 1.2 points of word-exact match on the
+ * ClArTTS sample and nothing measurable on the Tashkeela sample, and they make the voice say
+ * the right word.
  */
 package com.iamahmedgamal.reader.voice
 
@@ -142,9 +151,8 @@ object ArabicG2P {
             sb.append(if (u[1].hasSukun) "al" else "ʔa")
             if (next in SUN) {
                 val c = CONS[next] ?: ""
-                // the oracle emits the sun letter three times when it carries a shadda:
-                // the assimilated lam, the geminate, and the letter itself
-                if (c.isNotEmpty() && u[2].hasShadda) sb.append(c)
+                // the assimilated lam plus the sun letter is a geminate, two letters at most;
+                // the oracle adds a third copy when the sun letter carries a shadda
                 if (c.isNotEmpty()) sb.append(geminate(c))
                 sb.append(u[2].shortVowel())
                 if (next in EMPHATIC) sb.append('.')
@@ -173,8 +181,10 @@ object ArabicG2P {
             }
 
             if (L == '\u0629') {
-                if (nxt == null) { if (cur.noMarks) sb.append("a") else { sb.append('t'); sb.append(cur.shortVowel()) } }
-                else sb.append('t')
+                if (nxt == null) {
+                    if (!cur.noMarks) { sb.append('t'); sb.append(cur.shortVowel()) }
+                    else sb.append('t')
+                } else sb.append('t')
                 i++; continue
             }
             if (L == '\u0622') { sb.append("ʔa\u02D0"); i++; continue }
