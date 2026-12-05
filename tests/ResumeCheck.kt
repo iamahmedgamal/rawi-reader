@@ -69,5 +69,17 @@ fun main() {
     ck("a saved voice that is gone falls back to the best", VoicePick.best(all, "deleted-voice") == googleArXa.name)
     ck("empty saved value is ignored", VoicePick.best(all, "  ") == googleArXa.name)
 
+    // engines that never report a position: a speed change must not start the sentence over
+    ck("no time spent means no estimate", Resume.estimateOffset(s, 0L, 1f) == 0)
+    ck("an empty sentence has no estimate", Resume.estimateOffset("", 5000L, 1f) == 0)
+    ck("a few seconds in is a real offset, not zero",
+        Resume.estimateOffset(s.repeat(4), 3000L, 1f) > 0)
+    ck("faster speech means further in for the same time",
+        Resume.estimateOffset(s.repeat(4), 3000L, 2f) > Resume.estimateOffset(s.repeat(4), 3000L, 1f))
+    ck("the estimate never runs off the end of the sentence",
+        Resume.estimateOffset(s, 60_000L, 2.5f) <= s.length * 9 / 10)
+    ck("the estimate under-shoots rather than over-shoots",
+        Resume.estimateOffset(s.repeat(4), 3000L, 1f) < s.repeat(4).length)
+
     println(if (bad == 0) "ALL PASS" else "$bad FAILED")
 }

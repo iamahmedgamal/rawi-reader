@@ -712,3 +712,20 @@ the next launch would have restored a timer he had already used and stopped him 
 What he is asked to try, four things: does the sample speak, does it keep reading with the screen off past a
 lock, does a two-minute timer stop it, does it come back to the right word.
 
+## 2026-12-05 15:37 - the three things he reported, in the tree, no build
+
+No APK, no release: the parent holds the only one he gets today (0.1.22).
+
+1. **The update prompt on every launch.** The reader does have an in-app updater (`data/Updater.kt`, manifest
+   at github.com/iamahmedgamal/reader-updates), so this was not only Rafeeq's. Two faults: "later" only closed
+   the dialog for that session, and nothing remembered the version he dismissed. `Store.skippedUpdate` now
+   holds the versionCode, `check` is filtered by it, and "later" writes it, so one prompt per version.
+2. **A speed change restarted the sentence.** `setRate` interrupted the utterance and called `speakCurrent`,
+   which resumed from `lastChar` only when the engine had reported a position; engines that never report one
+   (some Samsung builds do not) started the sentence again. The offset is now captured across the interrupt,
+   and when none was ever reported `Resume.estimateOffset` estimates how far in the voice probably is from the
+   time spent and the rate, deliberately under-estimating (repeating a word is better than skipping one). 6
+   checks in the resume suite.
+3. **A 15-minute floor on the sleep timer.** The list was 15/30/45/60/90 plus off and end-of-chapter; it is now
+   1/5/10/15/30/45/60/90 plus the same two.
+

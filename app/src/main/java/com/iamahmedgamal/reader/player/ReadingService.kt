@@ -77,6 +77,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private var spokenFrom = 0
     /** Character offset inside the sentence the engine last reported, the pause position. */
     private var lastChar = 0
+    /** When the current utterance started, so a speed change with no reported offset can estimate one. */
+    private var spokenAt = 0L
     /** Which sentence [spokenText] belongs to, so a resume knows whether the offset still applies. */
     private var curSentence = -1
     private var pagesFor = ""
@@ -456,7 +458,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val full = com.iamahmedgamal.reader.data.Replacements.apply(this, s).let { spoken(it) }
             .let { if (TEXT_PREP_ON && arabic) com.iamahmedgamal.reader.voice.ArabicTextPrep.prepare(it) else it }
         // resuming a paused sentence continues from the word he stopped in, not from its first letter
-        val from = SpeakRules.resumeOffset(full, curSentence == sIdx, lastChar)
+        val elapsed = if (spokenAt > 0L) System.currentTimeMillis() - spokenAt else 0L
+        val from = SpeakRules.resumeOffset(full, curSentence == sIdx, lastChar, elapsed, rate)
+        spokenAt = System.currentTimeMillis()
         spokenText = full
         spokenFrom = from
         lastChar = 0
@@ -509,6 +513,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             spokenText = sentences.getOrNull(sIdx)?.let { sp -> spoken(com.iamahmedgamal.reader.data.Replacements.apply(this, sp)) }.orEmpty()
             spokenFrom = 0
             lastChar = 0
+            spokenAt = System.currentTimeMillis()
             curSentence = sIdx
             wordIdx = -1
             save(); publish(); queuedIdx = -1; queueAhead(sIdx)
@@ -550,9 +555,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun setRate(r: Float) {
+        // a speed change is not a new sentence: keep the offset we have, and if the engine never reported
+        // one, keep the time already spent so speakCurrent can estimate where it had got to
+        val hadOffset = lastChar
         rate = r.coerceIn(0.5f, 2.5f); store.rate = rate
         tts?.setSpeechRate(rate)
-        if (playing) { interrupt(); speakCurrent() } else publish()
+        if (playing) { interrupt(); lastChar = hadOffset; speakCurrent() } else publish()
     }
 
     private fun setTimer(min: Int) {

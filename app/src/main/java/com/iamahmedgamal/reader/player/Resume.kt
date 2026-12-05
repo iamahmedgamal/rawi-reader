@@ -11,6 +11,20 @@ object Resume {
      * Index in [spoken] to start from for a pause that happened at [charOffset]. 0 means "read the whole
      * sentence": no offset, an offset at or past the end, or an offset that would leave nothing to read.
      */
+    /**
+     * Some engines never report a character position, so after a speed change there is no offset to resume
+     * from and the reading used to start the sentence again. This is the honest fallback: how far into the
+     * sentence the voice probably is, from how long it has been speaking and how fast it speaks. It
+     * under-estimates on purpose, because repeating a word is a small annoyance and skipping one is a
+     * mistake. Pure, and the constant is a documented estimate, not a measurement of his phone.
+     */
+    fun estimateOffset(spoken: String, elapsedMs: Long, rate: Float, charsPerSecond: Float = 13f): Int {
+        if (spoken.isEmpty() || elapsedMs <= 0L) return 0
+        val perSecond = charsPerSecond * rate.coerceIn(0.5f, 2.5f) * 0.8f
+        val chars = (elapsedMs / 1000.0 * perSecond).toInt()
+        return chars.coerceIn(0, (spoken.length * 9 / 10))
+    }
+
     fun startOf(spoken: String, charOffset: Int): Int {
         if (charOffset <= 0 || charOffset >= spoken.length) return 0
         var i = charOffset

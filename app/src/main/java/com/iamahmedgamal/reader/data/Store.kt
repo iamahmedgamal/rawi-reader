@@ -75,6 +75,11 @@ class Store(private val ctx: Context) {
         get() = prefs.getInt("timer_ch", -1)
         set(v) { prefs.edit().apply { if (v >= 0) putInt("timer_ch", v) else remove("timer_ch") }.apply() }
 
+    /** The versionCode he told to leave him alone about; 0 when he has not dismissed one. */
+    var skippedUpdate: Int
+        get() = prefs.getInt("skip_update", 0)
+        set(v) { prefs.edit().putInt("skip_update", v).apply() }
+
     /** The page the reading last reached, 0 when this book has no page number (EPUB, Word, pasted text). */
     fun savedPage(id: String): Int = prefs.getInt("pg_$id", 0)
     fun savePage(id: String, page: Int) { if (page > 0) prefs.edit().putInt("pg_$id", page).apply() }

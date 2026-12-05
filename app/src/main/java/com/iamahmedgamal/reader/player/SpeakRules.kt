@@ -39,8 +39,14 @@ object SpeakRules {
      * Character offset to start from when a paused sentence resumes. Only a pause inside the sentence
      * being spoken now keeps its word; anything else starts at the beginning.
      */
-    fun resumeOffset(text: String, sameSentence: Boolean, lastChar: Int): Int =
-        if (sameSentence && lastChar > 0) Resume.startOf(text, lastChar) else 0
+    fun resumeOffset(text: String, sameSentence: Boolean, lastChar: Int, elapsedMs: Long = 0L, rate: Float = 1f): Int =
+        when {
+            !sameSentence -> 0
+            lastChar > 0 -> Resume.startOf(text, lastChar)
+            // no position was ever reported for this utterance: estimate rather than start the sentence over
+            elapsedMs > 0L -> Resume.startOf(text, Resume.estimateOffset(text, elapsedMs, rate))
+            else -> 0
+        }
 
     fun nextBlock(sentenceIndex: Int, sentenceCount: Int, chapterIndex: Int, chapterCount: Int): BlockStep = when {
         sentenceIndex + 1 < sentenceCount -> BlockStep.Sentence(sentenceIndex + 1)

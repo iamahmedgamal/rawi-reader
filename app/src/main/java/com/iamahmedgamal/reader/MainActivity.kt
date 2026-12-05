@@ -66,7 +66,12 @@ class MainActivity : ComponentActivity() {
             registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         handle(intent)
-        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { update = com.iamahmedgamal.reader.data.Updater.check(this@MainActivity) }
+        // one prompt per version, and "later" is remembered: an update dialog on every launch is the app
+        // nagging him, and he asked for it to stop
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val found = com.iamahmedgamal.reader.data.Updater.check(this@MainActivity)
+            update = found?.takeIf { it.versionCode != store.skippedUpdate }
+        }
         setContent {
             val dark = when (themeMode) {
                 1 -> false
@@ -174,7 +179,11 @@ class MainActivity : ComponentActivity() {
             title = { Text(stringResource(R.string.update_title)) },
             text = { Text(if (updateProgress >= 0) stringResource(R.string.update_downloading, updateProgress) else stringResource(R.string.update_body, u.versionName) + if (u.notes.isNotBlank()) "\n\n" + u.notes else "") },
             confirmButton = { if (updateProgress < 0) TextButton({ startUpdate(u) }) { Text(stringResource(R.string.update_now)) } },
-            dismissButton = { if (updateProgress < 0) TextButton({ update = null }) { Text(stringResource(R.string.update_later)) } }) }
+            dismissButton = { if (updateProgress < 0) TextButton({
+                // remember the version he said not to bother him about, not just this dialog
+                store.skippedUpdate = u.versionCode
+                update = null
+            }) { Text(stringResource(R.string.update_later)) } }) }
         errorMsg?.let { m -> AlertDialog(onDismissRequest = { errorMsg = null }, confirmButton = { TextButton({ errorMsg = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(m) }) }
         // one look at the list for a book whose scan is over 80 MB and has not been warned about yet
         // the chapter count on a scanned book's row changes as the OCR replaces the placeholder blocks,
@@ -515,7 +524,8 @@ class MainActivity : ComponentActivity() {
         if (timer) AlertDialog(onDismissRequest = { timer = false }, confirmButton = {},
             title = { Text(stringResource(R.string.sleep_timer)) },
             text = { Column {
-                listOf(0, -1, 15, 30, 45, 60, 90).forEach { m ->
+                // a 15-minute floor is not a choice: a nap is 10, a chapter is 5
+                listOf(0, -1, 1, 5, 10, 15, 30, 45, 60, 90).forEach { m ->
                     TextButton({ timer = false; Reader.send(this@MainActivity, Reader.ACTION_TIMER) { putExtra("min", m) } }) {
                         Text(if (m == 0) stringResource(R.string.timer_off) else if (m < 0) stringResource(R.string.timer_end_chapter) else stringResource(R.string.minutes, m)) }
                 }
