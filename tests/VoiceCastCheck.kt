@@ -35,6 +35,16 @@ fun main() {
     ck("no woman's voice means the narrator reads it", VoiceCast.castFor(DialogueCues.Gender.FEMALE, "narr", "m", null) == "narr")
     ck("no narrator means no voice at all", VoiceCast.castFor(DialogueCues.Gender.MALE, null, "m", "f") == null)
 
+    // what the engine receives: absolute position in the chapter, and a voice already resolved
+    val p = VoiceCast.plan(mixed, 500, "narr", "m", "f")
+    ck("the plan keeps every segment", p.size == seg.size)
+    ck("positions are absolute in the chapter", p.first().chapterOffset == 500 && p.last().chapterOffset == 500 + seg.last().start)
+    ck("every chunk has a voice", p.all { it.voice != null })
+    ck("the quote's chunk carries the character voice", p.filter { it.quoted }.all { it.voice == "f" || it.voice == "m" })
+    ck("narration carries the narrator", p.filter { !it.quoted }.all { it.voice == "narr" })
+    ck("no character voices means the narrator reads every chunk", VoiceCast.plan(mixed, 0, "narr", null, null).all { it.voice == "narr" })
+    ck("no narrator means no voice at all", VoiceCast.plan(mixed, 0, null, "m", "f").all { it.voice == null })
+
     println(if (failed == 0) "ALL PASS" else "FAILED $failed")
     if (failed != 0) kotlin.system.exitProcess(1)
 }

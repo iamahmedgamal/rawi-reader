@@ -55,6 +55,36 @@ object VoiceCast {
         else -> narrator
     }
 
+    /**
+     * A segment as the engine receives it: where it is in the chapter, what text it is, and which voice reads
+     * it, already resolved.
+     *
+     * The engine must never resolve a voice again: the cast rule owns that mapping, so that what the reader
+     * sees and what is spoken cannot disagree. The chapter offset is absolute in the chapter, not in the
+     * sentence, so a resumed chunk and a marker on the page point at the same place.
+     */
+    data class Planned(val start: Int, val end: Int, val speaker: DialogueCues.Gender,
+                       val quoted: Boolean, val voice: String?, val chapterOffset: Int)
+
+    /**
+     * The sentence as a list of chunks for the engine.
+     *
+     * [chapterOffset] is where this sentence starts inside its chapter, so every chunk carries an absolute
+     * position in the chapter. Neighbouring chunks that share a voice are left alone: the engine merges them
+     * before synthesis, and merging here would only hide the boundaries the reader uses for the marker.
+     */
+    fun plan(sentence: String, chapterOffset: Int, narrator: String?, male: String?, female: String?): List<Planned> =
+        segments(sentence).map { seg ->
+            Planned(
+                start = seg.start,
+                end = seg.end,
+                speaker = seg.speaker,
+                quoted = seg.quoted,
+                voice = castFor(seg.speaker, narrator, male, female),
+                chapterOffset = chapterOffset.coerceAtLeast(0) + seg.start,
+            )
+        }
+
     /** Whether any part of this sentence needs a voice other than the narrator. */
     fun needsCast(sentence: String, male: String?, female: String?): Boolean =
         segments(sentence).any { s -> s.quoted && castFor(s.speaker, "n", male, female) != "n" }

@@ -61,3 +61,15 @@ fun castFor(speaker: Gender, narrator: String?, male: String?, female: String?):
 - The wiring: `ReadingService.speakCurrent` calling per segment, and the marker offset adjusted by `start`.
 - Nothing else changes on the page: `WordHighlight` already treats a sentence as a run of words, and the split
   does not move word boundaries.
+
+## Update 01:03 — what the engine receives
+
+`plan(sentence, chapterOffset, narrator, male, female)` returns `List<Planned>`, and `Planned` is the shape the
+engine gets: `start`, `end` (into the sentence), `speaker`, `quoted`, `voice` (already resolved by the cast rule),
+and `chapterOffset` — the absolute position of the chunk inside the chapter, so a resumed chunk and a marker on
+the page point at the same place.
+
+Three rules that go with it: the engine must never resolve a voice again, because the cast rule owns that mapping
+and what the reader sees has to be what is spoken; neighbouring chunks that share a voice are left unmerged for
+the engine to merge, since merging here would hide the boundaries the marker uses; and an unknown speaker is
+always the narrator, never a guess.
