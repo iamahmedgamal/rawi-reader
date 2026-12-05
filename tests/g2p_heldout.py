@@ -21,6 +21,21 @@ W = [
  ("هَذِهِ","haðihi"),("ذَلِكَ","ðalika"),("الَّذِي","ʔaððiː"),("الَّتِي","ʔatːiː"),
  ("بِاللَّهِ","billaːhi"),("لِلنَّاس","linnaːs"),
 ]
+
+# Phrase cases, added 04:20 Dec 5 at the parent's request: the ta marbuta at a stop against
+# the construct form when a word follows, and the divine name with its long a. Diacritised,
+# because the reader gets its short vowels from a diacritiser upstream of this stage.
+P = [
+ ("\u0645\u064E\u062F\u0652\u0631\u064E\u0633\u064E\u0629 \u0627\u0644\u0652\u0628\u064E\u0646\u064E\u0627\u062A","madrasat albana\u02D0t"),
+ ("\u0641\u0650\u064A \u0627\u0644\u0652\u0645\u064E\u062F\u0652\u0631\u064E\u0633\u064E\u0629","fi\u02D0 almadrasa"),
+ ("\u0627\u0644\u0652\u0643\u0650\u062A\u064E\u0627\u0628 \u0639\u064E\u0644\u064E\u0649 \u0627\u0644\u0652\u0645\u064E\u0643\u0652\u062A\u064E\u0628\u064E\u0629","alkita\u02D0b \u0295ala\u02D0 almaktaba"),
+ ("\u0627\u0644\u0644\u064E\u0651\u0647 \u0623\u064E\u0643\u0652\u0628\u064E\u0631","\u0294alla\u02D0h \u0294akbar"),
+ ("\u0628\u0650\u0627\u0644\u0644\u064E\u0651\u0647 \u0646\u064E\u0633\u0652\u062A\u064E\u0639\u0650\u064A\u0646","billa\u02D0h nasta\u0295i\u02D0n"),
+ ("\u0648\u064E\u0627\u0644\u0644\u064E\u0651\u0647","walla\u02D0h"),
+ ("\u0644\u0650\u0644\u064E\u0651\u0647","lilla\u02D0h"),
+ ("\u0627\u0644\u0644\u064E\u0651\u0647\u064F\u0645\u064E\u0651","\u0294alla\u02D0humma"),
+]
+
 def coarse(s):
     s=s.replace('.','').replace('\u032A','').replace('\u02E4','')
     s=s.replace('ai','aj').replace('au','aw').replace('ui','uj')
@@ -44,5 +59,11 @@ for jar in sys.argv[1:]:
         else: res.append((w,exp,got))
         oe+= got==o; ot+=1
         te+=lev(coarse(exp),coarse(got)); tt+=len(coarse(exp))
+    open('/tmp/g2k/_phr.txt','w',encoding='utf8').write('\n'.join(w for w,_ in P)+'\n')
+    po=subprocess.run(['java','-jar','/tmp/g2k/'+jar,'/tmp/g2k/_phr.txt'],capture_output=True,text=True).stdout.rstrip('\n').split('\n')
+    pe=sum(1 for (w,e),g in zip(P,po) if coarse(e)==coarse(g))
+    print(f'   phrases: phoneme-level {pe}/{len(P)}')
+    for (w,e),g in zip(P,po):
+        if coarse(e)!=coarse(g): print(f'     {w}  hand {e}  ours {g}')
     print(f'== {jar}  exact {ok}/50  phoneme-level {okc}/50  PER-vs-hand {te/tt:.4f}  exact-vs-oracle {oe}/50')
     for w,exp,got in res: print(f'   {w:12s} hand {exp:14s} ours {got}')

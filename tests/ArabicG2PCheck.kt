@@ -74,13 +74,25 @@ fun main() {
        "\u0294assala\u02D0mu \u0295alaikum")
     eq("\u0627\u0644\u0634\u064E\u0651\u0645\u0652\u0633\u064F", "\u0294a\u0283\u0283amsu")
 
-    // word-final ta marbuta: the construct t, never a doubled vowel
-    eq("\u0645\u064E\u0643\u0652\u062A\u064E\u0628\u064E\u0629", "maktabat")
-    eq("\u0645\u064E\u062F\u0652\u0631\u064E\u0633\u064E\u0629", "madrasat")
-    eq("\u062D\u064E\u0642\u0650\u064A\u0642\u064E\u0629", "\u0127aqi\u02D0qat")
-    eq("\u062B\u064E\u0644\u064E\u0627\u062B\u064E\u0629", "\u03B8ala\u02D0\u03B8at")
+    // word-final ta marbuta: pausal -a at a stop, construct -t when a word follows, and
+    // never a doubled vowel
+    eq("\u0645\u064E\u0643\u0652\u062A\u064E\u0628\u064E\u0629", "maktaba")
+    eq("\u0645\u064E\u062F\u0652\u0631\u064E\u0633\u064E\u0629", "madrasa")
+    eq("\u062D\u064E\u0642\u0650\u064A\u0642\u064E\u0629", "\u0127aqi\u02D0qa")
+    eq("\u062B\u064E\u0644\u064E\u0627\u062B\u064E\u0629", "\u03B8ala\u02D0\u03B8a")
+    eq("\u0645\u064E\u062F\u0652\u0631\u064E\u0633\u064E\u0629 \u0627\u0644\u0652\u0628\u064E\u0646\u064E\u0627\u062A", "madrasat albana\u02D0t")
+    eq("\u0627\u0644\u0652\u0645\u064E\u0643\u0652\u062A\u064E\u0628\u064E\u0629.", "almaktaba.")
+    eq("\u0641\u0650\u064A \u0627\u0644\u0652\u0645\u064E\u062F\u0652\u0631\u064E\u0633\u064E\u0629\u0650", "fi\u02D0 almadrasati")
     // the same ta marbuta carrying a haraka keeps its t plus that vowel
     eq("\u0645\u064E\u062F\u0652\u0631\u064E\u0633\u064E\u0629\u064F", "madrasatu")
+
+    // the divine name carries a long a that no letter rule can produce
+    eq("\u0627\u0644\u0644\u0647", "\u0294alla\u02D0h")
+    eq("\u0627\u0644\u0644\u064E\u0651\u0647\u064F", "\u0294alla\u02D0hu")
+    eq("\u0628\u0650\u0627\u0644\u0644\u064E\u0651\u0647\u0650", "billa\u02D0hi")
+    eq("\u0644\u0650\u0644\u064E\u0651\u0647\u0650", "lilla\u02D0hi")
+    eq("\u0648\u064E\u0627\u0644\u0644\u064E\u0651\u0647\u0650", "walla\u02D0hi")
+    eq("\u0627\u0644\u0644\u064E\u0651\u0647\u064F\u0645\u064E\u0651", "\u0294alla\u02D0humma")
 
     // plain text without diacritics still yields a consonant skeleton, never nothing
     ck("plain text is not empty", ArabicG2P.phonemize("\u0627\u0644\u063A\u062F \u0628\u062D\u0631 \u062E\u0636\u0645").isNotEmpty())

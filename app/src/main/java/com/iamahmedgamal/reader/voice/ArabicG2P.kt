@@ -20,10 +20,10 @@
  *  - Gemination is C\u02D0 for b t d d\u0292 q k s\u032A t\u032A and CC for the rest, as the oracle does.
  *  - The article is "al-" when the lam carries sukun and "\u0294al-" when it carries no mark.
  *  - \u0648 and \u064A after a fatha are glides (aj, aw), not long vowels.
- *  - A word-final bare \u0629 is "t": the oracle reads \u0645\u0643\u062A\u0628\u0629 as "maktabat" (the construct form).
- *    We keep the t because the pausal "maktaba" never occurs in the training data at all,
- *    while the construct form does; what we do not keep is a doubled vowel, which the
- *    earlier code emitted as "maktabaa".
+ *  - A word-final bare \u0629 takes its form from what follows it: the construct t (\u0645\u0643\u062A\u0628\u0629 \u0627\u0644\u0628\u0646\u0627\u062A
+ *    is "maktabat al-bana\u02D0t") when a word continues, the pausal -a (\u0627\u0644\u0645\u0643\u062A\u0628\u0629. is "almaktaba") at a
+ *    sentence end, an utterance end or a pause. The oracle emits the t everywhere and never
+ *    the pausal form; a reader does both, so this is a deliberate divergence.
  *
  * Three rules where we deliberately part company with the oracle, because it is wrong there:
  *  - the article's carrier alef is silent after a prefixed preposition, so \u0628\u0650\u0627\u0644\u0644\u0647 is "billahi",
@@ -57,6 +57,21 @@ object ArabicG2P {
 
     /** emphatics that the training distribution marks with a following "." */
     private val EMPHATIC = setOf('\u0635', '\u0636', '\u0637', '\u0638')
+
+    /**
+     * Lexical exceptions for the divine name. Arabic writes the long a of \u0627\u0644\u0644\u0647 with no
+     * letter, so no letter rule can produce it; these forms are the reading, with "%" standing for
+     * the case vowel when the text carries one. A closed list of the forms that occur, not a table
+     * of some other tool's output.
+     */
+    private val DIVINE = mapOf(
+        "\u0627\u0644\u0644\u0647" to "\u0294alla\u02D0h%",      // \u0627\u0644\u0644\u0647: \u0294alla\u02D0hu / \u0294alla\u02D0hi
+        "\u0628\u0627\u0644\u0644\u0647" to "billa\u02D0h%",    // \u0628\u0627\u0644\u0644\u0647
+        "\u0644\u0644\u0647" to "lilla\u02D0h%",                  // \u0644\u0644\u0647
+        "\u0648\u0627\u0644\u0644\u0647" to "walla\u02D0h%",    // \u0648\u0627\u0644\u0644\u0647
+        "\u062a\u0627\u0644\u0644\u0647" to "talla\u02D0h%",    // \u062a\u0627\u0644\u0644\u0647
+        "\u0627\u0644\u0644\u0647\u0645" to "\u0294alla\u02D0humma"  // \u0627\u0644\u0644\u0647\u0645
+    )
 
     private val SUN = setOf(
         '\u062A','\u062B','\u062F','\u0630','\u0631','\u0632','\u0633','\u0634',
@@ -139,11 +154,16 @@ object ArabicG2P {
     }
 
     /** One word to IPA. */
-    fun wordFull(w: String): String {
+    fun wordFull(w: String, pauseAfter: Boolean = true): String {
         val u = unitsOf(w)
         if (u.isEmpty()) return ""
         val sb = StringBuilder()
         var i = 0
+
+        // the divine name, whose long a is written with no letter
+        val skel = u.joinToString("") { it.letter.toString() }
+        val divine = DIVINE[skel]
+        if (divine != null) return divine.replace("%", u[u.size - 1].shortVowel())
 
         // definite article: al- / ʔal-, with sun-letter assimilation
         if (u.size > 2 && u[0].letter == '\u0627' && u[1].letter == '\u0644' && u[0].noMarks) {
@@ -183,6 +203,9 @@ object ArabicG2P {
             if (L == '\u0629') {
                 if (nxt == null) {
                     if (!cur.noMarks) { sb.append('t'); sb.append(cur.shortVowel()) }
+                    // a reader pauses: pausal -a at a stop, construct -t when a word follows.
+                    // The preceding short vowel already supplies the a when there is one.
+                    else if (pauseAfter) { if (i == 0 || u[i - 1].shortVowel().isEmpty()) sb.append('a') }
                     else sb.append('t')
                 } else sb.append('t')
                 i++; continue
@@ -235,9 +258,9 @@ object ArabicG2P {
         val n = normalise(text)
         val out = StringBuilder()
         val word = StringBuilder()
-        fun flush() {
+        fun flush(pauseAfter: Boolean) {
             if (word.isNotEmpty()) {
-                val w = wordFull(word.toString())
+                val w = wordFull(word.toString(), pauseAfter)
                 if (w.isNotEmpty()) {
                     if (out.isNotEmpty() && !out.endsWith(" ")) out.append(' ')
                     out.append(w)
@@ -248,15 +271,15 @@ object ArabicG2P {
         for (ch in n) {
             when {
                 ch == '?' || ch == '!' || ch == '.' || ch == ',' || ch == ';' || ch == ':' -> {
-                    flush(); out.append(ch); out.append(' ')
+                    flush(true); out.append(ch); out.append(' ')
                 }
-                ch.isWhitespace() -> flush()
-                ch.isDigit() -> flush()
+                ch.isWhitespace() -> flush(false)
+                ch.isDigit() -> flush(false)
                 ch == '\u0629' || ch == '\u0649' || ch == '\u0622' || ch == '\u0627' || ch in CONS || isMark(ch) -> word.append(ch)
-                else -> flush()
+                else -> flush(false)
             }
         }
-        flush()
+        flush(true)
         return out.toString().trim().replace(" +".toRegex(), " ").replace("\u02D0\u02D0", "\u02D0")
     }
 }
