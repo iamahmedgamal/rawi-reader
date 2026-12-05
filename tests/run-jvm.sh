@@ -131,7 +131,7 @@ fi
 # missing class rather than a wrong file set.
 if [ -n "$JSOUP" ]; then
   tm=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$')
-  CP="$JSOUP" run TestMainKt main $tm \
+  run TestMainKt main $tm \
     "$SRC/data/Doc.kt" "$SRC/data/ReplacementRules.kt" \
     "$SRC/player/AudioCache.kt" "$SRC/player/AudioFiles.kt" "$SRC/player/CachedAudio.kt" \
     "$SRC/player/ClipSession.kt" "$SRC/player/ClipFetcher.kt" "$SRC/player/Position.kt" \
@@ -139,7 +139,7 @@ if [ -n "$JSOUP" ]; then
     "$SRC/player/VoicePick.kt" "$SRC/player/WordHighlight.kt" "$SRC/player/WordTimings.kt" \
     "$SRC/player/Utterance.kt" "$SRC/player/ProviderPolicy.kt" "$SRC/player/ProxyClient.kt" \
     "$SRC/player/ProxyThrottle.kt" "$SRC/player/HttpTransport.kt" "$SRC/player/SpeechEngine.kt" \
-    tests/Known.kt tests/TestMain.kt
+    "$SRC/voice/ArabicG2P.kt" tests/Known.kt tests/TestMain.kt
 else
   echo "main: SKIPPED, jsoup jar not found in ~/.gradle"; fails=$((fails+1))
 fi
