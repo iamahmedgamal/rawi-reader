@@ -26,6 +26,7 @@
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="stop">Stop</string>
+    <string name="voice_in_use">Voice in use</string>
     <string name="voice_current">Voice: %1$s</string>
     <string name="battery_hint">To keep reading with the screen off, allow Rawi to run without battery limits</string>
     <string name="delete_ask">Delete \"%1$s\"? Its text, its pages and your place in it go with it.</string>

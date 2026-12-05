@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -86,7 +87,10 @@ fun VoicePickerBody(
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.voice_default)) },
                     trailingContent = {
-                        if (defaultChosen) Icon(Icons.Default.Star, null,
+                        // a check, not a star: the star at the other end of a row already means
+                        // "favourite", and two stars meaning two things is a row nobody can read
+                        if (defaultChosen) Icon(Icons.Default.Check,
+                            stringResource(R.string.voice_in_use),
                             tint = MaterialTheme.colorScheme.primary)
                     },
                     modifier = Modifier.clickable { onDefault() }
@@ -111,7 +115,8 @@ fun VoicePickerBody(
                     },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (v.chosen) Icon(Icons.Default.Star, null,
+                            if (v.chosen) Icon(Icons.Default.Check,
+                                stringResource(R.string.voice_in_use),
                                 tint = MaterialTheme.colorScheme.primary)
                             IconButton({ onPreview(v.name) }) {
                                 Icon(Icons.Default.PlayArrow, stringResource(R.string.voice_sample))
