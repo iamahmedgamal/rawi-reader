@@ -7,16 +7,16 @@ from phonemizer.backend.espeak.wrapper import EspeakWrapper
 EspeakWrapper.set_library(espeakng_loader.get_library_path()); EspeakWrapper.set_data_path(espeakng_loader.get_data_path())
 from phonemizer import phonemize
 W = [
- ("كَتَبَ","kataba"),("يَكْتُبُ","jaktubu"),("مَكْتَبَة","maktaba"),("كِتَاب","kitaːb"),
+ ("كَتَبَ","kataba"),("يَكْتُبُ","jaktubu"),("مَكْتَبَة","maktabah"),("كِتَاب","kitaːb"),
  ("الْكِتَاب","alkitaːb"),("كُتُب","kutub"),("كَاتِب","kaːtib"),("مَكْتُوب","maktuːb"),
  ("بَيْت","bajt"),("بُيُوت","bujuːt"),("قَلَم","qalam"),("أَقْلَام","ʔaqlaːm"),
- ("مَدْرَسَة","madrasa"),("مُدَرِّس","mudarris"),("طَالِب","tˤaːlib"),("طَالِبَة","tˤaːliba"),
+ ("مَدْرَسَة","madrasah"),("مُدَرِّس","mudarris"),("طَالِب","tˤaːlib"),("طَالِبَة","tˤaːlibah"),
  ("صَبَاح","sˤabaːħ"),("مَسَاء","masaːʔ"),("شَمْس","ʃams"),("قَمَر","qamar"),
  ("اللَّيْل","ʔallajl"),("النَّهَار","ʔannahaːr"),("مَاء","maːʔ"),("سَمَاء","samaːʔ"),
  ("عَيْن","ʕajn"),("عَلَى","ʕalaː"),("مَعَ","maʕa"),("عِلْم","ʕilm"),
  ("جَمِيل","dʒamiːl"),("جَدِيد","dʒadiːd"),("خَبَر","χabar"),("غَد","ɣad"),
- ("حَقِيقَة","ħaqiːqa"),("ذَهَبَ","ðahaba"),("ثَلَاثَة","θalaːθa"),("ظَلَام","ðˤalaːm"),
- ("ضَوْء","dˤawʔ"),("رَحْمَة","raħma"),("زَمَن","zaman"),("سُؤَال","suʔaːl"),
+ ("حَقِيقَة","ħaqiːqah"),("ذَهَبَ","ðahaba"),("ثَلَاثَة","θalaːθah"),("ظَلَام","ðˤalaːm"),
+ ("ضَوْء","dˤawʔ"),("رَحْمَة","raħmah"),("زَمَن","zaman"),("سُؤَال","suʔaːl"),
  ("مُؤَلِّف","muʔallif"),("قَارِئ","qaːriʔ"),("شَيْء","ʃajʔ"),("مَسْؤُول","masʔuːl"),
  ("هَذِهِ","haðihi"),("ذَلِكَ","ðalika"),("الَّذِي","ʔaððiː"),("الَّتِي","ʔatːiː"),
  ("بِاللَّهِ","billaːhi"),("لِلنَّاس","linnaːs"),
@@ -27,8 +27,8 @@ W = [
 # because the reader gets its short vowels from a diacritiser upstream of this stage.
 P = [
  ("\u0645\u064E\u062F\u0652\u0631\u064E\u0633\u064E\u0629 \u0627\u0644\u0652\u0628\u064E\u0646\u064E\u0627\u062A","madrasat albana\u02D0t"),
- ("\u0641\u0650\u064A \u0627\u0644\u0652\u0645\u064E\u062F\u0652\u0631\u064E\u0633\u064E\u0629","fi\u02D0 almadrasa"),
- ("\u0627\u0644\u0652\u0643\u0650\u062A\u064E\u0627\u0628 \u0639\u064E\u0644\u064E\u0649 \u0627\u0644\u0652\u0645\u064E\u0643\u0652\u062A\u064E\u0628\u064E\u0629","alkita\u02D0b \u0295ala\u02D0 almaktaba"),
+ ("\u0641\u0650\u064A \u0627\u0644\u0652\u0645\u064E\u062F\u0652\u0631\u064E\u0633\u064E\u0629","fi\u02D0 almadrasah"),
+ ("\u0627\u0644\u0652\u0643\u0650\u062A\u064E\u0627\u0628 \u0639\u064E\u0644\u064E\u0649 \u0627\u0644\u0652\u0645\u064E\u0643\u0652\u062A\u064E\u0628\u064E\u0629","alkita\u02D0b \u0295ala\u02D0 almaktabah"),
  ("\u0627\u0644\u0644\u064E\u0651\u0647 \u0623\u064E\u0643\u0652\u0628\u064E\u0631","\u0294alla\u02D0h \u0294akbar"),
  ("\u0628\u0650\u0627\u0644\u0644\u064E\u0651\u0647 \u0646\u064E\u0633\u0652\u062A\u064E\u0639\u0650\u064A\u0646","billa\u02D0h nasta\u0295i\u02D0n"),
  ("\u0648\u064E\u0627\u0644\u0644\u064E\u0651\u0647","walla\u02D0h"),

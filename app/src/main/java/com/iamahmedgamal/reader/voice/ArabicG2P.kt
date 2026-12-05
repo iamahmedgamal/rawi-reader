@@ -21,9 +21,10 @@
  *  - The article is "al-" when the lam carries sukun and "\u0294al-" when it carries no mark.
  *  - \u0648 and \u064A after a fatha are glides (aj, aw), not long vowels.
  *  - A word-final bare \u0629 takes its form from what follows it: the construct t (\u0645\u0643\u062A\u0628\u0629 \u0627\u0644\u0628\u0646\u0627\u062A
- *    is "maktabat al-bana\u02D0t") when a word continues, the pausal -a (\u0627\u0644\u0645\u0643\u062A\u0628\u0629. is "almaktaba") at a
- *    sentence end, an utterance end or a pause. The oracle emits the t everywhere and never
- *    the pausal form; a reader does both, so this is a deliberate divergence.
+ *    is "maktabat al-bana\u02D0t") when a word continues, and the waqf form -ah (\u0627\u0644\u0645\u0643\u062A\u0628\u0629. is "almaktabah")
+ *    at a sentence end, an utterance end or a pause, because in a pause the letter is read as
+ *    ha. The oracle emits the t everywhere and never the waqf form; a reader does both, so this
+ *    is a deliberate divergence.
  *
  * Three rules where we deliberately part company with the oracle, because it is wrong there:
  *  - the article's carrier alef is silent after a prefixed preposition, so \u0628\u0650\u0627\u0644\u0644\u0647 is "billahi",
@@ -205,7 +206,10 @@ object ArabicG2P {
                     if (!cur.noMarks) { sb.append('t'); sb.append(cur.shortVowel()) }
                     // a reader pauses: pausal -a at a stop, construct -t when a word follows.
                     // The preceding short vowel already supplies the a when there is one.
-                    else if (pauseAfter) { if (i == 0 || u[i - 1].shortVowel().isEmpty()) sb.append('a') }
+                    else if (pauseAfter) {
+                        // waqf: in a pause the ta marbuta is read as ha, so almaktabah, not almaktaba
+                        if (i == 0 || u[i - 1].shortVowel().isEmpty()) sb.append("ah") else sb.append('h')
+                    }
                     else sb.append('t')
                 } else sb.append('t')
                 i++; continue
