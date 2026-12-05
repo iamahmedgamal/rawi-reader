@@ -153,4 +153,5 @@
     <string name="kind_text">نص</string>
     <string name="kind_link">لينك</string>
     <string name="voice_engine_failed">مش قادر أوصل لأصوات الجهاز دلوقتي. القراءة هتشتغل بالصوت الافتراضي.</string>
+    <string name="pick_voice_here">اختار صوت عربي</string>
 </resources>

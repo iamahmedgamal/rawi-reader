@@ -596,3 +596,15 @@ States, and what each says now:
 
 Copy check green at 153 keys in both files. Suites copy, ui, libview, voicelabel, voiceguard pass.
 
+## 2026-12-05 13:39 - the refusal offers the fix inside the app (0.1.15)
+
+Build: /downloads/rawi-0.1.15.apk, 24,898,205 bytes, versionCode 15. Published the same way as every
+build since 0.1.14: a GitHub release tagged `reader-<version>` pinned to the commit, with the APK attached
+as `rawi-<version>-arm64.apk`.
+
+When the reading screen refused Arabic text it offered one way out, the phone's own TTS settings, which sends
+a person out of the app to fix something the app can fix itself. The refusal now sits with two buttons:
+"اختار صوت عربي", which opens the in-app picker, and the system settings button for the case where the
+engine has no Arabic voice installed at all. The sentence itself is unchanged, and the picker still never
+prints an engine id.
+

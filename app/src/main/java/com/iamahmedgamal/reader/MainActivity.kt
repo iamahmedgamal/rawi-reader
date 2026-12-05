@@ -399,7 +399,12 @@ class MainActivity : ComponentActivity() {
                         stringResource(if (st.voiceWrongLocale) R.string.voice_not_arabic else R.string.no_voice),
                         color = MaterialTheme.colorScheme.error
                     )
-                    TextButton({ startActivity(Intent("com.android.settings.TTS_SETTINGS")) }) { Text(stringResource(R.string.open_tts)) }
+                    // the refusal and the fix belong together: pick an Arabic voice here, or go to the
+                    // phone's own settings when the engine has none installed at all
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton({ voice = true }) { Text(stringResource(R.string.pick_voice_here)) }
+                        TextButton({ startActivity(Intent("com.android.settings.TTS_SETTINGS")) }) { Text(stringResource(R.string.open_tts)) }
+                    }
                 }
                 // The page is the reading surface. A scan shows the page itself with the marker on the
                 // word being read; a book with no page image (EPUB, Word, a PDF with real text) is laid
