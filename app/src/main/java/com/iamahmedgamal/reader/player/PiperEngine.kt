@@ -133,45 +133,66 @@ class PiperEngine(private val base: File) : SpeechEngine {
         }
 
         /**
-         * Plays PCM through AudioTrack. The rate is the model's 22050 and nothing else: a wrong rate on
-         * AudioTrack is silent, with no error to catch.
+         * Plays PCM and hands the live track back, because pause has to be able to stop it: an
+         * AudioTrack that nobody holds cannot be stopped from outside, and a reader whose pause button
+         * does not stop the voice is worse than a robotic one. Writing happens off the caller's thread,
+         * since a full sentence of PCM blocks until the buffer drains.
+         *
+         * The rate is the model's 22050 and nothing else: a wrong rate on AudioTrack is silent, with no
+         * error to catch.
          */
-        fun play(pcm: ShortArray, rate: Int = PiperModel.SAMPLE_RATE, startedAtMs: Long = 0L, onDone: () -> Unit = {}) {
-            if (pcm.isEmpty()) { onDone(); return }
-            val bytes = pcm.size * 2
-            val track = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(rate)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build()
-                )
-                .setTransferMode(AudioTrack.MODE_STREAM)
-                .setBufferSizeInBytes(maxOf(bytes, AudioTrack.getMinBufferSize(
-                    rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)))
-                .build()
-            runCatching {
-                track.play()
-                track.write(pcm, 0, pcm.size)
-                // the one number nobody can estimate: service start to the first buffer actually out.
-                // One line in logcat, tag RawiPiper, so a single install answers it.
-                if (startedAtMs > 0L) android.util.Log.i(
-                    "RawiPiper",
-                    "firstPcmMs=" + (android.os.SystemClock.elapsedRealtime() - startedAtMs) +
-                        " samples=" + pcm.size + " rate=" + rate
-                )
-                track.stop()
-            }.also {
+        fun start(
+            pcm: ShortArray,
+            rate: Int = PiperModel.SAMPLE_RATE,
+            startedAtMs: Long = 0L,
+            onDone: () -> Unit = {}
+        ): AudioTrack? {
+            if (pcm.isEmpty()) { onDone(); return null }
+            val min = AudioTrack.getMinBufferSize(
+                rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val track = runCatching {
+                AudioTrack.Builder()
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build()
+                    )
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(rate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build()
+                    )
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .setBufferSizeInBytes(maxOf(pcm.size * 2, min))
+                    .build()
+            }.getOrNull() ?: run { onDone(); return null }
+            runCatching { track.play() }
+            Thread {
+                var wrote = 0
+                runCatching {
+                    val chunk = (rate / 5).coerceAtLeast(1) // 200 ms at a time
+                    while (wrote < pcm.size) {
+                        val n = minOf(chunk, pcm.size - wrote)
+                        val put = track.write(pcm, wrote, n)
+                        if (put <= 0) break
+                        if (wrote == 0 && startedAtMs > 0L) android.util.Log.i(
+                            "RawiPiper",
+                            "firstPcmMs=" + (android.os.SystemClock.elapsedRealtime() - startedAtMs) +
+                                " samples=" + pcm.size + " rate=" + rate
+                        )
+                        wrote += put
+                    }
+                    // let the buffer drain: stopping the moment the last write returns cuts the tail
+                    Thread.sleep(150)
+                    runCatching { track.stop() }
+                }
                 runCatching { track.release() }
                 onDone()
-            }
+            }.apply { isDaemon = true }.start()
+            return track
         }
     }
 }

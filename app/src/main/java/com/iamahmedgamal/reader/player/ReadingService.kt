@@ -64,6 +64,22 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private var waitingForOcr = false
     private var spokenText = ""
     private var wordIdx = -1
+    // the on-device voice: opened off the main thread, because the first run copies 63 MB out of the APK
+    private var piper: PiperEngine? = null
+    private var piperTrack: android.media.AudioTrack? = null
+    private var piperTimings: List<WordTimings.Word> = emptyList()
+    private var piperStartMs = 0L
+    private val serviceStartMs = android.os.SystemClock.elapsedRealtime()
+    /** Drives the word highlight from the estimated timings, the same field the system engine fills. */
+    private val piperTick = object : Runnable {
+        override fun run() {
+            if (piperTrack == null || !playing) return
+            val elapsed = (android.os.SystemClock.elapsedRealtime() - piperStartMs).toInt()
+            val w = WordTimings.indexAt(piperTimings, elapsed)
+            if (w != wordIdx) { wordIdx = w; publishState() }
+            main.postDelayed(this, 120)
+        }
+    }
     /** Characters of the current sentence the engine was not handed, because playback resumed mid-sentence. */
     private var spokenFrom = 0
     /** Character offset inside the sentence the engine last reported, the pause position. */
@@ -132,6 +148,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         // read with Google's engine when the phone has it: its Arabic voice is the one worth having, and
         // the system default on One UI is Samsung's
         tts = TextToSpeech(this, this, if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else null)
+        startPiper()
     }
 
     private fun googleTtsInstalled(): Boolean = runCatching {
@@ -297,7 +314,70 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private var queuedIdx = -1
 
-    private fun interrupt() { gen++; queuedIdx = -1; wordIdx = -1; tts?.stop(); stopClip() }
+    private fun interrupt() {
+        gen++; queuedIdx = -1; wordIdx = -1; tts?.stop(); stopClip(); stopPiper()
+    }
+
+    /**
+     * Opens the on-device voice. The first run copies the model out of the APK (63 MB), so this never
+     * runs on the main thread; until it is ready the reading simply goes on with the phone's voice.
+     */
+    private fun startPiper() {
+        if (piper != null) return
+        Thread {
+            val installed = PiperInstall.ensure(this)
+            val e = PiperEngine(filesDir)
+            val state = e.open(installed)
+            main.post {
+                piper = e
+                if (state != PiperEngine.State.READY) android.util.Log.i("RawiPiper", "not ready: " + e.problem)
+                publishState()
+            }
+        }.apply { isDaemon = true }.start()
+    }
+
+    /** Stops and releases the track that is playing now, if it is the on-device voice. */
+    private fun stopPiper() {
+        main.removeCallbacks(piperTick)
+        val t = piperTrack ?: return
+        piperTrack = null
+        runCatching { t.pause() }
+        runCatching { t.flush() }
+        runCatching { t.stop() }
+        runCatching { t.release() }
+    }
+
+    /**
+     * The on-device voice for one Arabic sentence, when its model is there. Everything else about the
+     * sentence stays the service's: the resume offset, what the replacements produced, the saved
+     * position, and the done signal that advances the sentence index.
+     */
+    private fun tryOnDevice(sentence: String): Boolean {
+        val e = piper ?: return false
+        if (e.state != PiperEngine.State.READY) return false
+        if (Text.arabicRatio(sentence) <= 0.3) return false
+        val full = com.iamahmedgamal.reader.data.Replacements.apply(this, sentence).let { spoken(it) }
+        val from = SpeakRules.resumeOffset(full, curSentence == sIdx, lastChar)
+        val spokenPart = if (from > 0) full.substring(from) else full
+        val pcm = e.render(spokenPart) ?: return false
+        spokenText = full
+        spokenFrom = from
+        lastChar = 0
+        curSentence = sIdx
+        wordIdx = -1
+        piperTimings = WordTimings.estimate(spokenPart, pcm)
+        piperStartMs = android.os.SystemClock.elapsedRealtime()
+        save(); publish()
+        val g = gen
+        val idx = sIdx
+        stopPiper()
+        piperTrack = PiperEngine.start(pcm, startedAtMs = serviceStartMs) {
+            main.post { onUtteranceDone("$g:$idx") }
+        }
+        if (piperTrack == null) return false
+        main.post(piperTick)
+        return true
+    }
 
     /** The engine says which character of the sentence it is speaking; map it to a page word. */
     private fun onRange(id: String, start: Int) {
@@ -342,6 +422,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         )
         // speak with the fallback voice now, and have the online audio for next time when that is allowed
         if (source.kind == ProviderPolicy.Kind.ONLINE_CACHED && source.needsNetwork) prefetchAround(sIdx)
+        // the on-device voice when its model is there; otherwise the phone's voice, exactly as before
+        if (tryOnDevice(s)) return
         val engine = tts ?: return
         val loc = if (Text.arabicRatio(s) > 0.3) Locale("ar") else Locale.ENGLISH
         val r = engine.setLanguage(loc)
