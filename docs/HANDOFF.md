@@ -7,6 +7,19 @@ Nothing in this repo has run on a phone: the box that builds it has no device an
 reader feature below is compile-checked and logic-tested only. `docs/DEVICE-TEST.md` is the five-minute
 checklist that closes that gap on a real phone, one item per reader feature, with what "pass" looks like.
 
+## Read these two lines before you build anything
+
+- **The next build is versionCode 26 / versionName 0.1.26.** versionCode 25 exists: it is the internal
+  artifact `rawi-0.1.25.apk` (24,918,685 bytes, sha256 7fa7d4e2f6a431933c23bdc8468c1bd31a8ae3280fad1a7bd20ba01cad281e80)
+  in the private release `reader-0.1.25`. Build 26 or higher; a lower code will not install over it.
+- **The update manifest stays on versionCode 22 / 0.1.22 until Ahmed's channel says otherwise.** It points
+  at `rawi-0.1.22-arm64.apk` with sha256 97350c4cf7ccc8f4f15d37c7a8b73b4796268d6c61692eeefecc5b6dcb2946af.
+  Never publish anything above the code he actually holds: 0.1.24 shipped as a silent downgrade that way.
+
+`docs/DEVICE-TEST.md` opens with the sitting that matches the newest code: five items for pile two (the
+shelf, the add sheet, delete behind the row menu, the speed chip, the progress line), then four items for
+pile one (a long screen-off session, a call, a kill, the notification refusal). Run the top block first.
+
 ## What is verified, and how
 
 | Thing | State | How it was checked |
