@@ -101,23 +101,9 @@ class MainActivity : ComponentActivity() {
                 2, 3 -> true
                 else -> androidx.compose.foundation.isSystemInDarkTheme()
             }
-            val scheme = if (!dark) lightColorScheme(
-                primary = androidx.compose.ui.graphics.Color(0xFFB4532A),
-                onPrimary = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
-                primaryContainer = androidx.compose.ui.graphics.Color(0xFFF3DCCB),
-                background = androidx.compose.ui.graphics.Color(0xFFFAF6EF),
-                surface = androidx.compose.ui.graphics.Color(0xFFFAF6EF),
-                onSurface = androidx.compose.ui.graphics.Color(0xFF1F1B16),
-                secondaryContainer = androidx.compose.ui.graphics.Color(0xFFEDE4D3))
-            else darkColorScheme(
-                primary = androidx.compose.ui.graphics.Color(0xFFE8A07A),
-                onPrimary = androidx.compose.ui.graphics.Color(0xFF3A1A08),
-                primaryContainer = androidx.compose.ui.graphics.Color(0xFF5A3420),
-                background = if (themeMode == 3) androidx.compose.ui.graphics.Color(0xFF000000) else androidx.compose.ui.graphics.Color(0xFF17130F),
-                surface = if (themeMode == 3) androidx.compose.ui.graphics.Color(0xFF000000) else androidx.compose.ui.graphics.Color(0xFF17130F),
-                onSurface = androidx.compose.ui.graphics.Color(0xFFE9E1D6),
-                onBackground = androidx.compose.ui.graphics.Color(0xFFE9E1D6),
-                secondaryContainer = androidx.compose.ui.graphics.Color(0xFF3A3128))
+            // one palette, named in full: see ui/Palette.kt for why six slots was not enough
+            val scheme = if (!dark) com.iamahmedgamal.reader.ui.Palette.light()
+            else com.iamahmedgamal.reader.ui.Palette.dark(themeMode == 3)
             MaterialTheme(colorScheme = scheme) {
                 Surface(Modifier.fillMaxSize()) { App() }
             }
