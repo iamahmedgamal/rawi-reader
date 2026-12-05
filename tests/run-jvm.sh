@@ -34,6 +34,8 @@ else
 fi
 
 JSOUP=$(find "${HOME}/.gradle" -name "jsoup-*.jar" 2>/dev/null | head -1)
+# PdfWords.kt needs the PDF library on the classpath too, or the suite cannot compile at all
+PDFBOX=$(find "${HOME}/.gradle" -name "*pdfbox*.jar" 2>/dev/null | head -1)
 
 run() { # run <suite class> <label> <files...>
   local cls=$1 label=$2; shift 2
@@ -87,7 +89,7 @@ run SpeechRouteCheckKt route \
 
 if [ -n "$JSOUP" ]; then
   p1=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$')
-  CP="$JSOUP" run PhaseOneCheckKt phaseone $p1 \
+  CP="$JSOUP:$PDFBOX" run PhaseOneCheckKt phaseone $p1 \
     "$SRC/data/Doc.kt" "$SRC/data/Library.kt" "$SRC/data/ReplacementRules.kt" \
     "$SRC/player/Position.kt" "$SRC/player/SleepTimer.kt" "$SRC/player/PlaybackPlan.kt" \
     "$SRC/player/SpeakRules.kt" "$SRC/player/Resume.kt" tests/Known.kt tests/PhaseOneCheck.kt
