@@ -199,7 +199,18 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         }
         doc = d
         store.lastDocId = id
-        val p = com.iamahmedgamal.reader.data.Library.clamp(store.progress(id), d.chapters.size) { c ->
+        // a book still being read from a scan can hold a saved position that points into the placeholder
+        // blocks the OCR has since replaced. The blocks are 8 pages each, so the page he was on is known,
+        // and the position is mapped to the part that really exists now instead of being clamped to
+        // whatever happens to be last and resuming him in a paragraph he never reached
+        val raw = store.progress(id)
+        val saved = if (store.ocrNext(id) != null && raw.chapter > d.chapters.lastIndex && d.chapters.isNotEmpty())
+            com.iamahmedgamal.reader.data.Progress(
+                Reload.chapterAfterOcr(raw.chapter, List(raw.chapter + 1) { it * com.iamahmedgamal.reader.extract.Ocr.PAGES_PER_CHAPTER }, d.chapters.map { it.pageStart }),
+                0
+            )
+        else raw
+        val p = com.iamahmedgamal.reader.data.Library.clamp(saved, d.chapters.size) { c ->
             Text.sentences(d.chapters[c].text).size
         }
         chIdx = p.chapter
