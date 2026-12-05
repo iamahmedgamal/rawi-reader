@@ -68,15 +68,14 @@
     <string name="theme">Theme</string>
     <string name="voice_title">Voice</string>
     <string name="voice_search">Search voices</string>
-    <string name="voice_default">System default</string>
+    <string name="voice_default">The phone's default voice</string>
     <string name="voice_arabic">Arabic</string>
     <string name="voice_english">English</string>
     <string name="voice_all">All</string>
     <string name="voice_loading">Reading the voice list…</string>
     <string name="voice_none">No voices match</string>
     <string name="voice_note">Voices come from the phone\'s text-to-speech engine.</string>
-    <string name="voice_quality">%1$d</string>
-    <string name="from_start">Start from the beginning</string>
+        <string name="from_start">Start from the beginning</string>
     <string name="page_view">Page</string>
     <string name="page_none">No page ready to show yet</string>
     <string name="page_gone">The original page is not available. You can carry on from the text.</string>
@@ -127,6 +126,7 @@
     <string name="lang_en">English</string>
     <string name="lang_device">Same as the phone</string>
     <string name="voice_sample">Hear a sample</string>
+    <string name="voice_no_arabic_row">Cannot read Arabic</string>
     <string name="voice_foreign_note">Voices that are not Arabic cannot read Arabic text, and the reader will not use them for it.</string>
     <string name="voice_sample_text">This is a sample of the selected voice.</string>
     <string name="voice_fusha_name">Fusha</string>

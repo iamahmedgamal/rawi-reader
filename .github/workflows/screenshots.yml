@@ -48,7 +48,7 @@ jobs:
           cp ${{ matrix.shots }} app/src/test/java/com/iamahmedgamal/reader/ScreenShots.kt
           git status --short
       # Native graphics: the legacy path draws text as blocks, so its frames are useless as a before.
-      # each ref renders with the harness of its own palette; this comment re-triggers the frames (5)
+      # each ref renders with the harness of its own palette; this comment re-triggers the frames (6)
       - name: Record the frames
         # Maven Central rate-limits the shared runner IPs (429 on Robolectric's native runtime jar), so the
         # first attempt can fail for a reason that has nothing to do with the code.

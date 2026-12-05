@@ -133,10 +133,10 @@ class ScreenShots {
     @Test
     fun voicePicker() {
         val rows = listOf(
-            com.iamahmedgamal.reader.ui.VoiceRow("ar-eg-x-ism", "العربية (مصر)", "أنثى · 22050 هرتز", 400, false, true, true),
-            com.iamahmedgamal.reader.ui.VoiceRow("ar-sa-x-msa", "العربية (فصحى)", "ذكر", 400, false, false, false),
-            com.iamahmedgamal.reader.ui.VoiceRow("ar-x-msa-local", "العربية (السعودية)", "ذكر · 48000 هرتز", 300, false, false, false),
-            com.iamahmedgamal.reader.ui.VoiceRow("en-us-x-sfg", "الإنجليزية (الولايات المتحدة)", "", 400, true, false, false),
+            com.iamahmedgamal.reader.ui.VoiceRow("ar-eg-x-ism", "العربية (مصر)", "أنثى", false, true, true),
+            com.iamahmedgamal.reader.ui.VoiceRow("ar-sa-x-msa", "العربية (فصحى)", "ذكر", false, false, false),
+            com.iamahmedgamal.reader.ui.VoiceRow("ar-x-msa-local", "العربية (السعودية)", "ذكر", false, false, false),
+            com.iamahmedgamal.reader.ui.VoiceRow("en-us-x-sfg", "الإنجليزية (الولايات المتحدة)", "", true, false, false),
         )
         compose.setContent {
             Frame(light) {

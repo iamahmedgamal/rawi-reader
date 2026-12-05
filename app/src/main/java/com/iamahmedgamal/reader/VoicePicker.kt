@@ -82,7 +82,6 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                 v.features,
                 stringResource(R.string.voice_male),
                 stringResource(R.string.voice_female)),
-            quality = v.quality,
             foreign = com.iamahmedgamal.reader.player.VoiceLabel.kind(v.locale.toLanguageTag()) ==
                 com.iamahmedgamal.reader.player.VoiceLabel.Kind.OTHER,
             fav = v.name in favs,

@@ -28,7 +28,6 @@ data class VoiceRow(
     val name: String,
     val label: String,
     val detail: String,
-    val quality: Int,
     val foreign: Boolean,
     val fav: Boolean,
     val chosen: Boolean,
@@ -101,10 +100,12 @@ fun VoicePickerBody(
                 ListItem(
                     headlineContent = { Text(v.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     supportingContent = {
+                        // the engine's quality is a number from 100 to 500 with no unit; it is not
+                        // something a person can act on, so the row says what the voice sounds like and
+                        // whether it can read Arabic at all, and the rule itself is the footer
                         val bits = mutableListOf<String>()
                         if (v.detail.isNotBlank()) bits += v.detail
-                        bits += stringResource(R.string.voice_quality, v.quality)
-                        if (v.foreign) bits += stringResource(R.string.voice_foreign_note)
+                        if (v.foreign) bits += stringResource(R.string.voice_no_arabic_row)
                         Text(bits.joinToString(" · "), maxLines = 2)
                     },
                     leadingContent = {

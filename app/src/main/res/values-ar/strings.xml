@@ -68,15 +68,14 @@
     <string name="theme">المظهر</string>
     <string name="voice_title">الصوت</string>
     <string name="voice_search">ابحث في الأصوات</string>
-    <string name="voice_default">افتراضي النظام</string>
+    <string name="voice_default">صوت الهاتف الافتراضي</string>
     <string name="voice_arabic">عربي</string>
     <string name="voice_english">إنجليزي</string>
     <string name="voice_all">الكل</string>
     <string name="voice_loading">جار قراءة قائمة الأصوات…</string>
     <string name="voice_none">لا يوجد صوت مطابق</string>
     <string name="voice_note">الأصوات تأتي من محرك النطق في الهاتف.</string>
-    <string name="voice_quality">%1$d</string>
-    <string name="from_start">من البداية</string>
+        <string name="from_start">من البداية</string>
     <string name="page_view">الصفحة</string>
     <string name="page_none">لسه مفيش صفحة جاهزة للعرض</string>
     <string name="page_gone">الصفحة الأصلية مش متاحة. تقدر تكمل من النص.</string>
@@ -127,6 +126,7 @@
     <string name="lang_en">الإنجليزية</string>
     <string name="lang_device">حسب لغة الهاتف</string>
     <string name="voice_sample">اسمع نموذج</string>
+    <string name="voice_no_arabic_row">لا يقرأ العربية</string>
     <string name="voice_foreign_note">الأصوات غير العربية لا تنطق النص العربي، والبرنامج لا يستخدمها فيه.</string>
     <string name="voice_sample_text">هذه قطعة من كتاب بصوت عربي.</string>
     <string name="voice_fusha_name">فصحى</string>
