@@ -1394,3 +1394,30 @@ Suite `voicecast`, fourteen checks: no-quote sentences, a sentence with a quote,
 woman's line resolved as a woman's, and the cast rule's four cases including a missing voice and a missing
 narrator. This is the shape the voice lane's engine will receive; nothing in the player calls it yet, on purpose:
 wiring a per-segment voice into the service before the engine lane has voices would be untestable.
+
+## 01:29 — the test APK exists, and how it gets to the phone
+
+**Variant `devicetts`** (initWith debug): applicationId `com.iamahmedgamal.reader.test`, versionName ends `-test`,
+artifact `rawi-test-devicetts-devicetts.apk`, signed with the throwaway `app/keys/test.jks`. `BuildConfig.DEVICE_TTS`
+is true only here; `ReadingService.startForeground` returns before it constructs `TextToSpeech` when it is false, so
+debug and release have no voice rather than a robotic one.
+
+**The gate is a configuration-time failure.** `gradle :app:assembleRelease -PdeviceTts` stops before any task runs:
+`deviceTts is a test-only flag: the phone's own TTS must never be in a release build`. Verified 01:24.
+
+**Two build settings exist only so the file fits Drive's 25 MiB upload cap** (`tools google-drive upload` refuses
+anything over 26,214,400 bytes):
+- `ndk { abiFilters += "arm64-v8a" }` — the test phone is arm64; the x86 system images and 32-bit libs were dead weight.
+- `packaging { jniLibs { useLegacyPackaging = true } }` — libs packed compressed; the platform unpacks them at install.
+- `assets/tessdata/eng.traineddata` deleted from the repo: `extract/Ocr.kt` and `tools/OcrTool.kt` only ever call
+  `init(..., "ara")`. It was 4.1 MB of an asset nothing loads.
+
+**Sizes**: 27,000,244 bytes straight out of AGP; re-zipped at `-9`, aligned with `zipalign -p 4` and signed with
+`apksigner` + `app/keys/test.jks` → **21,626,901 bytes**, `apksigner verify` clean. That is the file on Drive:
+`rawi-test-devicetts-878e66d-arm64.apk`, id `1E1G7t6BnmZPhOdKSIIHWti3N0pskmUX0`.
+
+**Not done**: nothing has been installed, opened or photographed. There is no phone and no emulator on this box.
+`assembleRelease` reaches `mergeExtDexRelease` and then the Gradle daemon is killed — this machine has 2 GB of RAM and
+1 core, and R8 (`-Pminify`) is killed the same way. Release is compiled and dexed, never packaged here.
+
+**Next**: get the APK onto Ahmed's phone, then the one thing only a device can answer — does a real PDF open and read.
