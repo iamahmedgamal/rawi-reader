@@ -118,13 +118,19 @@ private fun BookCell(r: LibRow, onOpen: () -> Unit, onDelete: () -> Unit, onDrop
             Text(r.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 12.5.sp)
             RowMenu(onDelete = onDelete, onDropScan = if (showDrop) onDropScan else null)
         }
-        Text(cellState(r), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        // a note is a sentence, not a label: one line clipped it mid-word, so the state line gets two when
+        // there is something to say and stays one line for the short states
+        Text(cellState(r), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = if (r.note != null) 2 else 1)
     }
 }
 
 /** The state line under a cover: "لم تبدأ" for a book he has not opened, the position for one he has. */
 @Composable
 private fun cellState(r: LibRow): String = when {
+    // the note is the reason the book is where it is, so it is the state: a shelf cell has no room for a
+    // second line, and a note that only the resume card shows is a note most books never show
+    r.note != null -> r.note
     r.finished -> stringResource(R.string.lib_finished)
     r.status == LibraryView.Status.SCANNING -> stringResource(R.string.lib_status_scanning)
     r.position.startsWith("p") -> stringResource(R.string.lib_page, r.position.drop(1).toIntOrNull() ?: 0)

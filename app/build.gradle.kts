@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -46,6 +48,21 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            // one JVM per test class and no parallelism: the renderer is not safe to share, and a single
+            // JVM keeps the memory picture simple on a runner
+            all { t ->
+                t.systemProperty("screens", (project.findProperty("screens") ?: "false").toString())
+                t.systemProperty("roborazzi.test.record", "true")
+                t.systemProperty("roborazzi.output.dir",
+                    File(layout.buildDirectory.get().asFile, "screenshots").absolutePath)
+                t.forkEvery = 1
+                t.maxParallelForks = 1
+            }
+        }
+    }
     packaging {
         resources.excludes += setOf("META-INF/*.kotlin_module", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/INDEX.LIST", "org/bouncycastle/pqc/**")
     }
@@ -67,4 +84,13 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     implementation("net.dankito.readability4j:readability4j:1.0.8")
+    // Frames of the real screens on the JVM: there is no phone and no emulator on the build box, and
+    // Paparazzi wants a Kotlin 2.0 build, which this is not. Roborazzi renders the real composables under
+    // Robolectric. Only used by the screenshots workflow.
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.26.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.26.0")
 }

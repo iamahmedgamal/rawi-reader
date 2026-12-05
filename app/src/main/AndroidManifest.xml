@@ -19,6 +19,12 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
+        <!-- The screenshot harness renders the real composables inside a bare ComponentActivity under
+             Robolectric. Not exported and no intent filter, so nothing can launch it on a phone. -->
+        <activity
+            android:name="androidx.activity.ComponentActivity"
+            android:exported="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
