@@ -1027,3 +1027,27 @@ The box reset twice at 20:16 and 20:30; `/tmp/dl` (JDK 17, SDK 35, Gradle 8.10.2
 cannot compile or run a suite locally. Until it is fetched again, the runner's harness job is the only
 compile - which is also the only thing that catches a values-string escape. Rebuild it before starting the
 Codex work, or the first mistake costs a six-minute cycle.
+
+## 2026-12-05 20:35 - the picker row as main decided, the clamp says why, and the last chapter stops
+
+`2c1d27c`, compiled green on the runner (`current` job of run 47554188733), frame `voice-picker.png` from
+that run inspected:
+
+- **The picker row.** The play arrow is the only trailing control; the current voice is the row tint plus
+  «الحالي» in the subtitle after the gender (so it is not colour alone); the default row carries the same word
+  as its supporting line. No check icon, no bare number, the Arabic rule only in the footer.
+- **`Library.clampWithReason`.** Returns `Moved.NO / CHAPTER / SENTENCE` and the position it came from, so a
+  screen can say it once. `clamp` keeps its old signature for the existing checks. Four new checks in
+  `tests/PhaseOneCheck.kt` name the cases (nothing moved / chapter past the end / sentence past the end /
+  empty book).
+- **The end of the book no longer rewinds it.** `advanceChapter` at the last chapter now pauses and publishes
+  and leaves the saved position alone, instead of `loadChapter(0, 0)`.
+
+**Not done yet, in Codex's order:** the clamp reason is not yet shown anywhere - the service computes it and
+the library row does not say it; the book has no finished flag and the library does not offer «إعادة من
+البداية»; the chapter seam is not spoken; the page-read and update failure sentences are not in; the
+lock-screen player is untouched.
+
+**The tests are written but not run.** The workspace reset took the JDK with it, so `tests/run-jvm.sh` cannot
+run here, and the runner's harness job compiles the app module but not `tests/`. The four new clamp checks
+are the first thing to run when the toolchain is back - they are pure and need nothing else.
