@@ -11,7 +11,7 @@
     <string name="import_action">استيراد</string>
     <string name="cancel">إلغاء</string>
     <string name="importing">جاري الاستيراد…</string>
-    <string name="import_failed">تعذر الاستيراد: %1$s</string>
+    <string name="import_failed">مقدرناش نستورد الملف: %1$s</string>
     <string name="chapters">الفصول</string>
     <string name="speed">السرعة</string>
     <string name="sleep_timer">مؤقت النوم</string>
@@ -33,10 +33,10 @@
     <string name="next">التالي</string>
     <string name="previous">السابق</string>
 <string name="pages_range">صفحات %1$d-%2$d</string>
-    <string name="ocr_notice">كتاب ممسوح ضوئيا: بنقراه صفحة صفحة، فاضل حوالي %1$d دقيقة. الفصول اللي خلصت تقدر تسمعها دلوقتي.</string>
+    <string name="ocr_notice">كتاب صور: بنقراه صفحة صفحة، فاضل حوالي %1$d دقيقة. الفصول اللي خلصت تقدر تسمعها دلوقتي.</string>
     <string name="ocr_no_text">مفيش نص مقروء في الملف ده.</string>
     <string name="ocr_progress">قراءة الصفحات: %1$d من %2$d</string>
-    <string name="ocr_waiting">جاري تجهيز الجزء ده من الكتاب…</string>
+    <string name="ocr_waiting">بنجهز الجزء ده من الكتاب…</string>
     <string name="scan_kept">النسخة الممسوحة محفوظة: %1$s</string>
     <string name="drop_scan">امسح النسخة الممسوحة وخلي النص</string>
     <string name="scan_big_title">النسخة الممسوحة واخدة مساحة كبيرة</string>
@@ -59,8 +59,8 @@
     <string name="update_body">فيه نسخة أحدث (%1$s). تحدث دلوقتي؟</string>
     <string name="update_now">تحديث</string>
     <string name="update_later">بعدين</string>
-    <string name="update_failed">فشل التحديث: %1$s</string>
-    <string name="update_downloading">جاري التنزيل… %1$d%%</string>
+    <string name="update_failed">التحديث مكنش ناجح: %1$s</string>
+    <string name="update_downloading">بينزل… %1$d%%</string>
     <string name="replacements_title">استبدالات النطق</string>
     <string name="replacements_hint">قاعدة في كل سطر:  المكتوب=>المنطوق</string>
     <string name="save">حفظ</string>
@@ -102,8 +102,8 @@
     <string name="tools_to_hijri">إلى هجري</string>
     <string name="tools_to_greg">إلى ميلادي</string>
     <string name="tools_hijri_note">تقويم حسابي: قد يختلف يوما عن التقويم الرسمي (أم القرى)</string>
-    <string name="tools_pick_pdfs">اختر ملفات PDF</string>
-    <string name="tools_pick_pdf">اختر ملف PDF</string>
+    <string name="tools_pick_pdfs">اختار ملفات PDF</string>
+    <string name="tools_pick_pdf">اختار ملف PDF</string>
     <string name="tools_pick_images">اختر صورا</string>
     <string name="tools_merge">دمج</string>
     <string name="tools_split">تقسيم</string>
@@ -115,7 +115,7 @@
     <string name="tools_compress">ضغط (خفيف)</string>
     <string name="tools_save">حفظ</string>
     <string name="tools_saved">تم الحفظ</string>
-    <string name="tools_failed">فشل: %1$s</string>
+    <string name="tools_failed">حصلت مشكلة: %1$s</string>
     <string name="tools_size">%1$d ك.ب ← %2$d ك.ب</string>
     <string name="tools_working">جار العمل…</string>
     <string name="tools_ocr">OCR عربي</string>
