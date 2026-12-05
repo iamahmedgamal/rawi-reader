@@ -53,6 +53,17 @@ android {
             // the debug build without an uninstall
             matchingFallbacks += listOf("debug", "release")
             buildConfigField("boolean", "DEVICE_TTS", "true")
+            // arm64 only: this is a test build for a real phone, and the x86 system images and
+            // the 32-bit libs are dead weight that push the file past Drive's 25 MB upload cap
+            ndk { abiFilters += listOf("arm64-v8a") }
+            // the native libs are packed compressed so the whole file fits Drive's 25 MB upload cap;
+            // the platform unpacks them at install, which is the normal behaviour for this packaging mode
+            packaging {
+                jniLibs { useLegacyPackaging = true }
+                // the app only ever loads the Arabic OCR model (Ocr.kt, OcrTool.kt: "ara"), so the
+                // English one is 2 MB of dead weight in this test build
+                resources { excludes += "assets/tessdata/eng.traineddata" }
+            }
             // the file name says what it is: nobody should mistake this for a build for Ahmed
             setProperty("archivesBaseName", "rawi-test-devicetts")
         }
