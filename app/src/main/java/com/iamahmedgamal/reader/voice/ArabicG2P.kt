@@ -1,0 +1,226 @@
+/*
+ * ArabicG2P - clean-room Arabic grapheme-to-phoneme for Rawi.
+ * Copyright 2026 Ahmed Gamal. Licensed under the Apache License, Version 2.0.
+ *
+ * Emits IPA in the symbol inventory that the Piper Arabic voice models were
+ * trained on (espeak-ng "ar" output), so it can replace the GPL-3.0 espeak-ng
+ * phonemizer without changing the model's input alphabet.
+ *
+ * Clean-room: written from Arabic phonology plus observed output samples.
+ * No espeak-ng source was copied or linked.
+ */
+package com.iamahmedgamal.reader.voice
+
+object ArabicG2P {
+
+    private val CONS = mapOf(
+        '\u0628' to "b", '\u062A' to "t", '\u062B' to "θ", '\u062C' to "dʒ",
+        '\u062D' to "ħ", '\u062E' to "χ", '\u062F' to "d", '\u0630' to "ð",
+        '\u0631' to "r", '\u0632' to "z", '\u0633' to "s", '\u0634' to "ʃ",
+        '\u0635' to "s\u032A", '\u0636' to "d\u02E4", '\u0637' to "t\u032A",
+        '\u0638' to "ð", '\u0639' to "ʕ", '\u063A' to "ɣ", '\u0641' to "f",
+        '\u0642' to "q", '\u0643' to "k", '\u0644' to "l", '\u0645' to "m",
+        '\u0646' to "n", '\u0647' to "h", '\u0648' to "w", '\u064A' to "j",
+        '\u0621' to "ʔ", '\u0623' to "ʔ", '\u0625' to "ʔ", '\u0624' to "ʔ",
+        '\u0626' to "ʔ"
+    )
+
+    /** letters that geminate as C\u02D0 rather than CC in the training distribution */
+    private val LENGTHEN = setOf("b", "t", "d\u0292", "d", "q", "k", "s\u032A", "t\u032A")
+
+    /** emphatics that the training distribution marks with a following "." */
+    private val EMPHATIC = setOf('\u0635', '\u0636', '\u0637', '\u0638')
+
+    private val SUN = setOf(
+        '\u062A','\u062B','\u062F','\u0630','\u0631','\u0632','\u0633','\u0634',
+        '\u0635','\u0636','\u0637','\u0638','\u0644','\u0646'
+    )
+
+    private const val FATHA = '\u064E'
+    private const val DAMMA = '\u064F'
+    private const val KASRA = '\u0650'
+    private const val SUKUN = '\u0652'
+    private const val SHADDA = '\u0651'
+    private const val FATHATAN = '\u064B'
+    private const val DAMMATAN = '\u064C'
+    private const val KASRATAN = '\u064D'
+
+    private fun isMark(c: Char): Boolean = when (c) {
+        FATHA, DAMMA, KASRA, SUKUN, SHADDA, FATHATAN, DAMMATAN, KASRATAN,
+        '\u0653','\u0654','\u0655','\u0656','\u0657','\u0658','\u0670',
+        '\u06D6','\u06D7','\u06D8','\u06D9','\u06DA','\u06DB','\u06DC','\u06DF',
+        '\u06E0','\u06E1','\u06E2','\u06E3','\u06E4','\u06E7','\u06E8','\u06EA',
+        '\u06EB','\u06EC','\u06ED','\u0640' -> true
+        else -> false
+    }
+
+    private class Unit(val letter: Char, val marks: StringBuilder = StringBuilder()) {
+        val hasShadda: Boolean get() = marks.contains(SHADDA)
+        val noMarks: Boolean get() = marks.isEmpty()
+        val hasSukun: Boolean get() = marks.contains(SUKUN)
+        fun shortVowel(): String = when {
+            marks.contains(FATHATAN) -> "an"
+            marks.contains(DAMMATAN) -> "un"
+            marks.contains(KASRATAN) -> "in"
+            marks.contains(FATHA) -> "a"
+            marks.contains(DAMMA) -> "u"
+            marks.contains(KASRA) -> "i"
+            else -> ""
+        }
+    }
+
+    private fun normalise(s: String): String {
+        val sb = StringBuilder(s.length)
+        for (ch in s) {
+            when (ch) {
+                '\uFEFB', '\uFEFC' -> sb.append("\u0644\u0627")
+                '\uFEF5', '\uFEF6' -> sb.append("\u0644\u0623")
+                '\uFEF7', '\uFEF8' -> sb.append("\u0644\u0625")
+                '\uFEF9', '\uFEFA' -> sb.append("\u0644\u0622")
+                '\uFE8D', '\uFE8E' -> sb.append('\u0627')
+                '\u060C' -> sb.append(',')
+                '\u061B' -> sb.append(';')
+                '\u061F' -> sb.append('?')
+                '\u066B', '\u066C' -> sb.append(' ')
+                '\u0660' -> sb.append('0'); '\u0661' -> sb.append('1')
+                '\u0662' -> sb.append('2'); '\u0663' -> sb.append('3')
+                '\u0664' -> sb.append('4'); '\u0665' -> sb.append('5')
+                '\u0666' -> sb.append('6'); '\u0667' -> sb.append('7')
+                '\u0668' -> sb.append('8'); '\u0669' -> sb.append('9')
+                else -> sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun unitsOf(word: String): MutableList<Unit> {
+        val out = ArrayList<Unit>(word.length)
+        for (c in word) {
+            if (isMark(c)) { if (out.isNotEmpty()) out[out.size - 1].marks.append(c) }
+            else out.add(Unit(c))
+        }
+        return out
+    }
+
+    private fun geminate(c: String): String = if (c in LENGTHEN) c + "\u02D0" else c + c
+
+    /** true when the last emitted character is a vowel letter of the IPA output */
+    private fun endsWithVowel(sb: StringBuilder): Boolean {
+        var k = sb.length - 1
+        while (k >= 0 && sb[k] == '.') k--
+        return k >= 0 && sb[k] in "aiu"
+    }
+
+    /** One word to IPA. */
+    fun wordFull(w: String): String {
+        val u = unitsOf(w)
+        if (u.isEmpty()) return ""
+        val sb = StringBuilder()
+        var i = 0
+
+        // definite article: al- / ʔal-, with sun-letter assimilation
+        if (u.size > 2 && u[0].letter == '\u0627' && u[1].letter == '\u0644' && u[0].noMarks) {
+            val next = u[2].letter
+            sb.append(if (u[1].hasSukun) "al" else "ʔa")
+            if (next in SUN) {
+                val c = CONS[next] ?: ""
+                if (c.isNotEmpty()) sb.append(geminate(c))
+                sb.append(u[2].shortVowel())
+                if (next in EMPHATIC && u.size > 3 && u[3].letter !in "\u0627\u0649\u0648\u064A\u0622") sb.append('.')
+                i = 3
+            } else {
+                if (u[1].hasSukun) { /* already emitted al */ } else sb.append('l')
+                i = 2
+            }
+        }
+
+        while (i < u.size) {
+            val cur = u[i]
+            val nxt = if (i + 1 < u.size) u[i + 1].letter else null
+            val L = cur.letter
+
+            // lam assimilating into a following sun letter (li-l-, bi-l-)
+            if (L == '\u0644' && !cur.hasShadda && nxt != null && nxt in SUN &&
+                i + 1 < u.size && u[i + 1].hasShadda) {
+                sb.append("l"); sb.append(cur.shortVowel())
+                val c = CONS[nxt] ?: ""
+                if (c.isNotEmpty()) sb.append(geminate(c))
+                i += 2; continue
+            }
+
+            if (L == '\u0629') {
+                if (nxt == null) { if (cur.noMarks) sb.append("a") else { sb.append('t'); sb.append(cur.shortVowel()) } }
+                else sb.append('t')
+                i++; continue
+            }
+            if (L == '\u0622') { sb.append("ʔa\u02D0"); i++; continue }
+            if (L == '\u0627' || L == '\u0649') {
+                when {
+                    i == 0 -> sb.append("a")
+                    endsWithVowel(sb) -> sb.append("\u02D0")
+                    else -> sb.append("a\u02D0")
+                }
+                i++; continue
+            }
+            if ((L == '\u0648' || L == '\u064A') && (cur.noMarks || cur.hasSukun)) {
+                val prevVowel = if (i > 0) u[i - 1].shortVowel() else ""
+                if (cur.hasSukun && prevVowel == "a") {
+                    sb.append(if (L == '\u0648') "u" else "i"); i++; continue
+                }
+                if (prevVowel == "u" && L == '\u0648') { sb.append("\u02D0"); i++; continue }
+                if (prevVowel == "i" && L == '\u064A') { sb.append("\u02D0"); i++; continue }
+                if (prevVowel == "a") {
+                    sb.append(if (L == '\u0648') "u" else "i"); i++; continue
+                }
+                sb.append(if (L == '\u0648') "w" else "j"); i++; continue
+            }
+            val c = CONS[L]
+            if (c == null) { i++; continue }
+            sb.append(if (cur.hasShadda) geminate(c) else c)
+            val v = cur.shortVowel()
+            if (v == "an" && nxt == '\u0627') {
+                // tanwin carried by a written alef: a long vowel before it already
+                // supplies the length, so only "an" is added
+                val shortA = sb.isNotEmpty() && sb[sb.length - 1] == 'a'
+                sb.append(if (shortA) "aan" else "an")
+                i += 2; continue
+            }
+            if (v.isNotEmpty()) {
+                sb.append(v)
+                if (L in EMPHATIC && nxt != null && nxt !in "\u0627\u0649\u0648\u064A\u0622") sb.append('.')
+            } else if (i == 0 && cur.noMarks) sb.append('a')
+            i++
+        }
+        return sb.toString()
+    }
+
+    /** Text to IPA. Words separated by a space, punctuation kept. */
+    fun phonemize(text: String): String {
+        val n = normalise(text)
+        val out = StringBuilder()
+        val word = StringBuilder()
+        fun flush() {
+            if (word.isNotEmpty()) {
+                val w = wordFull(word.toString())
+                if (w.isNotEmpty()) {
+                    if (out.isNotEmpty() && !out.endsWith(" ")) out.append(' ')
+                    out.append(w)
+                }
+                word.setLength(0)
+            }
+        }
+        for (ch in n) {
+            when {
+                ch == '?' || ch == '!' || ch == '.' || ch == ',' || ch == ';' || ch == ':' -> {
+                    flush(); out.append(ch); out.append(' ')
+                }
+                ch.isWhitespace() -> flush()
+                ch.isDigit() -> flush()
+                ch == '\u0629' || ch == '\u0649' || ch == '\u0622' || ch == '\u0627' || ch in CONS || isMark(ch) -> word.append(ch)
+                else -> flush()
+            }
+        }
+        flush()
+        return out.toString().trim().replace(" +".toRegex(), " ").replace("\u02D0\u02D0", "\u02D0")
+    }
+}
