@@ -142,6 +142,23 @@ committed at `tests/fixtures/degraded/`, and `java -jar cf.jar tests/fixtures/de
 chapter loop over it - two chapters, the carried sentence intact across the page 8/9 boundary, no
 book word lost.
 
+## Found, not fixed: the page render runs on the UI thread (2026-12-05 15:55)
+
+Reading the page path after the resume fix. `MainActivity` hosts the page as an `AndroidView` whose `update`
+lambda calls `PageView.showPage`, and that lambda runs on the main thread during composition. `showPage` does
+three expensive things there: `PdfRenderer.openPage` + `render` into a bitmap of up to 8,000,000 pixels
+(`PageTrim.fit`), an `ARGB_8888` allocation of up to 32 MB, and `inkBounds`, which walks every pixel of that
+bitmap in Kotlin to find the ink box. On a phone that is the whole UI thread for the length of a page turn,
+and two bitmaps exist at once while the trim copy is made. It only happens when the page actually changes, so
+it is a stutter per page turn rather than a permanent freeze, and nothing he has reported points at it yet.
+On a 300 dpi scan it is also the largest single allocation in the app.
+
+Proposed fix, not applied: render and trim on a single-thread executor keyed by (file, page), keep the
+generation number so a superseded render is dropped instead of published, and recycle only on that thread;
+cap `maxPixels` by `ActivityManager.getMemoryClass()` instead of one constant. It changes the threading of a
+View, so it wants a review pass and a device check (turn ten pages fast, watch for a blank frame or a stall),
+which is why it is written down rather than done at the end of a run.
+
 ## Open items (rewritten 2026-12-05 15:12)
 
 - **Where reading starts.** A fresh import starts at chapter 0, sentence 0 (`Store.add` writes progress
