@@ -980,3 +980,10 @@ chapter ending (`advanceChapter` at `ReadingService.kt:633` moves on with no sea
 does is not settled), and motion (**there is none anywhere in `app/src/main`** - no animation API is used at
 all). It is not built from: main routes it to Codex for the second read first. The parts it did not read are
 listed at the end of it so the next pass does not redo this one.
+
+**A resource failure worth remembering (2026-12-05 20:12).** `358b29e` failed on the runner in
+`:app:mergeReleaseResources`: "Invalid unicode escape sequence in string" for `voice_default`, because I wrote
+"The phone's default voice" with a bare apostrophe. AAPT needs `\'` in a values string, and the apostrophe
+only fails at resource compile - not in the Kotlin compile and not in `copy-check.py`, which both passed.
+Fixed in the commit after it. The lesson joins the earlier one: the suites compile a subset, so anything that
+touches resources is only proved by a real build, which on this box means the runner.

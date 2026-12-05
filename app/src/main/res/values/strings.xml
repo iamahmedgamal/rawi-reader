@@ -68,7 +68,7 @@
     <string name="theme">Theme</string>
     <string name="voice_title">Voice</string>
     <string name="voice_search">Search voices</string>
-    <string name="voice_default">The phone's default voice</string>
+    <string name="voice_default">The phone\'s default voice</string>
     <string name="voice_arabic">Arabic</string>
     <string name="voice_english">English</string>
     <string name="voice_all">All</string>
