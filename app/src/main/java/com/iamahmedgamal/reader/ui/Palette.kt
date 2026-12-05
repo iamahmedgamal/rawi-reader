@@ -17,15 +17,16 @@ import androidx.compose.ui.graphics.Color
 object Palette {
 
     /**
-     * The six cover shades, here rather than in the screen: a cover is a surface the app draws, and the
-     * one place colours live is this file. All six are in the app's warm family - the fourth used to be a
-     * cool purple that read as a different app's cover next to the other five.
+     * The six cover shades, here rather than in the screen. They are on their way out: Codex's ruling is
+     * that a cover is content, not chrome, so these flat swatches are replaced by real covers (the first
+     * page of the PDF, or a per-book type treatment). The fourth is the cool purple and it stays - it was
+     * never a palette defect, and recolouring content to match chrome was the wrong fix.
      */
     val coverShades: List<Pair<Color, Color>> = listOf(
         Color(0xFF8C4A2F) to Color(0xFF5A2E1D),
         Color(0xFF3F5A4C) to Color(0xFF22332B),
         Color(0xFF7A6A3C) to Color(0xFF4A3F22),
-        Color(0xFF6E4436) to Color(0xFF3E241C),
+        Color(0xFF4A3B5A) to Color(0xFF2B2236),
         Color(0xFF8A3B3B) to Color(0xFF4E2020),
         Color(0xFF2F4A5A) to Color(0xFF1C2C36),
     )
