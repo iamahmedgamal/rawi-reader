@@ -8,4 +8,3 @@
 -keep class kotlin.** { *; }
 -keep class kotlinx.** { *; }
 -dontwarn kotlin.**
--keep class ai.onnxruntime.** { *; }

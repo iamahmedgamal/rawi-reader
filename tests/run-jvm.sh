@@ -60,6 +60,9 @@ run UiCheckKt ui \
 run BidiCheckKt bidi \
   "$SRC/ui/Titles.kt" "$SRC/ui/LangTag.kt" tests/BidiCheck.kt
 
+run VoiceGuardCheckKt voiceguard \
+  "$SRC/player/VoiceGuard.kt" tests/VoiceGuardCheck.kt
+
 run WordTimingCheckKt wordtiming \
   "$SRC/player/WordTimings.kt" "$SRC/player/PiperModel.kt" "$SRC/voice/ArabicG2P.kt" \
   "$SRC/extract/Json.kt" tests/WordTimingCheck.kt

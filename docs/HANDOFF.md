@@ -461,3 +461,24 @@ settles the model question (45 MB saved, do not switch unasked).
 Branch note: lane/voice-wiring is at f1310ef (my re-application of the voice lane's stress rule, since
 its e80bc96 never left its sandbox). Its copy of ArabicG2P.kt differs in bytes from the repo's
 (9ac627de vs 106031bc) even though the content overlapped; check that before the next patch from it.
+
+## 2026-12-05 12:06 - phase one on the phone's own voice (Piper removed)
+
+Piper is out of phase one by direction (three clips rejected, ceiling is the model). The engine, the
+onnxruntime dependency, the 63 MB model and the service wiring are removed from this branch; the code
+stays in git history (commits 5c649ef..952c610) if phase two revives it. Build 0.1.9 is 24,869,533
+bytes, 78 MB smaller than 0.1.8, no onnx in it at all.
+
+Added: player/VoiceGuard.kt + tests/VoiceGuardCheck.kt (12 checks). Arabic is only read when three
+things agree: setLanguage returns non-negative, the Voice actually selected has locale language "ar",
+and a probe synthesis of one short Arabic sentence wrote a file of at least 4 KB. Otherwise the reader
+sets voiceMissing, the UI shows no_voice and the "open voice settings" button, and no Arabic is spoken
+with a voice that is not Arabic. The probe logs one line, tag RawiVoice: "probe bytes=<n> state=<s>".
+The manifest already declared the TTS_SERVICE query, verified in the built APK.
+
+Not claimed anywhere: that diacritising text improves the engine's Arabic. Unmeasured.
+
+Next: a device run. Read RawiVoice probe line, then RawiPiper is gone (no longer emitted). What is
+still device-only and unproven: the file picker, lock-screen playback, notification controls,
+tap-to-play, and the whole no-Arabic-voice path, which cannot be exercised without a phone that lacks
+the voice.

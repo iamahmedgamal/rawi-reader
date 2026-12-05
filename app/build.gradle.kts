@@ -67,7 +67,4 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     implementation("net.dankito.readability4j:readability4j:1.0.8")
-    // on-device voice: Apache-2.0 runtime, MIT wrapper. The AAR carries four ABIs; the arm64 filter
-    // above is what keeps the other three out of the APK.
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
 }
