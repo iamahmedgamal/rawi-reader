@@ -957,3 +957,15 @@ It does not look broken, which was the worry. `reading-column-long` is a sentenc
 lines: the highlighted word is on the fifth, above the fold. Still not rendered: a long sentence *and* the
 largest font together, where the word could fall below the fold; the column scrolls, so the next step if that
 frame shows it is to scroll the word into view rather than the top of the sentence.
+
+### The picker row, after main read the frame (2026-12-05 20:06)
+
+Three things the frame showed, all fixed in `358b29e`:
+- The "voices that are not Arabic cannot read Arabic" sentence appeared twice: once inside the English row
+  and once as the footer. It is a rule about all of them, so it stays the footer; the row carries the short
+  marker `voice_no_arabic_row` ("لا يقرأ العربية") instead.
+- Every row ended in a bare number - the engine's quality, 100 to 500 with no unit. It is off the row
+  entirely; `voice_quality` is gone from both string files. A row says the name, the accent, the gender and
+  whether it reads Arabic.
+- "افتراضي النظام" was a translation, not Arabic. It is "صوت الهاتف الافتراضي" now, and the English is
+  "The phone's default voice".
