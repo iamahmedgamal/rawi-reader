@@ -21,6 +21,21 @@ object Library {
      * A saved position can outlive the text it points into (a book re-imported shorter, a chapter
      * re-read by OCR with fewer sentences). Pull it back to a real sentence instead of failing.
      */
+    /** Why a saved position had to move, so the screen can say it once instead of moving people silently. */
+    enum class Moved { NO, CHAPTER, SENTENCE }
+
+    data class ClampResult(val progress: Progress, val moved: Moved, val from: Progress)
+
+    fun clampWithReason(p: Progress, chapterCount: Int, sentenceCount: (Int) -> Int): ClampResult {
+        val to = clamp(p, chapterCount, sentenceCount)
+        val moved = when {
+            to == p -> Moved.NO
+            to.chapter != p.chapter -> Moved.CHAPTER
+            else -> Moved.SENTENCE
+        }
+        return ClampResult(to, moved, p)
+    }
+
     fun clamp(p: Progress, chapterCount: Int, sentenceCount: (Int) -> Int): Progress {
         if (chapterCount <= 0) return Progress(0, 0)
         val c = p.chapter.coerceIn(0, chapterCount - 1)

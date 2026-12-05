@@ -639,7 +639,13 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             // would restore a timer he already used and stop him again at the next chapter
             if (stop) { store.timerEndChapter = -1; pauseNow() } else if (playing) speakCurrent()
         }
-        else { pauseNow(); loadChapter(0, 0) }
+        else {
+            // the last chapter ending is the book ending. Rewinding to chapter 0 here used to erase the
+            // place he got to, and it was the only thing that happened: no word, no mark. Stop where he
+            // is and leave the saved position alone.
+            pauseNow()
+            publish()
+        }
     }
 
     /** Headset/lock-screen next/prev jump by sentence block of ~1 sentence; swipe actions move chapters. */

@@ -50,6 +50,18 @@ fun main() {
     ck("clamp: negatives", Library.clamp(Progress(-1, -4), 3, counts) == Progress(0, 0))
     ck("clamp: empty book", Library.clamp(Progress(2, 2), 0, counts) == Progress(0, 0))
     ck("clamp: empty chapter", Library.clamp(Progress(0, 5), 1, { 0 }) == Progress(0, 0))
+    // the reason, so a screen can say it: a chapter that no longer exists is a different sentence from a
+    // sentence that no longer exists, and neither may be reported when nothing moved
+    ck("clamp reason: a valid position says nothing moved",
+        Library.clampWithReason(Progress(1, 2), 3, counts).moved == Library.Moved.NO)
+    ck("clamp reason: a chapter past the end moves to the last chapter and says CHAPTER",
+        Library.clampWithReason(Progress(9, 5), 3, counts).let {
+            it.moved == Library.Moved.CHAPTER && it.progress == Progress(2, 0) && it.from == Progress(9, 5) })
+    ck("clamp reason: a sentence past the end keeps the chapter and says SENTENCE",
+        Library.clampWithReason(Progress(1, 99), 3, counts).let {
+            it.moved == Library.Moved.SENTENCE && it.progress == Progress(1, 3) })
+    ck("clamp reason: an empty book says CHAPTER rather than pretending",
+        Library.clampWithReason(Progress(2, 2), 0, counts).moved == Library.Moved.CHAPTER)
 
     println(if (bad == 0) "ALL PASS" else "$bad FAILED")
     if (bad > 0) kotlin.system.exitProcess(1)
