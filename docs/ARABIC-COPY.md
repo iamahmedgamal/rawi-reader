@@ -5,9 +5,10 @@ correct Arabic looked broken in a render at review size, and a reader would have
 
 ## Typography
 
-- **No shadda in UI copy.** A shadda plus a following meem collapses into a single glyph at small sizes on
-  several faces: "تكمّل" renders as "تكل". Write "تكمل". If a word genuinely needs the shadda to be read
-  correctly, rewrite the sentence instead.
+- **Arabic UI copy is unvocalized: no shadda, no harakat.** That is the normal convention for Arabic
+  interface text, and it also removes a real defect: a shadda plus a following meem collapses into a single
+  glyph at small sizes on several faces, so "تكمّل" renders as "تكل". Write "تكمل". Every Arabic string in
+  this app is unvocalized for the same reason.
 - **Helper text is 15sp, never below.** 14sp looked fine to the writer and illegible to the reviewer.
   Titles 22sp, body 16sp, helper 15sp.
 - **Render and check in the face Android actually falls back to for Arabic** (Noto Naskh Arabic UI), not in
