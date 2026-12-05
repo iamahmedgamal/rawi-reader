@@ -15,8 +15,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.ZipInputStream
 
-class ImportException(msg: String) : Exception(msg)
-
 /** Everything runs on the device. Call from a background thread. */
 class Importer(private val ctx: Context, private val store: Store) {
     init { PDFBoxResourceLoader.init(ctx.applicationContext) }

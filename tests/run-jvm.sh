@@ -31,17 +31,21 @@ else
   echo "copy: SKIPPED, no python3"
 fi
 
+JSOUP=$(find "${HOME}/.gradle" -name "jsoup-*.jar" 2>/dev/null | head -1)
+
 run() { # run <suite class> <label> <files...>
   local cls=$1 label=$2; shift 2
   local jar="$OUT/$label.jar"
   # a stale jar from an earlier run will happily print ALL PASS for a suite that no longer compiles,
   # which is how a green line can be a lie: always build into a fresh file
   rm -f "$jar"
-  if ! bash "$KOTLINC" "$@" -include-runtime -d "$jar" > "$OUT/$label.log" 2>&1; then
+  local cpflag=()
+  [ -n "${CP:-}" ] && cpflag=(-cp "$CP")
+  if ! bash "$KOTLINC" "${cpflag[@]}" "$@" -include-runtime -d "$jar" > "$OUT/$label.log" 2>&1; then
     echo "BUILD FAILED $label (see $OUT/$label.log)"; fails=$((fails+1)); return
   fi
   local last
-  last=$(java -Dfile.encoding=UTF-8 -cp "$jar" "$cls" 2>&1 | tail -1)
+  last=$(java -Dfile.encoding=UTF-8 -cp "$jar${CP:+:$CP}" "$cls" 2>&1 | tail -1)
   echo "$label: $last"
   case "$last" in ALL\ PASS*) ;; *) fails=$((fails+1));; esac
 }
@@ -60,6 +64,13 @@ run ChapteringCheckKt chaptering \
   "$SRC/data/Doc.kt" "$SRC/extract/Text.kt" "$SRC/extract/Chaptering.kt" \
   "$SRC/extract/ChapterPages.kt" tests/ChapteringCheck.kt
 
+if [ -n "$JSOUP" ]; then
+  imp=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$')
+  CP="$JSOUP" run ImportCheckKt import $imp "$SRC/data/Doc.kt" "$SRC/data/ReplacementRules.kt" tests/ImportCheck.kt
+else
+  echo "import: SKIPPED, jsoup jar not found in ~/.gradle"; fails=$((fails+1))
+fi
+
 run ChapterFlowCheckKt chapterflow \
   "$SRC/data/Doc.kt" "$SRC/extract/PageFlow.kt" "$SRC/extract/Paragraphs.kt" \
   "$SRC/extract/Text.kt" "$SRC/extract/Chaptering.kt" "$SRC/extract/ArabicFix.kt" \
@@ -70,8 +81,9 @@ if [ "$fails" -eq 0 ]; then echo "ALL SUITES PASS"; else echo "$fails SUITE(S) F
 
 # Not runnable here yet, and why:
 #   SessionCheck  - pulls data/Store (SharedPreferences) and player/AudioCache, AudioFiles (MediaPlayer)
-#   ImportCheck   - pulls extract/Ocr (Tesseract) and the jsoup-based Docx/Epub readers
-#   TestMain      - pulls data/Replacements (SharedPreferences) plus both of the above
+#   TestMain      - pulls data/Store and player/AudioCache plus the Tesseract engine
+# ImportCheck runs now: the replacement rules and ImportException were split out of their Android
+# files, and jsoup comes from the Gradle cache. That is the shape of the work left for the other two.
 # To bring them in, split the Android-facing halves behind small interfaces so the pure part compiles
 # on the JVM; that is a real refactor, not a flag.
 exit "$fails"
