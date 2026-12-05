@@ -343,6 +343,9 @@ private fun AddSheet(onDismiss: () -> Unit, onPick: () -> Unit, onLink: () -> Un
                 AddRow(Icons.Default.Link, stringResource(R.string.add_link), stringResource(R.string.add_link_desc), onLink)
                 HorizontalDivider()
                 AddRow(Icons.Default.ContentPaste, stringResource(R.string.add_text), stringResource(R.string.add_text_desc), onText)
+                // what happens to the file, before he picks it: where it goes, and that a scan is slow
+                Text(stringResource(R.string.add_note), Modifier.padding(top = 14.dp), fontSize = 15.sp,
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         })
 }

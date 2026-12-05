@@ -67,6 +67,9 @@ class MainActivity : ComponentActivity() {
     // the reading keeps the phone awake through a notification, so a refused permission is not fatal but
     // it does cost him the stop button outside the app: say so once, in one line, instead of swallowing it
     private var notifBlocked by mutableStateOf(false)
+    // the voice is checked when a book arrives, not when he first presses play: a book that cannot be read
+    // aloud should say so while he is still holding the file, and offer the picker right there
+    private var pendingVoice by mutableStateOf(false)
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notifBlocked = !granted
     }
@@ -166,6 +169,17 @@ class MainActivity : ComponentActivity() {
 
     private fun importUri(uri: Uri, mime: String?) = run(uri_ = uri, mime = mime)
 
+    /** The plain reason behind a failed import. Never the exception's own message. */
+    private fun importReason(t: Throwable): Int = when (com.iamahmedgamal.reader.extract.ImportReason.of(t)) {
+        com.iamahmedgamal.reader.extract.ImportReason.NETWORK -> R.string.import_reason_network
+        com.iamahmedgamal.reader.extract.ImportReason.UNSUPPORTED -> R.string.import_reason_unsupported
+        com.iamahmedgamal.reader.extract.ImportReason.NOT_ARTICLE -> R.string.import_reason_not_article
+        com.iamahmedgamal.reader.extract.ImportReason.UNREADABLE -> R.string.import_reason_unreadable
+        com.iamahmedgamal.reader.extract.ImportReason.EMPTY -> R.string.import_reason_empty
+        com.iamahmedgamal.reader.extract.ImportReason.CANNOT_OPEN -> R.string.import_reason_cannot_open
+        else -> R.string.import_reason_other
+    }
+
     private fun run(url_: String? = null, text_: String? = null, uri_: Uri? = null, mime: String? = null, title: String? = null) {
         busy = true
         lifecycleScope.launch {
@@ -180,8 +194,14 @@ class MainActivity : ComponentActivity() {
             }
             busy = false
             docs = store.list()
-            result.onSuccess { Reader.open(this@MainActivity, it.id, play = false); screen = "reader" }
-                .onFailure { errorMsg = getString(R.string.import_failed, it.message ?: "?") }
+            result.onSuccess { doc ->
+                Reader.open(this@MainActivity, doc.id, play = false)
+                screen = "reader"
+                // the import is the moment to find out there is no Arabic voice on this phone
+                if (!com.iamahmedgamal.reader.player.VoiceCheck.hasArabicVoice(this@MainActivity)) pendingVoice = true
+            }
+                // the reader gets a reason, not the exception's own text
+                .onFailure { errorMsg = getString(R.string.import_failed, getString(importReason(it))) }
         }
     }
 
@@ -219,7 +239,15 @@ class MainActivity : ComponentActivity() {
             text = { Text(when {
                 updateFailed -> stringResource(R.string.update_failed_plain)
                 updateProgress >= 0 -> stringResource(R.string.update_downloading, updateProgress)
-                else -> stringResource(R.string.update_body, u.versionName) + if (u.notes.isNotBlank()) "\n\n" + u.notes else ""
+                else -> buildString {
+                    append(stringResource(R.string.update_body, u.versionName))
+                    append("\n\n")
+                    // what changed belongs in the prompt: an update that does not say what it changes asks
+                    // him to take it on trust
+                    if (u.notes.isNotBlank()) {
+                        append(stringResource(R.string.update_whats_new)).append("\n").append(u.notes)
+                    } else append(stringResource(R.string.update_no_notes))
+                }
             }) },
             confirmButton = { if (updateProgress < 0) TextButton({ updateFailed = false; startUpdate(u) }) {
                 Text(stringResource(if (updateFailed) R.string.update_retry else R.string.update_now)) } },
@@ -475,6 +503,10 @@ class MainActivity : ComponentActivity() {
         var timer by remember { mutableStateOf(false) }
         var voice by remember { mutableStateOf(false) }
         var speed by remember { mutableStateOf(false) }
+        var voiceNotice by remember { mutableStateOf(false) }
+        LaunchedEffect(pendingVoice) {
+            if (pendingVoice) { pendingVoice = false; voice = true; voiceNotice = true }
+        }
         androidx.activity.compose.BackHandler { screen = "library"; docs = store.list() }
         Scaffold(topBar = {
             TopAppBar(
@@ -495,6 +527,23 @@ class MainActivity : ComponentActivity() {
                     Spacer(Modifier.height(10.dp))
                 }
                 Text(st.chapterTitle, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                // resume is only a feature if the screen says it happened: a book that opens mid-way
+                // otherwise looks like it lost its beginning
+                var resumeSeen by remember(st.docId) { mutableStateOf(false) }
+                var showResume by remember(st.docId) { mutableStateOf(false) }
+                LaunchedEffect(st.sentIdx, st.playing) {
+                    if (!resumeSeen && !st.playing && st.sentIdx > 0) showResume = true
+                    if (st.playing) { showResume = false; resumeSeen = true }
+                }
+                if (showResume) {
+                    Text(stringResource(R.string.resume_here), Modifier.padding(top = 4.dp),
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+                if (voiceNotice && !st.voiceMissing) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.import_no_voice), style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.Center)
+                }
                 // one tap back to the first sentence, for when a book resumes somewhere in the middle
                 TextButton({ Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", 0) } }) {
                     Icon(Icons.Default.FirstPage, contentDescription = null, Modifier.size(18.dp))

@@ -1526,3 +1526,24 @@ now happens only when a caller asks for it (`fix(raw, forceReverse = true)`), wh
   chapterize to 1 chapter of 1,774, split to 16 Arabic sentences, no presentation forms in any of them.
 - What only a phone can prove, and is still unproven: that the file installs, that the launcher opens, that an
   Android TTS engine exists and speaks Arabic, that sound comes out, and that a page renders on screen.
+
+## 01:53 — five things the app knew and did not say
+
+1. **Import failures now give a reason, not an exception.** `extract/ImportReason.kt` maps every message the
+   import path throws to one plain reason, and anything unrecognised to "something went wrong and we cannot tell
+   why". The dialog reads «مقدرناش نستورد الملف: <السبب>»: مفيش نت / الملف مش مدعوم / اللينك مش مقال / مفيش نص
+   مقروء في الملف / الملف فاضي / مقدرناش نفتح الملف. Suite `importreason`: 15 checks, 0 failed, including a
+   network error wrapped inside another exception.
+2. **The voice is checked at import, not at play.** `player/VoiceCheck.kt` asks the phone's engine whether any
+   installed voice declares Arabic; if none does, the reading screen opens the picker and says «مفيش صوت عربي على
+   الموبايل. اختار صوت من القائمة عشان الكتاب يتقرا.» An engine that never answers counts as present: a warning he
+   cannot act on is worse than none.
+3. **The import sheet says what happens to the file**: «الملف بيفضل على الموبايل، والكتب الممسوحة بتاخد وقت في
+   التعرف على النص.» at 15sp under the three rows.
+4. **The update prompt carries what changed.** `update_whats_new` heads the notes when the manifest has them, and
+   when it does not the prompt says so («مفيش تفاصيل عن الجديد في التحديث ده.») instead of asking for trust.
+5. **Resume says itself**: when a book opens where he stopped, the reading screen shows «هتكمل من آخر مكان» until
+   the first play, then it goes away for the rest of that book.
+
+Copy rules held: 192 keys in each strings file, all used, unvocalized Arabic, 15sp helper text. Not rendered this
+pass - the new lines are single Text rows in existing layouts, and no frame was captured for them.
