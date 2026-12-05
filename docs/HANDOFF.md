@@ -1269,3 +1269,13 @@ the note on the card.
 Not verified: the recording path itself needs a real engine — `onUtteranceDone` is only reached by a TTS
 engine finishing a sentence, which no test here can do. Device test: read a chapter for five minutes, reopen
 the library, the card says «فاضل حوالي …».
+
+## 00:05 — the empty state says whose it is
+
+`FirstBook` now leads with the app's own name, quiet, in primary ink with letter spacing, above «ابدأ بأول كتاب».
+The button already opened the add sheet and the hint is untouched and verbatim: «لو الكتاب صور، راوي هيجهز النص
+الأول.» Frame `libraryEmpty` shows all four.
+
+One thing for main to settle, because it is the product's name and not mine to choose: `app_name` is «القارئ»
+while the copy, the repo and everything else call the app «راوي». The empty state now shows both names four
+lines apart, which is exactly the kind of thing a user notices on first launch.

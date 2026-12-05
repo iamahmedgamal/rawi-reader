@@ -311,6 +311,10 @@ private fun FirstBook(busy: Boolean, onPick: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // the app's own name, quietly, above the one thing there is to do: on a first run this screen is
+        // the whole product, and it should say whose it is without a logo or a splash
+        Text(stringResource(R.string.app_name), fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.primary, letterSpacing = 2.sp)
         Text(stringResource(R.string.lib_empty_title), style = MaterialTheme.typography.headlineSmall,
             fontSize = 22.sp, textAlign = TextAlign.Center)
         Text(stringResource(R.string.lib_empty_body), fontSize = 16.sp, textAlign = TextAlign.Center)
