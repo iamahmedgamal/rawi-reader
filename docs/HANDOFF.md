@@ -1372,3 +1372,12 @@ text ends; nothing is stretched to fill the surface. Frame `reading-page`.
 
 Next: the audio-driven advance — timings where the cached-audio path has them, the character offset where it does
 not, and nothing that moves on a timer.
+
+## 00:35 — the advance rule has a suite
+
+`wordhighlight`: eleven checks on the marker's advance — a character offset at the start of a sentence, inside
+a word, at the start of a word, at the end and past it; an empty sentence; spaces not counting as words; the
+spoken form and the page form having to agree before a word number means anything; no timings; an empty page.
+The rule itself was already audio-driven on both paths — `onRange` from the engine's own character reports, and
+`indexAtMs` against the audio clock for cached paragraphs — so nothing in the service changed. What was missing
+was a way to state that, which is what this suite is.
