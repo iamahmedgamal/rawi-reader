@@ -5,6 +5,7 @@
 
 import com.iamahmedgamal.reader.player.Reload
 import com.iamahmedgamal.reader.player.Resume
+import com.iamahmedgamal.reader.player.UtteranceWatch
 import com.iamahmedgamal.reader.player.VoicePick
 
 var bad = 0
@@ -101,6 +102,23 @@ fun main() {
         Resume.estimateOffset(s, 60_000L, 2.5f) <= s.length * 9 / 10)
     ck("the estimate under-shoots rather than over-shoots",
         Resume.estimateOffset(s.repeat(4), 3000L, 1f) < s.repeat(4).length)
+
+    // an utterance that answers nothing must not freeze the book (UtteranceWatch): a first silence
+    // re-issues the sentence, a second one skips it, and a started sentence that never reports done
+    // is moved past on a longer deadline
+    ck("a silent utterance is issued once more", UtteranceWatch.silent(false) == UtteranceWatch.Action.REISSUE)
+    ck("a second silence skips the sentence", UtteranceWatch.silent(true) == UtteranceWatch.Action.ADVANCE)
+    ck("the start deadline is never instant", UtteranceWatch.startTimeoutMs(0, 1f) >= 4_000L)
+    ck("the start deadline is capped", UtteranceWatch.startTimeoutMs(10_000, 1f) <= 30_000L)
+    ck("a longer sentence gets a longer deadline",
+        UtteranceWatch.startTimeoutMs(300, 1f) > UtteranceWatch.startTimeoutMs(20, 1f))
+    ck("a faster rate shortens the deadline",
+        UtteranceWatch.startTimeoutMs(200, 2f) < UtteranceWatch.startTimeoutMs(200, 1f))
+    ck("a zero or broken rate does not divide by zero",
+        UtteranceWatch.startTimeoutMs(100, 0f) in 4_000L..30_000L && UtteranceWatch.startTimeoutMs(100, Float.NaN) in 4_000L..30_000L)
+    ck("the done deadline is longer than the start deadline",
+        UtteranceWatch.doneTimeoutMs(100, 1f) > UtteranceWatch.startTimeoutMs(100, 1f))
+    ck("the done deadline is capped", UtteranceWatch.doneTimeoutMs(10_000, 0.5f) <= 90_000L)
 
     println(if (bad == 0) "ALL PASS" else "$bad FAILED")
 }

@@ -806,3 +806,53 @@ resumes near where it stopped instead of at its end. Compile green, all suites r
 
 Not on a phone: whether the estimate's 13 chars/second is close for his voice at his rate. It is a
 documented estimate that under-shoots on purpose, and this fix does not change that constant.
+
+## 2026-12-05 18:20 - the review's first pile: playback lifecycle, a watchdog, and the notification refusal
+
+Codex's review landed as two piles. This is the first one, in the tree, no build yet.
+
+**The keep-awake lock is held for the reading, not for a number of minutes.** 0.1.17 renewed a ten-minute
+acquire at every sentence, which was a guarantee with an expiry: a long session could lose the CPU between
+two sentences and the reading stalled with the screen off. `holdAwake()` now takes the lock without a
+timeout and holds it while a document is open, and it is released in exactly three places: a user pause, a
+stop, and `onDestroy`. The lock is not reference counted (`setReferenceCounted(false)`), so re-acquiring
+would only move an expiry; the `isHeld` check makes the calls idempotent.
+
+**The audio focus is deliberately asymmetric.** A transient loss (a call, another app taking the speaker)
+does not release the lock any more: the reading resumes by itself when the call ends, and with the screen
+off that resume is the moment the CPU is needed. Releasing on transient loss was the shape of the leak that
+looked like a fix. Only a user pause or a stop gives the lock back.
+
+**A sticky restart stops instead of sitting there dead.** `onStartCommand` with a null intent used to
+`stopSelf()` only when no document was loaded; a restart with an intent-less service now goes through
+`stopAll()` (pause, timer cleared, notification gone) and returns `START_NOT_STICKY`. It does not start
+reading on its own after a process kill: the document lives in memory only, and the earlier ruling stands
+that a killed app does not resume by itself. Reopening the app resumes at the saved sentence, which is the
+saved-document path, not a service restart.
+
+**An utterance has a deadline.** `onStart` and `onDone` were both single points of failure: a voice that
+never loads answers nothing, and a lost `onDone` leaves the reading silent while the UI says it is playing.
+`UtteranceWatch` holds the two decisions as plain functions (a start deadline of 4 s plus 120 ms per
+character at rate 1, capped at 30 s; a done deadline three times that, capped at 90 s; one re-issue, then
+skip). `armWatch` posts a deadline per utterance, `onUtteranceStart` moves it to the done deadline,
+`onUtteranceDone` clears it, and a pause or a skip clears it through `interrupt()`. The skip path goes
+through the same `onUtteranceDone`, so the chapter end and the queued-sentence cases behave as before.
+Nine checks in the resume suite cover the deadlines and the re-issue-then-skip rule.
+
+**A refused notification permission is said out loud.** The launcher's callback was empty. On 13+ the
+permission is checked at launch and the system prompt is still asked for; on older versions the channel
+itself is checked through `NotificationManagerCompat`. When it is off, the reading screen shows one line:
+the stop button will not appear outside the app, and reading still works. It is a sentence, not a dialog:
+the app is usable either way.
+
+**Small visible ones.** The reader's back arrow is `Icons.AutoMirrored.Filled.ArrowBack` now, so it points
+the right way in Arabic. Two other items in the review were already true in this tree and are not changes:
+the error dialog's button comes from `R.string.ok`, which is "تمام" in Arabic and not the Latin "OK"; and
+all three import buttons on the library screen carry visible labels (`lib_add`, `paste_link`, `paste_text`)
+with icons that are decorative, so nothing there is icon-only. The dark scheme the review asked for also
+exists: `darkColorScheme` with a warm near-black background (0xFF17130F, 0xFF000000 for AMOLED), warm
+off-white text (0xFFE9E1D6) and a terracotta family primary (0xFFE8A07A, a tint of the light scheme's
+0xFFB4532A for contrast on near-black), selected from the system when the setting is "follow system".
+Filling out the palette beyond the six slots is in the second pile and was not touched.
+
+Compile green (`:app:compileReleaseKotlin`), resume/ui/speakrules/copy green.

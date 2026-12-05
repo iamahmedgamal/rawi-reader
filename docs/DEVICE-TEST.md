@@ -5,6 +5,37 @@ every reader feature below is compile-checked and logic-tested only. This page i
 closing that gap. Nine items, about fifteen minutes, and each one says exactly what "pass" looks like. Written against
 builds 0.1.12 to 0.1.15; the numbers in brackets name the build that added the thing being checked.
 
+## The pile-one sitting for 0.1.25 (four items, about four minutes)
+
+These four cover what changed after the review: the keep-awake lock, the sticky restart, the notification
+refusal and the back arrow. Do them on the 0.1.25 build.
+
+1. **Screen off for a long time.**
+   Open a book, press play, lock the screen, and leave it for twenty minutes or more.
+   Pass: it is still reading when you come back, at a sentence further on than where you left it, and the
+   progress on the reading screen moved. The lock is now held for the whole session instead of being
+   renewed sentence by sentence.
+
+2. **A call in the middle of a sentence.**
+   With the screen off, take a call or start a video in another app, let it play, then end it.
+   Pass: the reading pauses at once, and carries on by itself at the same sentence when the other audio
+   ends. It must not need a tap, and it must not restart the sentence from its first word.
+
+3. **A kill, then reopen.**
+   While it reads, open Settings, Apps, Rawi, and press Force stop. Look at the notification shade, then
+   reopen Rawi.
+   Pass: the notification is gone after the force stop, and nothing starts talking by itself. Reopening
+   the app puts you back in the book at the sentence you stopped on. If you only ever see the app reopen
+   with no notification left behind, that is the pass.
+
+4. **Notifications refused.**
+   Settings, Apps, Rawi, Notifications, turn them off, then open a book.
+   Pass: one line on the reading screen saying the stop button will not appear outside the app and that
+   reading still works. The reading itself plays normally, and the line is Arabic, not English.
+
+Also glance at the back arrow inside a book: in Arabic it points to the right, with the arrowhead on the
+right side. That is the mirrored icon.
+
 ## The one sitting for 0.1.22 (do these six, in this order)
 
 You already have 0.1.22 on the phone (versionCode 22). This list is what to check on that build, in one

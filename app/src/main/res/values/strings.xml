@@ -158,4 +158,5 @@
     <string name="hear_voice">Hear this voice</string>
     <string name="sample_failed">Cannot play the voice right now</string>
     <string name="voice_no_arabic">No Arabic voice is installed on this phone. Install one in the phone voice settings, then come back here.</string>
+    <string name="notif_blocked">Notifications are off for this app, so the stop button will not appear outside the app. Reading still works.</string>
 </resources>

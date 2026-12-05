@@ -242,9 +242,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // START_STICKY brings the service back with no intent after the system kills it; with nothing
-        // loaded there is nothing to read, so do not sit in the notification shade forever
-        if (intent == null && doc == null) { stopSelf(); return START_NOT_STICKY }
+        // START_STICKY brings the service back with no intent after the system kills it. The document only
+        // ever lived in memory, so there is nothing here to read and nothing to show: stop cleanly and let
+        // him reopen the app, which resumes at the saved sentence. It does not start talking on its own.
+        if (intent == null) { stopAll(); return START_NOT_STICKY }
         startFg()
         when (intent?.action) {
             Reader.ACTION_OPEN -> openDoc(intent.getStringExtra("id") ?: return START_NOT_STICKY, intent.getBooleanExtra("play", true))
@@ -343,7 +344,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (!ttsReady) { pendingPlay = true; return }
         if (!requestFocus()) return
         playing = true
-        keepAwake()
+        holdAwake()
         speakCurrent()
         publish()
     }
@@ -368,14 +369,15 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     /**
-     * Hold the CPU while reading with the screen off. A single six-hour acquire was a real limit: a long
-     * listening session lost the guarantee in the middle of a book and the reading could stall with the
-     * screen off. Renewed at every sentence instead, so the lock only ever has to cover one sentence.
+     * Hold the CPU for as long as this reading session lasts, not for a fixed number of minutes. A timed
+     * acquire is a guarantee with an expiry: a long listening session used to lose it in the middle of a
+     * book and the reading could stall with the screen off. The lock is held while a document is open and
+     * reading is on, and released on a user pause, a stop and on destroy. An interruption by a call keeps
+     * it on purpose: the reading resumes by itself when the call ends, and with the screen off that resume
+     * is exactly what needs the CPU.
      */
-    private fun keepAwake() {
-        // the lock is not reference counted, so acquiring again just moves its expiry forward: every
-        // sentence extends it and a session can run as long as the book does
-        runCatching { wake?.acquire(10 * 60 * 1000L) }
+    private fun holdAwake() {
+        runCatching { if (wake?.isHeld != true) wake?.acquire() }
     }
 
     private fun pauseNow() {
@@ -397,11 +399,56 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private var queuedIdx = -1
 
+    // utterance watchdog: an id, a deadline and how many times this utterance has already been re-issued.
+    // watchToken makes a stale deadline harmless after a pause, a skip or a new sentence.
+    private var watchId = ""
+    private var watchStarted = false
+    private var watchReissued = false
+    private var watchToken = 0
+
+    private val watchRunnable = Runnable {
+        if (!playing || waitingForOcr) return@Runnable
+        if (watchStarted) {
+            // it started and its done never came: the chain would wait on it forever
+            android.util.Log.i("RawiVoice", "no done for " + watchId + ", moving on")
+            onUtteranceDone(watchId)
+            return@Runnable
+        }
+        when (UtteranceWatch.silent(watchReissued)) {
+            UtteranceWatch.Action.REISSUE -> {
+                watchReissued = true
+                android.util.Log.i("RawiVoice", "no start for " + watchId + ", re-issuing")
+                speakCurrent()
+            }
+            UtteranceWatch.Action.ADVANCE -> {
+                android.util.Log.i("RawiVoice", "no start for " + watchId + " twice, skipping it")
+                onUtteranceDone(watchId)
+            }
+        }
+    }
+
+    private fun armWatch(id: String, chars: Int, started: Boolean) {
+        watchToken++
+        watchId = id
+        watchStarted = started
+        main.removeCallbacks(watchRunnable)
+        val ms = if (started) UtteranceWatch.doneTimeoutMs(chars, rate) else UtteranceWatch.startTimeoutMs(chars, rate)
+        main.postDelayed(watchRunnable, ms)
+    }
+
+    private fun clearWatch() {
+        watchToken++
+        main.removeCallbacks(watchRunnable)
+    }
+
     private fun interrupt() {
         // paused time is not speaking time: fold in what has actually been spoken and stop the clock, or a
         // sentence paused for an hour would report an hour of speech and resume near its end
         if (spokenAt > 0L) { spokenMs = Resume.speakingMs(spokenMs, spokenAt, System.currentTimeMillis()); spokenAt = 0L }
         gen++; queuedIdx = -1; wordIdx = -1; tts?.stop(); stopClip()
+        // a pause or a skip ends this utterance's deadline, and the next one starts with a clean slate
+        watchReissued = false
+        clearWatch()
     }
 
     
@@ -464,7 +511,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         )
         // speak with the fallback voice now, and have the online audio for next time when that is allowed
         if (source.kind == ProviderPolicy.Kind.ONLINE_CACHED && source.needsNetwork) prefetchAround(sIdx)
-        if (playing) keepAwake()
+        if (playing) holdAwake()
         val engine = tts ?: return
         val arabic = Text.arabicRatio(s) > 0.3
         // Egyptian Arabic first, then any Arabic the phone has, then the engine's default. This is only the
@@ -499,6 +546,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         curSentence = sIdx
         wordIdx = -1
         engine.speak(if (from > 0) full.substring(from) else full, TextToSpeech.QUEUE_FLUSH, null, "$gen:$sIdx")
+        armWatch("$gen:$sIdx", full.length - from, false)
         queuedIdx = -1
         queueAhead(sIdx)
     }
@@ -512,6 +560,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val g = id.substringBefore(':').toIntOrNull() ?: return
         if (g != gen) return
         val idx = id.substringAfter(':', "").toIntOrNull() ?: return
+        // it answered: the start deadline becomes the longer done deadline for this utterance
+        armWatch(id, sentences.getOrNull(idx)?.length ?: 0, true)
         if (idx == sIdx) return
         val text = sentences.getOrNull(idx) ?: return
         spokenText = spokenFor(text)
@@ -541,6 +591,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         }
         val g = id.substringBefore(':').toIntOrNull() ?: return
         if (!SpeakRules.acceptDone(g, gen, playing)) return
+        // a done means the engine is alive and talking: this deadline is spent, and the next sentence gets
+        // its own re-issue if it needs one
+        clearWatch()
+        watchReissued = false
         sIdx++
         if (SpeakRules.afterDone(sIdx - 1, sentences.size) == SpeakStep.ChapterEnd) advanceChapter()
         else if (queuedIdx == sIdx) {
@@ -621,15 +675,15 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                 if (playing) {
                     resumeAfterFocus = true; playing = false; interrupt()
-                    // a phone call can last an hour; do not hold the CPU awake while nothing is read
-                    if (wake?.isHeld == true) wake?.release()
+                    // the lock stays held: the reading resumes by itself when the call ends, and with the
+                    // screen off that resume needs the CPU. Only a user pause or a stop releases it.
                     publish()
                 }
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
                 if (resumeAfterFocus) {
                     resumeAfterFocus = false; playing = true
-                    wake?.acquire(6 * 60 * 60 * 1000L)
+                    holdAwake()
                     speakCurrent(); publish()
                 }
             }

@@ -158,4 +158,5 @@
     <string name="hear_voice">اسمع الصوت الحالي</string>
     <string name="sample_failed">مش قادر أشغل الصوت دلوقتي</string>
     <string name="voice_no_arabic">مفيش صوت عربي متسطب على الجهاز. نزل صوت عربي من إعدادات الصوت في الموبايل، وبعدها ارجع هنا.</string>
+    <string name="notif_blocked">الإشعارات مقفولة للتطبيق، فزرار الإيقاف مش هيبان بره التطبيق. القراية شغالة عادي.</string>
 </resources>

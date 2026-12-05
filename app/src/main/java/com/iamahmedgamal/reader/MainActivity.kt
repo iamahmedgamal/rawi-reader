@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -60,6 +61,12 @@ class MainActivity : ComponentActivity() {
     private var themeMode by mutableStateOf(0)
     private var update by mutableStateOf<com.iamahmedgamal.reader.data.Updater.Info?>(null)
     private var updateProgress by mutableStateOf(-1)
+    // the reading keeps the phone awake through a notification, so a refused permission is not fatal but
+    // it does cost him the stop button outside the app: say so once, in one line, instead of swallowing it
+    private var notifBlocked by mutableStateOf(false)
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notifBlocked = !granted
+    }
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(com.iamahmedgamal.reader.ui.LocaleChoice.wrap(newBase))
@@ -74,7 +81,12 @@ class MainActivity : ComponentActivity() {
         docs = store.list()
         if (store.pendingOcr().isNotEmpty()) com.iamahmedgamal.reader.extract.OcrService.start(this)
         if (Build.VERSION.SDK_INT >= 33) {
-            registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
+            val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            notifBlocked = !granted
+            if (!granted) runCatching { notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        } else {
+            // before 13 the permission is granted at install, but the channel itself can still be off
+            notifBlocked = !androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()
         }
         handle(intent)
         // one prompt per version, and "later" is remembered: an update dialog on every launch is the app
@@ -413,7 +425,7 @@ class MainActivity : ComponentActivity() {
         Scaffold(topBar = {
             TopAppBar(
                 title = { Text(com.iamahmedgamal.reader.ui.Titles.display(st.title), maxLines = 1) },
-                navigationIcon = { IconButton({ screen = "library"; docs = store.list() }) { Icon(Icons.Default.ArrowBack, stringResource(R.string.back)) } },
+                navigationIcon = { IconButton({ screen = "library"; docs = store.list() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 actions = {
                     IconButton({ chapters = true }) { Icon(Icons.Default.List, stringResource(R.string.chapters)) }
                     IconButton({ timer = true }) { Icon(Icons.Default.Bedtime, stringResource(R.string.sleep_timer)) }
@@ -450,6 +462,10 @@ class MainActivity : ComponentActivity() {
                     TextButton({ startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) {
                         Text(stringResource(R.string.battery_hint), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     }
+                }
+                if (notifBlocked) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.notif_blocked), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                 }
                 if (st.voiceMissing) {
                     Spacer(Modifier.height(12.dp))
