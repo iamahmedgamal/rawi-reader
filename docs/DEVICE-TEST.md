@@ -5,6 +5,32 @@ every reader feature below is compile-checked and logic-tested only. This page i
 closing that gap. Nine items, about fifteen minutes, and each one says exactly what "pass" looks like. Written against
 builds 0.1.12 to 0.1.15; the numbers in brackets name the build that added the thing being checked.
 
+## The pile-two sitting (five items, about five minutes)
+
+What the redesign changed, once it is in a build. Same rule as everywhere on this page: each item says what
+"pass" looks like.
+
+1. **The shelf.** Open the library with a few books in it.
+   Pass: three columns of covers, each with its title on the cover and the title under it, and a state line
+   under that - "لم تبدأ" for a book you have not opened, the page or the chapter for one you have. Nothing
+   is a bare row of text.
+
+2. **Adding a book.** Tap «أضف كتاب».
+   Pass: one sheet with three rows - من ملف, من رابط, نص ملصوق - each with a line under it saying what it
+   takes, and each row opening the right thing. No second screen, and nothing else on the sheet.
+
+3. **Deleting.** Open a book's ⋮ on its row.
+   Pass: delete is inside the menu, not a bin icon on the row. Deleting asks before it deletes, as before.
+
+4. **The speed chip.** In the reader, tap the chip under the text.
+   Pass: one chip showing the speed (١٫٠× for normal, Arabic digits), and tapping it opens a list of speeds
+   with the current one marked. Choosing one changes the reading speed and closes the list. There is no row
+   of eleven chips anywhere.
+
+5. **The progress line.** In the reader, look at the top.
+   Pass: a thin line above the chapter title that fills from the right as the reading advances. It is not
+   down by the play button any more.
+
 ## The pile-one sitting for 0.1.25 (four items, about four minutes)
 
 These four cover what changed after the review: the keep-awake lock, the sticky restart, the notification
