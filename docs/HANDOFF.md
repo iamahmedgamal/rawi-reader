@@ -878,9 +878,16 @@ target of its own with an icon, a name and one line of what it takes. Delete mov
 ⋮ menu, so nothing destructive is one tap away. The empty state has the same single action. "لسه ما
 اتقراش" is now "لم تبدأ", the wording from the approved library concept.
 
-**Not done, and why.** The covers grid (a book rendered as a cover with its title on it rather than a bare
-title row) and the reading screen's text column (the sentence in the top third with the two previous
-sentences dimmed above it) are not in the tree. The first is a change to how a row is drawn, the second is
+**The shelf is covers now.** The library is a three-column grid. Each book is a cover drawn from its title
+and id - one of six warm gradients from the app's own family, the title on it in white - with the title and
+the state under it ("لم تبدأ" for a book he has not opened, the page or the chapter for one he has), and the
+actions behind a small ⋮ on the row: delete, and "سيب الصور" when the stored scan is over 80 MB, which used
+to be a text button under every such row. The continue card carries the same cover, so the card and the
+shelf read as the same book. A real cover image is not in the app and this does not pretend to be one; it is
+the same face every time he sees that book.
+
+**Not done, and why.** The reading screen's text column (the sentence in the top third with the two previous
+sentences dimmed above it) is not in the tree. The first is a change to how a row is drawn, the second is
 `TextPageSurface` and `PageRender`, which the page tests are built around; both are the next run's work and
 neither is a guess: the images are the spec.
 

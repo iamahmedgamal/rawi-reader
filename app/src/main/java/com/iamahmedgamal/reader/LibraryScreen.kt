@@ -1,9 +1,12 @@
 package com.iamahmedgamal.reader
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
@@ -19,6 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,41 +72,85 @@ fun LibraryScreen(
     if (rows.isEmpty()) { sheet(); FirstBook(busy, { addOpen = true }); return }
     val last = rows.firstOrNull()
     val rest = rows.drop(1)
-    LazyColumn(Modifier.fillMaxSize()) {
-        if (busy) item {
+    // The shelf is covers, not a list of titles: a book he recognises by its face is faster to find than
+    // a line of text, and the state under it says where he got to in the same glance.
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (busy) item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(stringResource(R.string.importing), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    fontSize = 15.sp)
+                Text(stringResource(R.string.importing), Modifier.padding(vertical = 8.dp), fontSize = 15.sp)
             }
         }
-        last?.let { r -> item { ContinueCard(r, onOpen) } }
-        item {
-            Text(stringResource(R.string.lib_your_books),
-                Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
+        last?.let { r -> item(span = { GridItemSpan(maxLineSpan) }) { ContinueCard(r, onOpen) } }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Text(stringResource(R.string.lib_your_books), Modifier.padding(top = 8.dp, bottom = 2.dp),
                 fontSize = 16.sp, style = MaterialTheme.typography.titleMedium)
         }
         items(rest, key = { it.id }) { r ->
-            Column {
-                ListItem(
-                    headlineContent = { Text(r.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 16.sp) },
-                    supportingContent = { RowSupport(r) },
-                    trailingContent = { RowMenu(onDelete = { onDelete(r) }) },
-                    modifier = Modifier.clickable { onOpen(r) }
-                )
-                if (scanBytesOf(r.id) > 80L * 1024 * 1024) TextButton({ onDropScan(r) },
-                    Modifier.padding(start = 12.dp)) {
-                    Text(stringResource(R.string.drop_scan), style = MaterialTheme.typography.labelMedium)
-                }
-                HorizontalDivider()
-            }
+            BookCell(r, onOpen = { onOpen(r) }, onDelete = { onDelete(r) },
+                onDropScan = { onDropScan(r) }, showDrop = scanBytesOf(r.id) > 80L * 1024 * 1024)
         }
-        item {
-            Button({ addOpen = true }, Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 48.dp)) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Button({ addOpen = true }, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) {
                 Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.lib_add), maxLines = 1)
             }
         }
+    }
+}
+
+/** One book on the shelf: its cover, its title, and where he got to, with the actions behind the ⋮. */
+@Composable
+private fun BookCell(r: LibRow, onOpen: () -> Unit, onDelete: () -> Unit, onDropScan: () -> Unit, showDrop: Boolean) {
+    Column {
+        Cover(r, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clickable(onClick = onOpen))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(r.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 12.5.sp)
+            RowMenu(onDelete = onDelete, onDropScan = if (showDrop) onDropScan else null)
+        }
+        Text(cellState(r), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
+}
+
+/** The state line under a cover: "لم تبدأ" for a book he has not opened, the position for one he has. */
+@Composable
+private fun cellState(r: LibRow): String = when {
+    r.status == LibraryView.Status.SCANNING -> stringResource(R.string.lib_status_scanning)
+    r.position.startsWith("p") -> stringResource(R.string.lib_page, r.position.drop(1).toIntOrNull() ?: 0)
+    r.position.startsWith("c") -> stringResource(R.string.lib_chapter_pos, r.position.drop(1).toIntOrNull() ?: 0)
+    r.status == LibraryView.Status.NEW -> stringResource(R.string.lib_status_new)
+    else -> stringResource(R.string.lib_status_reading)
+}
+
+/**
+ * A book's cover, drawn from its title rather than imported: the same warm family as the app, a shade
+ * picked from the id so the shelf is not six identical blocks, and the title on it. It is not the real
+ * cover - the app has no cover art - but it is the same book every time he sees it.
+ */
+@Composable
+private fun Cover(r: LibRow, modifier: Modifier) {
+    val shades = listOf(
+        Color(0xFF8C4A2F) to Color(0xFF5A2E1D),
+        Color(0xFF3F5A4C) to Color(0xFF22332B),
+        Color(0xFF7A6A3C) to Color(0xFF4A3F22),
+        Color(0xFF4A3B5A) to Color(0xFF2B2236),
+        Color(0xFF8A3B3B) to Color(0xFF4E2020),
+        Color(0xFF2F4A5A) to Color(0xFF1C2C36),
+    )
+    val pair = shades[(r.id.hashCode() and 0x7fffffff) % shades.size]
+    Box(
+        modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+            .background(Brush.linearGradient(listOf(pair.first, pair.second))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(r.title, color = Color(0xFFFFFFFF).copy(alpha = .94f), fontSize = 12.sp, maxLines = 4,
+            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(8.dp))
     }
 }
 
@@ -110,8 +160,14 @@ private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit) {
     Card(Modifier.fillMaxWidth().padding(16.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.lib_last_read), fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
-            Text(r.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            RowSupport(r)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Cover(r, Modifier.width(52.dp).height(74.dp))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(r.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    RowSupport(r)
+                }
+            }
             Button({ onOpen(r) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp))
                 Text(stringResource(if (r.status == LibraryView.Status.NEW) R.string.lib_start else R.string.lib_continue))
@@ -208,14 +264,16 @@ private fun AddRow(icon: androidx.compose.ui.graphics.vector.ImageVector, name: 
 
 /** Deleting a book is behind the row's menu: it is not the thing he came to the row to do. */
 @Composable
-private fun RowMenu(onDelete: () -> Unit) {
+private fun RowMenu(onDelete: () -> Unit, onDropScan: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton({ open = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_actions)) }
+        IconButton({ open = true }, Modifier.size(28.dp)) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_actions), Modifier.size(18.dp)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.delete)) },
                 leadingIcon = { Icon(Icons.Default.Delete, null) },
                 onClick = { open = false; onDelete() })
+            if (onDropScan != null) DropdownMenuItem(text = { Text(stringResource(R.string.drop_scan)) },
+                onClick = { open = false; onDropScan() })
         }
     }
 }
