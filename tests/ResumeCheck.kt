@@ -29,6 +29,25 @@ fun main() {
     ck("the remainder starts with the word he was in", s.substring(from).startsWith("أغلق"), s.substring(from).take(12))
     ck("the remainder is shorter than the sentence", s.substring(from).length < s.length)
 
+    // ---- (c) paused time is not speaking time (found reading the playback path, 2026-12-05 15:46) ----
+    // The resume estimate took wall-clock time since the utterance started. On an engine that never reports
+    // a character position, pausing mid-sentence and coming back later made the estimate large, so the
+    // sentence resumed near its end and the rest of it was never read. Time now counts only while the voice
+    // is actually running.
+    ck("speaking time adds only while the voice runs", Resume.speakingMs(0L, 1_000L, 6_000L) == 5_000L)
+    ck("a stopped clock adds nothing", Resume.speakingMs(4_000L, 0L, 9_999_999L) == 4_000L)
+    ck("an already folded amount is kept", Resume.speakingMs(3_000L, 1_000L, 3_000L) == 5_000L)
+    ck("a clock that went backwards does not subtract", Resume.speakingMs(2_000L, 9_000L, 1_000L) == 2_000L)
+    ck("a clock that never started leaves the fold alone", Resume.speakingMs(0L, 0L, 3_600_000L) == 0L)
+    val pausedHour = Resume.speakingMs(1_000L, 0L, 3_600_000L)
+    ck("an hour paused is one second spoken", pausedHour == 1_000L, "got=$pausedHour")
+    val resumedAfterPause = Resume.estimateOffset(s, pausedHour, 1f)
+    val resumedAfterHour = Resume.estimateOffset(s, 3_600_000L, 1f)
+    ck("a sentence paused for an hour does not resume at its end",
+        resumedAfterPause < resumedAfterHour, "paused=$resumedAfterPause hour=$resumedAfterHour")
+    ck("a sentence paused for an hour resumes near where it stopped",
+        resumedAfterPause <= s.length / 3, "offset=$resumedAfterPause of ${s.length}")
+
     // ---- (a) reload after OCR keeps the place ----
     ck("OCR reload keeps the sentence he was on", Reload.sentenceAfterOcr(5, 40) == 5)
     ck("OCR reload at the last sentence keeps it", Reload.sentenceAfterOcr(39, 40) == 39)

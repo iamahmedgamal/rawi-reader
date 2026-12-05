@@ -8,10 +8,6 @@ package com.iamahmedgamal.reader.player
  */
 object Resume {
     /**
-     * Index in [spoken] to start from for a pause that happened at [charOffset]. 0 means "read the whole
-     * sentence": no offset, an offset at or past the end, or an offset that would leave nothing to read.
-     */
-    /**
      * Some engines never report a character position, so after a speed change there is no offset to resume
      * from and the reading used to start the sentence again. This is the honest fallback: how far into the
      * sentence the voice probably is, from how long it has been speaking and how fast it speaks. It
@@ -25,6 +21,20 @@ object Resume {
         return chars.coerceIn(0, (spoken.length * 9 / 10))
     }
 
+    /**
+     * How long the current utterance has actually been speaking, for the estimate above. Wall-clock time
+     * since it started is not that number: a sentence paused for an hour reports an hour of speech, and the
+     * estimate then jumps to the end of the sentence and reads only its last words. Time counts only while
+     * the voice runs, so the elapsed amount is folded in when playback is interrupted and the running part
+     * is added while it plays. Pure, so the arithmetic is testable without a phone.
+     */
+    fun speakingMs(accumulated: Long, startedAt: Long, now: Long): Long =
+        if (startedAt <= 0L || now <= startedAt) accumulated else accumulated + (now - startedAt)
+
+    /**
+     * Index in [spoken] to start from for a pause that happened at [charOffset]. 0 means "read the whole
+     * sentence": no offset, an offset at or past the end, or an offset that would leave nothing to read.
+     */
     fun startOf(spoken: String, charOffset: Int): Int {
         if (charOffset <= 0 || charOffset >= spoken.length) return 0
         var i = charOffset

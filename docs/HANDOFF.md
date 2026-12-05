@@ -763,3 +763,29 @@ through one `spokenFor(s)`, so what he hears does not depend on whether a senten
 
 Compile green (`:app:compileReleaseKotlin`), all seventeen JVM suites green including textprep (12 checks),
 speakrules, resume and wordtiming. No build, no release: this is in the tree for the next APK, not in 0.1.22.
+
+## 2026-12-05 15:50 - paused time was counted as speaking time
+
+Found reading the playback path after the manifest work, and it is the same family as the speed-change
+defect, on a phone that behaves slightly differently.
+
+`Resume.estimateOffset` exists for engines that never report a character position (some Samsung builds).
+`speakCurrent` fed it `System.currentTimeMillis() - spokenAt`, and `spokenAt` was only ever set when an
+utterance started. Nothing subtracted the time spent paused. So on those phones: pause mid-sentence, put
+the phone down for ten minutes, press play, and the estimate said the voice had been talking for ten
+minutes, clamped to 90% of the sentence, so the sentence resumed near its last words and the rest of it was
+never read. Same after a phone call, since the interruption path goes through the same clock. The longer he
+was away, the more of the sentence he lost, which is the worst shape for a defect: it looks like the app
+forgetting where he was.
+
+`Resume.speakingMs(accumulated, startedAt, now)` folds the clock when playback is interrupted and adds the
+running part while it plays, so only real speaking time reaches the estimate. `interrupt()` does the fold,
+`speakCurrent` reads it and restarts the clock, and a queued sentence now starts its own clock when it
+actually begins rather than inheriting the previous sentence's start.
+
+Checks in the resume suite: an hour paused is one second spoken, a stopped clock adds nothing, an already
+folded amount is kept, a clock that went backwards does not subtract, and the sentence paused for an hour
+resumes near where it stopped instead of at its end. Compile green, all suites re-run green.
+
+Not on a phone: whether the estimate's 13 chars/second is close for his voice at his rate. It is a
+documented estimate that under-shoots on purpose, and this fix does not change that constant.

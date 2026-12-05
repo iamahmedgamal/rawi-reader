@@ -79,6 +79,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private var lastChar = 0
     /** When the current utterance started, so a speed change with no reported offset can estimate one. */
     private var spokenAt = 0L
+    /** How long this utterance has actually been speaking: time only counts while the voice runs, never paused time. */
+    private var spokenMs = 0L
     /** Which sentence [spokenText] belongs to, so a resume knows whether the offset still applies. */
     private var curSentence = -1
     private var pagesFor = ""
@@ -385,7 +387,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private var queuedIdx = -1
 
-    private fun interrupt() { gen++; queuedIdx = -1; wordIdx = -1; tts?.stop(); stopClip() }
+    private fun interrupt() {
+        // paused time is not speaking time: fold in what has actually been spoken and stop the clock, or a
+        // sentence paused for an hour would report an hour of speech and resume near its end
+        if (spokenAt > 0L) { spokenMs = Resume.speakingMs(spokenMs, spokenAt, System.currentTimeMillis()); spokenAt = 0L }
+        gen++; queuedIdx = -1; wordIdx = -1; tts?.stop(); stopClip()
+    }
 
     
     
@@ -470,9 +477,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         save(); publish()
         val full = spokenFor(s)
         // resuming a paused sentence continues from the word he stopped in, not from its first letter
-        val elapsed = if (spokenAt > 0L) System.currentTimeMillis() - spokenAt else 0L
+        val now = System.currentTimeMillis()
+        val elapsed = Resume.speakingMs(spokenMs, spokenAt, now)
         val from = SpeakRules.resumeOffset(full, curSentence == sIdx, lastChar, elapsed, rate)
-        spokenAt = System.currentTimeMillis()
+        spokenAt = now
+        spokenMs = 0L
         spokenText = full
         spokenFrom = from
         lastChar = 0
@@ -497,6 +506,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         spokenText = spokenFor(text)
         spokenFrom = 0
         lastChar = 0
+        // the queued sentence is speaking from now: its clock starts here, not when the previous one did
+        spokenAt = System.currentTimeMillis()
+        spokenMs = 0L
         curSentence = idx
         wordIdx = -1
     }
@@ -526,6 +538,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             spokenFrom = 0
             lastChar = 0
             spokenAt = System.currentTimeMillis()
+            spokenMs = 0L
             curSentence = sIdx
             wordIdx = -1
             save(); publish(); queuedIdx = -1; queueAhead(sIdx)
