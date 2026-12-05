@@ -1466,3 +1466,18 @@ untouched. `phaseone`, `session`, `import` and `compileReleaseKotlin` all still 
 
 **Not verified here**: the app's own PdfBox-Android extractor on a device. Its resource loading is Android-only, so
 the JVM harness cannot run it; what is proven is that the function called at that seam cleans the real messy text.
+
+## 01:39 — and the honest correction: PdfBox was already clean
+
+Running the app's own extractor (PdfTools.extractText, which is PdfBox-Android's PDFTextStripper with
+sortByPosition) on that same PDF: 1778 characters, **0 presentation forms, 0 Farsi variants, 0 lines opening with
+punctuation, quotes balanced**. PdfBox-Android folds presentation forms to base letters itself, and sorting by
+position fixes the line order, so the app's PDF path was never showing the defect the voice lane hit in PyMuPDF.
+
+The normalisation is still right to have: it is a no-op on clean PdfBox output (1778 characters in, 1778 out, same
+counts), it guards the paths that do hand back raw text (OCR, `OcrService.kt`), and it means a future extractor
+cannot reintroduce the fault. It is a guard, not a fix for a defect this app had.
+
+`app/src/test/java/com/iamahmedgamal/reader/ArabicPdfCheck.kt` (Robolectric, `app/src/test/resources/ar-broken.pdf`)
+now runs that comparison every time the unit tests run: it prints the raw and fixed numbers and asserts the fixed
+text carries no presentation forms, no Farsi variants and no line-opening punctuation.
