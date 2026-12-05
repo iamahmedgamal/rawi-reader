@@ -418,7 +418,15 @@ class MainActivity : ComponentActivity() {
                     val shown = remember(st.docId, st.page, st.word, st.sentence) {
                         val id = st.docId
                         if (id == null) st.page to emptyList<com.iamahmedgamal.reader.extract.PageAlign.Word>()
-                        else com.iamahmedgamal.reader.player.WordHighlight.locate(st.sentence, st.word, st.page) { p -> store.boxes(id, p) }
+                        else {
+                            // the engine's word number only maps to a page word when the text it was handed
+                            // has the same words as the sentence on the page: numbers become words and
+                            // replacements rewrite phrases, so when they differ the marker stays on the
+                            // sentence instead of jumping to the wrong word
+                            val w = if (com.iamahmedgamal.reader.player.WordHighlight.alignsWithPage(st.spoken, st.sentence))
+                                st.word else -1
+                            com.iamahmedgamal.reader.player.WordHighlight.locate(st.sentence, w, st.page) { p -> store.boxes(id, p) }
+                        }
                     }
                     // the page keeps its aspect, so the slot is centred around it rather than the
                     // page being stretched to the slot

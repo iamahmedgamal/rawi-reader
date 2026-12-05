@@ -77,7 +77,8 @@ run VoiceGuardCheckKt voiceguard \
   "$SRC/player/VoiceGuard.kt" tests/VoiceGuardCheck.kt
 
 run WordTimingCheckKt wordtiming \
-  "$SRC/player/WordTimings.kt" "$SRC/player/PiperModel.kt" "$SRC/voice/ArabicG2P.kt" \
+  "$SRC/player/WordTimings.kt" "$SRC/player/WordHighlight.kt" "$SRC/extract/PageAlign.kt" \
+  "$SRC/player/PiperModel.kt" "$SRC/voice/ArabicG2P.kt" \
   "$SRC/extract/Json.kt" tests/WordTimingCheck.kt
 
 run SpeechRouteCheckKt route \

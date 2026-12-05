@@ -626,6 +626,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             preparingTotal = if (waitingForOcr) com.iamahmedgamal.reader.extract.Ocr.progress.value.total else 0,
             page = pg,
             word = wordIdx,
+            spoken = spokenText,
         )
     }
 

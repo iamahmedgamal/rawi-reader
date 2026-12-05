@@ -24,6 +24,11 @@ data class PlayState(
     val page: Int = 0,
     /** Word of the current sentence being spoken, -1 when the engine gives no position. */
     val word: Int = -1,
+    /**
+     * The exact text handed to the engine, which may differ from [sentence] after numbers and replacements
+     * are applied. The word index belongs to this text, not to the page.
+     */
+    val spoken: String = "",
     /** The voice this install reads with, null while the system default is still in use. */
     val voiceName: String? = null,
     /** True while this chapter is still being read from the scan: there is nothing to speak yet. */

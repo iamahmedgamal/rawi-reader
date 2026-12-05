@@ -1,3 +1,4 @@
+import com.iamahmedgamal.reader.player.WordHighlight
 import com.iamahmedgamal.reader.player.WordTimings
 
 /**
@@ -37,6 +38,16 @@ fun main() {
     })
     ck("the words come back in the sentence's order",
         WordTimings.estimate("أيام مع الباشا", pcm, rate).map { it.text } == listOf("أيام", "مع", "الباشا"))
+    // the engine's word number belongs to the text we handed it, and that is not always the page's text
+    ck("the same sentence has the same word count", WordHighlight.alignsWithPage("قرأ الكتاب", "قرأ الكتاب"))
+    ck("a number becomes one word, so the word count still lines up",
+        WordHighlight.alignsWithPage("قرأ 3 كتب", "قرأ ثلاثة كتب"))
+    ck("a replacement that rewrites a phrase changes the count",
+        WordHighlight.alignsWithPage("صلى الله عليه وسلم", "ﷺ").not())
+    ck("punctuation is not a word", WordHighlight.words("قرأ، الكتاب.") == 2)
+    ck("digits count as a word", WordHighlight.words("صفحة 20") == 2)
+    ck("an empty string has no words", WordHighlight.words("") == 0)
+
     println(if (failed == 0) "ALL PASS" else "FAILED $failed")
     if (failed != 0) kotlin.system.exitProcess(1)
 }

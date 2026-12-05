@@ -31,6 +31,26 @@ object WordHighlight {
         return if (idx < 0) -1 else idx
     }
 
+    /**
+     * The engine counts words in the text we handed it, and that is not always the text on the page:
+     * numbers become words and replacements rewrite phrases before speaking. When the two do not have the
+     * same number of words, word N of the voice is not word N of the page, and painting it would put the
+     * marker on the wrong word. Say so, and let the caller fall back to the whole sentence.
+     */
+    fun alignsWithPage(spoken: String, sentence: String): Boolean = words(spoken) == words(sentence)
+
+    /** Runs of letters or digits, which is what a voice counts as a word. */
+    fun words(text: String): Int {
+        var n = 0
+        var inWord = false
+        for (c in text) {
+            val letter = c.isLetterOrDigit()
+            if (letter && !inWord) n++
+            inWord = letter
+        }
+        return n
+    }
+
     /** Word index for a playback position in milliseconds, from stored timings; -1 when unknown. */
     fun indexAtMs(timings: List<WordTimings.Word>?, elapsedMs: Int): Int =
         if (timings.isNullOrEmpty()) -1 else WordTimings.indexAt(timings, elapsedMs)

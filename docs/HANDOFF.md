@@ -673,3 +673,18 @@ the sentence he had already half heard. `Store.saveProgress` now stores the char
 offset. A position saved by an older build has no third field and reads as offset 0, which is the old
 behaviour rather than a wrong jump.
 
+## 2026-12-05 15:16 - the marker cannot land on the wrong word (0.1.20)
+
+Build: /downloads/rawi-0.1.20.apk, 24,898,205 bytes, versionCode 20.
+
+The page marker took the engine's word number and looked it up on the page. That is only sound when the
+text handed to the engine has the same words as the sentence on the page, and it does not always: numbers
+become words, and a replacement can rewrite a phrase into a different number of words (ﷺ expands to four).
+`WordHighlight.alignsWithPage` compares the two word counts, the reading state now carries the exact text the
+engine was handed (`PlayState.spoken`), and when the counts differ the marker falls back to the whole sentence
+instead of pointing at a word he is not hearing. 6 checks in the wordtiming suite, which now compiles
+WordHighlight and PageAlign with it.
+
+A number becoming one word does not change the count, which is why the old code was right for most pages and
+wrong only where a replacement rewrites a phrase.
+
