@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -156,29 +157,71 @@ private fun cellState(r: LibRow): String = when {
  */
 @Composable
 private fun Cover(r: LibRow, modifier: Modifier) {
-    // the real cover, when the first page of the scan has been rendered: a book he knows by sight is
-    // faster to find than any drawn placeholder, and the drawn one only fills the gap while it lands
-    val bitmap = remember(r.coverPath) {
+    // The drawn cover is painted first and always, and the page image goes on top of it. A page that is
+    // blank, or a render that failed, then falls back to the cover he already had instead of to a white
+    // box, which is indistinguishable from a cover that never loaded.
+    val shades = com.iamahmedgamal.reader.ui.Palette.coverShades
+    val pair = shades[(r.id.hashCode() and 0x7fffffff) % shades.size]
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+    // decoded once per path, with the tone that decides whether the page has ink on it worth showing alone
+    val page = remember(r.coverPath) {
         r.coverPath?.let { path ->
             runCatching {
-                android.graphics.BitmapFactory.decodeFile(path)?.asImageBitmap()
+                val bmp = android.graphics.BitmapFactory.decodeFile(path)
+                if (bmp == null) null else {
+                    val w = bmp.width.coerceAtLeast(1)
+                    val h = bmp.height.coerceAtLeast(1)
+                    val stepX = (w / 20).coerceAtLeast(1)
+                    val stepY = (h / 20).coerceAtLeast(1)
+                    val n = ((w - 1) / stepX) + 1
+                    val rows = ((h - 1) / stepY) + 1
+                    // every sampled row counts, not just the last one: a title page is paper at the top and
+                    // ink at the bottom, and one row would call the whole page blank
+                    val px = IntArray(n * rows)
+                    val row = IntArray(n)
+                    var i = 0
+                    var y = 0
+                    while (y < h) {
+                        bmp.getPixels(row, 0, n, 0, y, n, 1)
+                        row.copyInto(px, i)
+                        i += n
+                        y += stepY
+                    }
+                    val tone = com.iamahmedgamal.reader.data.Covers.tone(px)
+                    bmp.asImageBitmap() to com.iamahmedgamal.reader.data.Covers.mostlyPaper(tone)
+                }
             }.getOrNull()
         }
     }
-    if (bitmap != null) {
-        Image(bitmap, contentDescription = null, modifier = modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)),
-            contentScale = ContentScale.Crop)
-        return
-    }
-    val shades = com.iamahmedgamal.reader.ui.Palette.coverShades
-    val pair = shades[(r.id.hashCode() and 0x7fffffff) % shades.size]
     Box(
-        modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-            .background(Brush.linearGradient(listOf(pair.first, pair.second))),
+        modifier.clip(shape).background(Brush.linearGradient(listOf(pair.first, pair.second))),
         contentAlignment = Alignment.Center,
     ) {
         Text(r.title, color = Color(0xFFFFFFFF).copy(alpha = .94f), fontSize = 12.sp, maxLines = 4,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(8.dp))
+        if (page != null) {
+            Image(page.first, contentDescription = null, modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop)
+            // a thin edge, so a page that is all paper still has a boundary against the shelf
+            Box(Modifier.matchParentSize().border(1.dp, Color.Black.copy(alpha = .14f), shape))
+            if (page.second) {
+                // a title page is mostly paper: the drawn title stays, as a band over the bottom of the
+                // image, rather than a cell of blank margin
+                // the band is opaque enough to read over a page of text, and it sits under a short scrim so
+                // it does not cut a line of the page in half at its top edge
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(min = 34.dp)
+                        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .0f), Color.White.copy(alpha = .96f))))
+                        .padding(top = 10.dp)
+                        .background(Color.White.copy(alpha = .96f))
+                        .padding(6.dp),
+                ) {
+                    Text(r.title, color = Color(0xFF1A1A1A), fontSize = 12.sp, maxLines = 3,
+                        overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
     }
 }
 

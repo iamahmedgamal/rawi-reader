@@ -1193,3 +1193,28 @@ defect the drawn cover does not have, and it is the thing to fix next, not the r
 **Harness.** `libraryWithCovers` now reads `app/build/cover-test.jpg` (put it there with
 `pdftoppm -f 1 -l 1 -r 60 -jpeg <pdf> app/build/cover-p1 && cp app/build/cover-p1-1.jpg app/build/cover-test.jpg`)
 and sets `coverPath` on the first three rows. One test per Gradle invocation; seven in one dies with exit 137.
+
+## 22:41 — a cover can no longer be an empty box (working tree, not yet committed)
+
+The white rectangle is fixed the way main asked: the drawn cover (gradient and title) is painted first and
+always, and the page image goes on top of it, so a blank page or a failed render falls back to the cover the
+book already had instead of to white. On top of that: a 1 dp hairline edge, and a title band over the bottom
+of the image when the page is mostly paper, under a short white scrim so it does not cut a line of text in
+half. `Covers.tone(samples)` and `Covers.mostlyPaper(tone)` are the arithmetic; the composable samples a 20×20
+grid of the decoded bitmap.
+
+Two bugs the probe found before the frame did, both now fixed: `Bitmap.getPixels` needs `stride >= width` (a
+stride of 1 threw, `runCatching` swallowed it, and every cover silently fell back to the gradient), and the
+tone was measured from the last sampled row only, which called a title page blank. The harness now prints
+`PROBE` lines with the decoded size and tone so the next agent can see what the frame is made of.
+
+Frame `lane-covers-real-<hash>.png` (real render, ar-rEG, light): «حكايات مصرية» shows a real page with the
+title band over it and «مقدمة ابن خلدون» shows a mostly-paper page with the same band, both reading as covers
+rather than white boxes.
+
+Still unproven: `PdfRenderer` itself. It cannot run under Robolectric (`COVER-RENDER made=null`), so the page
+images in these frames come from `pdftoppm` on the same real PDFs. The renderer needs a phone — device-test
+item: import a PDF, force stop, reopen, the cover is there, and it survives clearing the app's cache.
+
+Next after this: quieter «أضف كتاب» on a populated shelf, time left on the card, dark card lift, secondary-ink
+status line, empty-state fixes.

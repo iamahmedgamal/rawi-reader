@@ -25,6 +25,28 @@ object Covers {
     fun missing(ids: List<String>, hasScan: (String) -> Boolean, hasCover: (String) -> Boolean,
                 limit: Int = PER_LAUNCH): List<String> = ids.filter { hasScan(it) && !hasCover(it) }.take(limit)
 
+    /**
+     * How much paper a page is, 0..255, from a coarse sample of its pixels.
+     *
+     * A page 1 is often a title page: mostly paper with the title low or centred. Cropped to a shelf cell
+     * that is a white rectangle, which looks exactly like a cover that failed to load. The tone is what
+     * lets the shelf keep the drawn title over the image instead of showing blank margin.
+     */
+    fun tone(samples: IntArray): Double {
+        if (samples.isEmpty()) return 255.0
+        var sum = 0.0
+        for (px in samples) {
+            val r = (px shr 16) and 0xFF
+            val g = (px shr 8) and 0xFF
+            val b = px and 0xFF
+            sum += 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+        return sum / samples.size
+    }
+
+    /** A page with almost no ink on it. The drawn cover stays visible, or the cell is an empty box. */
+    fun mostlyPaper(tone: Double): Boolean = tone >= 216.0
+
     /** Render page 1 of [pdf] into [out]. Returns the written file, or null if it could not be rendered. */
     fun render(pdf: File, out: File, width: Int = 480): File? = runCatching {
         if (out.isFile) return out

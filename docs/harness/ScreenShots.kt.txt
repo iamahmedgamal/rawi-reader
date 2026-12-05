@@ -188,10 +188,26 @@ class ScreenShots {
         // here, which is what COVER-RENDER made=null recorded. So the cover image for this frame is page 1
         // of the same real PDF produced with pdftoppm, and the frame proves the display path - aspect,
         // crop, legibility at cell size - not the renderer. The renderer needs a phone.
-        val made = java.io.File("build/cover-test.jpg").takeIf { it.isFile }
-        println("COVER-RENDER made=" + made)
+        // two real pages, side by side on one shelf: a blank title page, and a page with ink on it
+        val blank = java.io.File("build/cover-test.jpg").takeIf { it.isFile }
+        val inked = java.io.File("build/cover-text.jpg").takeIf { it.isFile }
+        println("COVER-RENDER blank=" + blank + " inked=" + inked)
+        for (f in listOf(blank, inked)) {
+            val b = f?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) }
+            println("PROBE " + f?.name + " bmp=" + (b?.width ?: -1) + "x" + (b?.height ?: -1))
+            if (b != null) {
+                val px = IntArray(b.width)
+                b.getPixels(px, 0, b.width, 0, 0, b.width, 1)
+                println("PROBE tone=" + com.iamahmedgamal.reader.data.Covers.tone(px) +
+                    " paper=" + com.iamahmedgamal.reader.data.Covers.mostlyPaper(com.iamahmedgamal.reader.data.Covers.tone(px)))
+            }
+        }
         val withCover = rows().mapIndexed { i, r ->
-            if (i < 3 && made != null) r.copy(coverPath = made.absolutePath) else r
+            when (i) {
+                1 -> blank?.let { r.copy(coverPath = it.absolutePath) } ?: r
+                2 -> inked?.let { r.copy(coverPath = it.absolutePath) } ?: r
+                else -> r
+            }
         }
         compose.setContent { Frame(light) { LibraryScreen(withCover, false, {}, {}, {}, {}, {}, {}, { 0L }) } }
         compose.onRoot().captureRoboImage("build/screenshots/library-covers.png")
