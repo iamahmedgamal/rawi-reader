@@ -305,9 +305,17 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                 0
             )
         else raw
-        val p = com.iamahmedgamal.reader.data.Library.clamp(saved, d.chapters.size) { c ->
+        val clamped = com.iamahmedgamal.reader.data.Library.clampWithReason(saved, d.chapters.size) { c ->
             Text.sentences(d.chapters[c].text).size
         }
+        val p = clamped.progress
+        // the move is said once, in the library row, instead of happening silently: a person whose place
+        // changed should be able to see why without being told every time they open the app
+        store.setClampNote(id, when (clamped.moved) {
+            com.iamahmedgamal.reader.data.Library.Moved.CHAPTER -> getString(R.string.clamp_moved_chapter)
+            com.iamahmedgamal.reader.data.Library.Moved.SENTENCE -> getString(R.string.clamp_moved_sentence)
+            com.iamahmedgamal.reader.data.Library.Moved.NO -> null
+        })
         chIdx = p.chapter
         loadChapter(chIdx, p.sentence)
         // the offset is only meaningful for the sentence it was saved in, so it is restored together with
@@ -642,7 +650,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         else {
             // the last chapter ending is the book ending. Rewinding to chapter 0 here used to erase the
             // place he got to, and it was the only thing that happened: no word, no mark. Stop where he
-            // is and leave the saved position alone.
+            // is, keep the place, and mark the book finished so the library can offer to start again.
+            store.setFinished(d.id, true)
             pauseNow()
             publish()
         }

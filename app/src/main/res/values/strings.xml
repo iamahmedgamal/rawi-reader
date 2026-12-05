@@ -143,6 +143,8 @@
     <string name="lib_start">Start reading</string>
     <string name="lib_your_books">Your books</string>
     <string name="lib_last_read">Last read</string>
+    <string name="clamp_moved_chapter">Your place changed because the file was updated. We took you back to the start of the chapter.</string>
+    <string name="clamp_moved_sentence">Your place changed because the page got shorter. We took you back to the start of its first sentence.</string>
     <string name="lib_status_new">not started yet</string>
     <string name="lib_status_reading">started</string>
     <string name="lib_status_scanning">preparing</string>

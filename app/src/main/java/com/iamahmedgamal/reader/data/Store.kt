@@ -180,6 +180,16 @@ class Store(private val ctx: Context) {
     fun scanWarned(id: String): Boolean = prefs.getBoolean("sw_$id", false)
     fun markScanWarned(id: String) { prefs.edit().putBoolean("sw_$id", true).apply() }
 
+    /** Why a saved place had to move, kept until the book is opened again: a screen cannot say what it does not know. */
+    fun clampNote(id: String): String? = prefs.getString("cn_$id", null)
+    fun setClampNote(id: String, note: String?) {
+        prefs.edit().apply { if (note.isNullOrBlank()) remove("cn_$id") else putString("cn_$id", note) }.apply()
+    }
+
+    /** The book has been read to its end. Separate from the position, so reopening does not rewind it. */
+    fun finished(id: String): Boolean = prefs.getBoolean("fin_$id", false)
+    fun setFinished(id: String, done: Boolean) { prefs.edit().putBoolean("fin_$id", done).apply() }
+
     fun delete(id: String) {
         File(dir, "$id.json").delete(); File(dir, "$id.meta").delete()
         prefs.edit().remove("p_$id").remove("ocr_$id").remove("o_$id").remove("f_$id").remove("sw_$id").apply()

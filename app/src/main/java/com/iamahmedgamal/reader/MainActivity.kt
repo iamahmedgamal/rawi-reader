@@ -252,6 +252,7 @@ class MainActivity : ComponentActivity() {
                             position = com.iamahmedgamal.reader.ui.LibraryView.positionOf(store.savedPage(d.id), p.chapter),
                             scanDone = if (ocrNow.docId == d.id) ocrNow.done else 0,
                             scanTotal = if (ocrNow.docId == d.id) ocrNow.total else 0,
+                            note = store.clampNote(d.id),
                         )
                     }
                 }

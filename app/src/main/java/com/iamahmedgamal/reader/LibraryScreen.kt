@@ -42,6 +42,8 @@ data class LibRow(
     val position: String,
     val scanDone: Int,
     val scanTotal: Int,
+    /** One line about a place that had to move, shown once; null when nothing moved. */
+    val note: String? = null,
 )
 
 /**
@@ -193,6 +195,9 @@ private fun RowSupport(r: LibRow) {
     }))
     Column {
         Text(bits.joinToString(" · "), fontSize = 15.sp)
+        r.note?.let {
+            Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (r.status == LibraryView.Status.SCANNING && r.scanTotal > 0) {
             LinearProgressIndicator(progress = { r.scanDone.toFloat() / r.scanTotal },
                 Modifier.fillMaxWidth().padding(top = 6.dp))
