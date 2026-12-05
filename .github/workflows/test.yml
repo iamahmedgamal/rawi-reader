@@ -2,6 +2,11 @@ name: emulator-test
 # Batch mode: manual only — run for a batched build or a critical fix.
 on:
   workflow_dispatch:
+# One run per ref: a superseded run is cancelled instead of billing twice. Actions minutes are the budget.
+concurrency:
+  group: emulator-test-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
