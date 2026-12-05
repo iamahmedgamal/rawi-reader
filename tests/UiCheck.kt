@@ -1,3 +1,4 @@
+import com.iamahmedgamal.reader.ui.ReadingWindow
 import com.iamahmedgamal.reader.PagePane
 import com.iamahmedgamal.reader.PageRender
 import com.iamahmedgamal.reader.PagePaneState
@@ -47,6 +48,19 @@ fun main() {
         (1..20).none { PageRender.keep(finishedGen = it, currentGen = it + 1, hasRenderer = true) })
     ck("mutation guard: no closed view ever keeps a render",
         (0..20).none { PageRender.keep(finishedGen = it, currentGen = it, hasRenderer = false) })
+
+
+    // the reading window (ReadingWindow): two sentences above the current one, and never the wrong ones
+    val five = listOf("a", "b", "c", "d", "e")
+    ck("the first sentence has nothing above it", ReadingWindow.previous(five, 0).isEmpty())
+    ck("the second sentence has one above it", ReadingWindow.previous(five, 1) == listOf("a"))
+    ck("the third has two", ReadingWindow.previous(five, 2) == listOf("a", "b"))
+    ck("the fifth still has only two", ReadingWindow.previous(five, 4) == listOf("c", "d"))
+    ck("an index past the end shows nothing", ReadingWindow.previous(five, 9).isEmpty())
+    ck("a sentence is found where it is", ReadingWindow.indexOf(five, "c") == 2)
+    ck("a sentence with stray spaces is still found", ReadingWindow.indexOf(listOf("a  b"), "a b") == 0)
+    ck("a sentence that is not there is -1", ReadingWindow.indexOf(five, "zz") == -1)
+    ck("an empty sentence is -1", ReadingWindow.indexOf(five, "  ") == -1)
 
     println(if (failed == 0) "ALL PASS" else "$failed FAILED")
     if (failed > 0) kotlin.system.exitProcess(1)

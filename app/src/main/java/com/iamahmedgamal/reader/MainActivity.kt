@@ -505,7 +505,9 @@ class MainActivity : ComponentActivity() {
                             })
                     }
                 } else {
-                    TextPageSurface(chapterText, st.sentence, st.word, Modifier.weight(1f).fillMaxWidth())
+                    // the approved reading surface: the sentence in the top third with the two before it
+                    // dimmed above, instead of one centred line in the middle of the screen
+                    SentenceColumn(chapterText, st.sentence, st.word, Modifier.weight(1f).fillMaxWidth())
                 }
                 if (st.timerEndsAt < 0) Text(stringResource(R.string.timer_end_chapter), style = MaterialTheme.typography.labelMedium)
                 if (st.timerEndsAt > 0) {

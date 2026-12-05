@@ -63,6 +63,22 @@ class ScreenShots {
         compose.onRoot().captureRoboImage("build/screenshots/library-books.png")
     }
 
+    @Test fun readingColumn() {
+        compose.setContent {
+            Frame(light) {
+                com.iamahmedgamal.reader.SentenceColumn(
+                    "وكان يجلس كل مساء على المقعد نفسه، ينتظر أن يمر به أحد فيسأله عن يومه. " +
+                        "ولم يكن يعرف أن الوقت الذي يمر أمامه هو العمر كله، لا ساعة ولا ساعتين. " +
+                        "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.",
+                    "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.",
+                    4,
+                    Modifier.fillMaxSize(),
+                )
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/reading-column.png")
+    }
+
     @Test fun libraryWithBooksDark() {
         compose.setContent { Frame(dark) { LibraryScreen(rows(), false, {}, {}, {}, {}, {}, {}, { 0L }) } }
         compose.onRoot().captureRoboImage("build/screenshots/library-books-dark.png")

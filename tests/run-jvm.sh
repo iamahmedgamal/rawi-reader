@@ -56,7 +56,7 @@ run() { # run <suite class> <label> <files...>
 }
 
 run UiCheckKt ui \
-  "$SRC/PagePane.kt" "$SRC/PageRender.kt" tests/UiCheck.kt
+  "$SRC/PagePane.kt" "$SRC/PageRender.kt" "$SRC/ui/ReadingWindow.kt" tests/UiCheck.kt
 
 run LibraryViewCheckKt libview \
   "$SRC/ui/LibraryView.kt" tests/LibraryViewCheck.kt
