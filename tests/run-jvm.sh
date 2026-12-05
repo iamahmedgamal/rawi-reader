@@ -60,6 +60,11 @@ run ToolsCheckKt tools \
   "$SRC/tools/TextTools.kt" "$SRC/extract/NumberWords.kt" "$SRC/extract/Text.kt" \
   "$SRC/data/Doc.kt" "$SRC/data/Sizes.kt" "$SRC/data/ReplacementRules.kt" tests/ToolsCheck.kt
 
+run SessionCheckKt session \
+  "$SRC/data/Doc.kt" "$SRC/extract/Paragraphs.kt" "$SRC/extract/Text.kt" \
+  "$SRC/extract/PageFlow.kt" "$SRC/extract/ArabicFix.kt" "$SRC/player/PlaybackPlan.kt" \
+  "$SRC/player/Position.kt" "$SRC/player/SleepTimer.kt" tests/Known.kt tests/SessionCheck.kt
+
 run ChapteringCheckKt chaptering \
   "$SRC/data/Doc.kt" "$SRC/extract/Text.kt" "$SRC/extract/Chaptering.kt" \
   "$SRC/extract/ChapterPages.kt" tests/ChapteringCheck.kt
@@ -71,6 +76,24 @@ else
   echo "import: SKIPPED, jsoup jar not found in ~/.gradle"; fails=$((fails+1))
 fi
 
+# TestMain needs the widest set: the extract readers, the audio cache and the network policy classes.
+# The list is explicit on purpose: a glob drags in Android files and the failure then looks like a
+# missing class rather than a wrong file set.
+if [ -n "$JSOUP" ]; then
+  tm=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$')
+  CP="$JSOUP" run TestMainKt main $tm \
+    "$SRC/data/Doc.kt" "$SRC/data/ReplacementRules.kt" \
+    "$SRC/player/AudioCache.kt" "$SRC/player/AudioFiles.kt" "$SRC/player/CachedAudio.kt" \
+    "$SRC/player/ClipSession.kt" "$SRC/player/ClipFetcher.kt" "$SRC/player/Position.kt" \
+    "$SRC/player/PlaybackPlan.kt" "$SRC/player/SleepTimer.kt" "$SRC/player/Resume.kt" \
+    "$SRC/player/VoicePick.kt" "$SRC/player/WordHighlight.kt" "$SRC/player/WordTimings.kt" \
+    "$SRC/player/Utterance.kt" "$SRC/player/ProviderPolicy.kt" "$SRC/player/ProxyClient.kt" \
+    "$SRC/player/ProxyThrottle.kt" "$SRC/player/HttpTransport.kt" "$SRC/player/SpeechEngine.kt" \
+    tests/Known.kt tests/TestMain.kt
+else
+  echo "main: SKIPPED, jsoup jar not found in ~/.gradle"; fails=$((fails+1))
+fi
+
 run ChapterFlowCheckKt chapterflow \
   "$SRC/data/Doc.kt" "$SRC/extract/PageFlow.kt" "$SRC/extract/Paragraphs.kt" \
   "$SRC/extract/Text.kt" "$SRC/extract/Chaptering.kt" "$SRC/extract/ArabicFix.kt" \
@@ -80,8 +103,11 @@ echo
 if [ "$fails" -eq 0 ]; then echo "ALL SUITES PASS"; else echo "$fails SUITE(S) FAILED"; fi
 
 # Not runnable here yet, and why:
-#   SessionCheck  - pulls data/Store (SharedPreferences) and player/AudioCache, AudioFiles (MediaPlayer)
-#   TestMain      - pulls data/Store and player/AudioCache plus the Tesseract engine
+# Nothing is left unrun. TestMain needed only its exact file set, the jsoup jar from the Gradle cache
+# and the two pure splits (ReplacementRules, ImportException); it never needed the Tesseract engine.
+# SessionCheck needs none of the audio classes: it walks import -> paragraphs -> plan -> sleep -> resume,
+# so the file set above is the whole of what it uses. It only looked unbuildable because a broad file set
+# dragged the audio classes in.
 # ImportCheck runs now: the replacement rules and ImportException were split out of their Android
 # files, and jsoup comes from the Gradle cache. That is the shape of the work left for the other two.
 # To bring them in, split the Android-facing halves behind small interfaces so the pure part compiles

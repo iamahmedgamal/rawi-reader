@@ -1,6 +1,6 @@
 import com.iamahmedgamal.reader.player.Bookmark
 import com.iamahmedgamal.reader.player.BookmarkCodec
-import com.iamahmedgamal.reader.data.Replacements
+import com.iamahmedgamal.reader.data.ReplacementRules
 import com.iamahmedgamal.reader.extract.ChapterPages
 import com.iamahmedgamal.reader.extract.Json
 import com.iamahmedgamal.reader.extract.LangSplit
@@ -169,7 +169,7 @@ fun main() {
     ck("number words", NumberWords.apply("عندي 3 كتب").contains("ثلاثة"), NumberWords.apply("عندي 3 كتب"))
     ck("egyptian numbers", NumberWords.apply("عندي 2 كتب", egyNumbers = true).contains("اتنين"))
     val rules = listOf(Regex("\\bمحمد\\b") to "مَحَمَّد")
-    ck("replacements pure", Replacements.applyRules(rules, "محمد هنا") == "مَحَمَّد هنا")
+    ck("replacements pure", ReplacementRules.apply(rules, "محمد هنا") == "مَحَمَّد هنا")
     ck("spoken pipeline", SpokenText.finalize("جملة 5", rules, null, dialect = com.iamahmedgamal.reader.extract.PronDict.Dialect.MSA, egyNumbers = false).contains("خمسة"))
     val runs = LangSplit.runs("hello مرحبا")
     ck("lang split", runs.map { it.lang }.contains(LangSplit.Lang.AR), "$runs")
