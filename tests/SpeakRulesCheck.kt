@@ -53,6 +53,12 @@ fun main() {
     ck("mutation guard: next never skips a sentence inside a chapter",
         (0..8).all { SpeakRules.nextBlock(it, 10, 0, 1) == BlockStep.Sentence(it + 1) })
 
+    // the end of a chapter
+    ck("a middle chapter keeps playing", SpeakRules.chapterEnd(true, false) == SpeakRules.ChapterEnd.ADVANCE_PLAY)
+    ck("a timer stops it at the seam", SpeakRules.chapterEnd(true, true) == SpeakRules.ChapterEnd.ADVANCE_PAUSE)
+    ck("the last chapter is the book ending", SpeakRules.chapterEnd(false, false) == SpeakRules.ChapterEnd.FINISH)
+    ck("a stop request does not turn the end into a seam", SpeakRules.chapterEnd(false, true) == SpeakRules.ChapterEnd.FINISH)
+
     println(if (failed == 0) "ALL PASS" else "$failed FAILED")
     if (failed > 0) kotlin.system.exitProcess(1)
 }

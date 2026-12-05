@@ -23,6 +23,11 @@ fun main() {
     z.restoreDeadline(0L)
     ck("a zero deadline restores as no timer at all", z.active.not())
 
+    // the deadline the reader screen shows
+    ck("end of chapter has no clock time", t.deadlineFor(true, 0, 1_000) == -1L)
+    ck("no timer means no deadline", t.deadlineFor(false, 0, 1_000) == 0L)
+    ck("a minutes timer shows its moment", t.deadlineFor(false, 60_000, 1_000) == 61_000L)
+
     println(if (failed == 0) "ALL PASS" else "FAILED $failed")
     if (failed != 0) kotlin.system.exitProcess(1)
 }

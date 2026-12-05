@@ -35,6 +35,17 @@ class SleepTimer {
     /** Time left on a minutes timer; 0 for off or end-of-chapter. */
     fun remainingMs(now: Long): Long = if (endsAt > 0L) (endsAt - now).coerceAtLeast(0L) else 0L
 
+    /**
+     * The deadline the screen shows: -1 while the timer is end-of-chapter (there is no clock time to show),
+     * 0 when there is no timer, and the wall-clock moment otherwise. Kept here so the state the reader
+     * screen reads is arithmetic with a test, not a one-line expression inside the service.
+     */
+    fun deadlineFor(endOfChapter: Boolean, remainingMs: Long, now: Long): Long = when {
+        endOfChapter -> -1L
+        remainingMs <= 0L -> 0L
+        else -> now + remainingMs
+    }
+
     /** True when a minutes timer has run out. Clears itself, so it fires once. */
     fun expired(now: Long): Boolean {
         if (endsAt > 0L && now >= endsAt) { endsAt = 0L; return true }

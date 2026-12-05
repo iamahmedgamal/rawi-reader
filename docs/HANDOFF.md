@@ -1334,3 +1334,13 @@ bare slashed fractions in a right-to-left shade, and bidi is free to draw `3/12`
 First slice of the reading-service seam: the service had no JVM coverage at all; the rule that was hidden inside
 `notification()` now has a home and a suite. Next slices in the same shape: `publishState`'s timer field, and the
 `advanceChapter` order.
+
+## 00:26 — two more seams out of the reading service
+
+`SleepTimer.deadlineFor(endOfChapter, remainingMs, now)` is the field the reader screen reads: -1 while the
+timer is end-of-chapter, 0 when there is none, the moment otherwise. `SpeakRules.chapterEnd(hasNext,
+stopBeforeNext)` is the end of a chapter: `FINISH` for the last chapter (never rewind, never stop silently),
+`ADVANCE_PAUSE` when the timer asked to stop at the seam, `ADVANCE_PLAY` otherwise. `advanceChapter` is now that
+decision and two branches instead of three nested ifs, and it only asks the timer when there is a next chapter,
+so the end of a book cannot clear a timer that has nothing to do there. Three checks in `sleeptimer`, four in
+`speakrules`.

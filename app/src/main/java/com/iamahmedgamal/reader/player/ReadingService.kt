@@ -667,22 +667,28 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private fun advanceChapter() {
         val d = doc ?: return
-        if (chIdx + 1 < d.chapters.size) {
-            val stop = sleep.shouldStopBefore(chIdx + 1, System.currentTimeMillis())
-            loadChapter(chIdx + 1, 0)
-            // the end-of-chapter timer has done its job: leave it in the saved state and the next launch
-            // would restore a timer he already used and stop him again at the next chapter
-            seam = getString(R.string.chapter_seam, chIdx + 1)
-            if (stop) { store.timerEndChapter = -1; pauseNow() } else if (playing) speakCurrent()
-        }
-        else {
-            // the last chapter ending is the book ending. Rewinding to chapter 0 here used to erase the
-            // place he got to, and it was the only thing that happened: no word, no mark. Stop where he
-            // is, keep the place, and mark the book finished so the library can offer to start again.
-            store.setFinished(d.id, true)
-            seam = getString(R.string.chapter_seam_end)
-            if (playing) speakCurrent() else pauseNow()
-            publish()
+        val hasNext = chIdx + 1 < d.chapters.size
+        // the timer is only asked when there is a next chapter to stop before: at the end of the book it has
+        // nothing to do, and asking would clear a minutes timer that is already spent
+        val stop = hasNext && sleep.shouldStopBefore(chIdx + 1, System.currentTimeMillis())
+        when (com.iamahmedgamal.reader.player.SpeakRules.chapterEnd(hasNext, stop)) {
+            com.iamahmedgamal.reader.player.SpeakRules.ChapterEnd.FINISH -> {
+                // the last chapter ending is the book ending. Rewinding to chapter 0 here used to erase the
+                // place he got to, and it was the only thing that happened: no word, no mark. Stop where he
+                // is, keep the place, and mark the book finished so the library can offer to start again.
+                store.setFinished(d.id, true)
+                seam = getString(R.string.chapter_seam_end)
+                if (playing) speakCurrent() else pauseNow()
+                publish()
+            }
+            com.iamahmedgamal.reader.player.SpeakRules.ChapterEnd.ADVANCE_PAUSE,
+            com.iamahmedgamal.reader.player.SpeakRules.ChapterEnd.ADVANCE_PLAY -> {
+                loadChapter(chIdx + 1, 0)
+                // the end-of-chapter timer has done its job: leave it in the saved state and the next launch
+                // would restore a timer he already used and stop him again at the next chapter
+                seam = getString(R.string.chapter_seam, chIdx + 1)
+                if (stop) { store.timerEndChapter = -1; pauseNow() } else if (playing) speakCurrent()
+            }
         }
     }
 
@@ -778,7 +784,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             chapterTitle = d?.chapters?.getOrNull(chIdx)?.title.orEmpty(),
             chapterTitles = d?.chapters?.map { it.title } ?: emptyList(),
             sentIdx = sIdx, sentCount = sentences.size, sentence = sentences.getOrNull(sIdx).orEmpty(),
-            playing = playing, timerEndsAt = if (sleep.endOfChapter) -1L else System.currentTimeMillis().let { n -> sleep.remainingMs(n).let { r -> if (r > 0) n + r else 0L } }, rate = rate,
+            playing = playing, timerEndsAt = System.currentTimeMillis().let { n ->
+                sleep.deadlineFor(sleep.endOfChapter, sleep.remainingMs(n), n)
+            }, rate = rate,
             voiceMissing = Reader.state.value.voiceMissing,
             voiceWrongLocale = Reader.state.value.voiceWrongLocale,
             voiceName = readableVoiceName(),

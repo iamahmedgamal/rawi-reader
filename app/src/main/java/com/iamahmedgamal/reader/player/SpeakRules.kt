@@ -59,4 +59,20 @@ object SpeakRules {
         chapterIndex > 0 -> BlockStep.Chapter(chapterIndex - 1)
         else -> BlockStep.Stay
     }
+
+    /** What the end of a chapter means for playback. */
+    enum class ChapterEnd { ADVANCE_PLAY, ADVANCE_PAUSE, FINISH }
+
+    /**
+     * The decision at the end of a chapter, which used to be three branches inside the service.
+     *
+     * The last chapter ending is the book ending: it must never rewind to the start, because that erases the
+     * place he got to, and it must say something rather than silently stopping. A chapter in the middle
+     * advances, and whether it keeps playing is the sleep timer's answer, not the reader's guess.
+     */
+    fun chapterEnd(hasNext: Boolean, stopBeforeNext: Boolean): ChapterEnd = when {
+        !hasNext -> ChapterEnd.FINISH
+        stopBeforeNext -> ChapterEnd.ADVANCE_PAUSE
+        else -> ChapterEnd.ADVANCE_PLAY
+    }
 }
