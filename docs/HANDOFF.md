@@ -1129,3 +1129,36 @@ one-second check for a values-string escape. No push may start a workflow: `scre
 - Update: `update_downloading` exists; a failed download needs one sentence and one retry action.
 - Progress wording while preparing: «بنجهّز الصفحة» / «بنجهّز الصوت» above the two bars that currently carry
   no words (`LibraryScreen.kt:86`, `:230`, `MainActivity.kt:442`).
+
+## 2026-12-05 22:28 - frames are local now, and the failure states are in
+
+**The camera works without GitHub.** Roborazzi runs on this box after all, if it is given one test at a
+time:
+
+```
+git apply docs/harness/build-changes.patch
+cp docs/harness/ScreenShots.kt.txt app/src/test/java/com/iamahmedgamal/reader/ScreenShots.kt
+JAVA_HOME=/tmp/dl/jdk-17.0.21.1+2 ANDROID_HOME=/tmp/dl/sdk /tmp/dl/gradle-8.10.2/bin/gradle --no-daemon \
+  -Dorg.gradle.workers.max=1 -Dorg.gradle.jvmargs="-Xmx1100m -XX:MaxMetaspaceSize=256m" \
+  :app:testReleaseUnitTest --tests "com.iamahmedgamal.reader.ScreenShots.libraryWithBooks" -Pscreens=true
+```
+
+One test per invocation, about 40 s each. All seven in one invocation is killed at exit 137 (OOM) after three
+frames, and the daemon variant dies too. Revert the two harness files before committing anything else
+(`git checkout app/build.gradle.kts app/src/main/AndroidManifest.xml && rm -rf app/src/test`).
+
+**What the frames caught, twice, and both were real:** the clamp/OCR note rendered only on the resume card,
+so most books would never have shown it; and on a shelf cell it was clipped to one line mid-word, losing the
+page number and the question. Both fixed in `42f5788` - the note is the cell's state line now, two lines when
+there is a note, one when there is not.
+
+**The page-read failure.** One unreadable page used to take the whole import down: the per-page call was
+inside the same try as the document load. Now the page call has its own catch, records the page in
+`Store.ocrNote`, leaves `ocrNext` at that page so the existing continue action resumes there, and the shelf
+says «القراءة وقفت عند الصفحة ٤٢. تكمل من هنا؟». Not verified: that a real OCR failure lands there - the catch
+is around the call and I could not make a real page fail on this box.
+
+**Still owed:** the update-failure sentence; the library batch (real covers instead of swatches, quieter add
+button, Latin digits, time left on the resume card, the dark card lift, empty-state copy and app name); the
+picker batch (comma names, only voices that can read the open book, preview reads the book's first line, «كل
+الأصوات»). And the review file for Codex is delivered; its verdicts are not in yet.
