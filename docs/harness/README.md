@@ -30,12 +30,31 @@ row, with no frame and no test-results file written, including a run filtered to
 run where the tests are skipped by an assumption. The cost is in Robolectric's own setup (loading the
 `android-all-instrumented` jar for API 34) on 2 GB, not in the render.
 
-## What to try next
+## What works now (2026-12-06)
 
-1. Give the test JVM its own memory budget and check where the time goes:
-   `-Dorg.gradle.jvmargs="-Xmx1500m"` plus `forkEvery 1` and `maxParallelForks 1`, and run a single test
-   with `--info` so the log shows whether it is the jar load or the first Compose frame.
-2. Try `@Config(sdk = [31])` (a smaller android-all jar) and `@GraphicsMode(LEGACY)`; the native graphics
-   path is the expensive one.
-3. If the JVM path stays out of reach, the frame has to come from a machine with more memory or from a
-   device. It should not come from a drawing: a mock labelled as a capture is worse than no capture.
+The JVM path does work on this box, one test per Gradle invocation:
+
+```
+gradle --no-daemon -Dorg.gradle.workers.max=1 \
+  -Dorg.gradle.jvmargs="-Xmx1100m -XX:MaxMetaspaceSize=256m" \
+  :app:testReleaseUnitTest --tests "com.iamahmedgamal.reader.ScreenShots.<test>" -Pscreens=true
+```
+
+About 36 seconds a frame, at `@Config(sdk = [31])` and `@GraphicsMode(NATIVE)`. The frames land in
+`app/build/screenshots/`.
+
+**Run one test per invocation.** All seven in one invocation dies with exit 137 (out of memory) after three
+frames, and the Gradle output only says the test task failed. This is not a broken build: it is the memory
+budget, and the next agent should not spend an hour on it.
+
+Two things the harness cannot do, both found by printing numbers next to the picture rather than by reading
+the code:
+
+- `android.graphics.pdf.PdfRenderer` does not work under Robolectric: it returns nothing, so `Covers.render`
+  gives `made=null`. A frame that needs a real page image has to be given one (`pdftoppm` on the same PDF is
+  what the covers frame used, and the frame then proves the display path, not the renderer).
+- `Bitmap.getPixels` needs `stride >= width`, and a wrong stride throws inside whatever `runCatching` wraps it,
+  so the failure looks like "no cover" rather than a crash. Print the numbers.
+
+**Revert the harness before a commit:** `git checkout app/build.gradle.kts app/src/main/AndroidManifest.xml &&
+rm -rf app/src/test`.
