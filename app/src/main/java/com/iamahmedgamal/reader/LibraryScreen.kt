@@ -28,6 +28,7 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -112,7 +113,9 @@ fun LibraryScreen(
                 onDropScan = { onDropScan(r) }, showDrop = scanBytesOf(r.id) > 80L * 1024 * 1024)
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Button({ addOpen = true }, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) {
+            // On a shelf that already has books, adding one is not the thing he came to do: it keeps the
+            // same size and the same words, without the filled button that competes with the books.
+            TextButton({ addOpen = true }, Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp)) {
                 Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.lib_add), maxLines = 1)
             }
@@ -228,7 +231,11 @@ private fun Cover(r: LibRow, modifier: Modifier) {
 /** The book he is in the middle of: named, with the one button that puts him back where he stopped. */
 @Composable
 private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit) {
-    Card(Modifier.fillMaxWidth().padding(16.dp)) {
+    // On a dark surface a card with no lift disappears into the background, so it sits one step higher
+    // there. The elevation is the only difference: same shape, same contents, same action.
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    Card(Modifier.fillMaxWidth().padding(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (dark) 4.dp else 1.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.lib_last_read), fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -276,7 +283,9 @@ private fun RowSupport(r: LibRow) {
         LibraryView.Status.SCANNING -> R.string.lib_status_scanning
     }))
     Column {
-        Text(bits.joinToString(" · "), fontSize = 15.sp)
+        // what the file is and where he got to is support, not the point: secondary ink, so the title and
+        // the note are the two things that read first
+        Text(bits.joinToString(" · "), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         r.note?.let {
             Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

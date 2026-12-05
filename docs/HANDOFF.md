@@ -1230,3 +1230,23 @@ cover and the numbers match `pdftoppm`'s (243 for a title page with ink, 255 for
 the drawn one is the honest fallback), `IMAGE_WITH_TITLE` from 216 to 250 (title page: page shows, title band
 over it), `IMAGE` below that. Frame: «حكايات مصرية» shows a real page with the band, «مقدمة ابن خلدون» falls
 back to its drawn cover instead of a white rectangle.
+
+## 22:46 — the three small library items
+
+1. On a populated shelf, adding a book is a text button with the same words and the same 48 dp target, not a
+   filled bar competing with the covers.
+2. The top card lifts one step in dark (`CardDefaults.cardElevation` 4 dp when the surface luminance is under
+   0.5, 1 dp otherwise); same shape, same contents, same action.
+3. The card's support line («PDF · فصل ٣ · بدأته») is secondary ink, so the title and the note read first.
+
+Frames: dark `library-books-dark` shows the lift and the quiet add. Note the harness rows carry literal
+Arabic-Indic strings, so a harness frame cannot prove the Latin-digit change; that one is proven by
+`LocaleChoice.wrap` and needs a device or a real build to see.
+
+**Time left on the card — design decided by main, not built.** Show it only once there is a measured pace:
+words left at the pace measured on that book, nothing until roughly five minutes of real listening, and the
+string says it is an estimate. Plumbing needed: `ReadingService.save()` is the one place a sentence is
+finished, so it should add that sentence's words and the wall time it took to `Store.addListening(id, words,
+seconds)`, and `Library` gets `minutesLeft(wordsLeft, wordsSpoken, secondsListened): Int?` returning null
+under the five-minute floor. Both are pure and testable; do them in a run that starts with more time than the
+end of a window.
