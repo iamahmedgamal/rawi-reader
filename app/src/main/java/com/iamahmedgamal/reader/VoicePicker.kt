@@ -72,25 +72,24 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
 
     // the list body is a pure composable so the harness can render it; this is the engine and the store
     // around it, and the only thing it decides is which voice a row stands for
-    val rows = remember(voices, query, lang, favs, chosen) {
-        shown.map { v ->
-            VoiceRow(
-                name = v.name,
-                label = readableLabel(v.locale.toLanguageTag(), v.locale.displayName),
-                detail = com.iamahmedgamal.reader.player.VoiceLabel.detail(
-                    v.features,
-                    stringResource(R.string.voice_male),
-                    stringResource(R.string.voice_female)),
-                quality = v.quality,
-                foreign = com.iamahmedgamal.reader.player.VoiceLabel.kind(v.locale.toLanguageTag()) ==
-                    com.iamahmedgamal.reader.player.VoiceLabel.Kind.OTHER,
-                fav = v.name in favs,
-                chosen = chosen == v.name,
-            )
-        }
+    // built in composition, not in remember: the labels come from stringResource, which is a composable
+    // call and has no business inside a remember calculation
+    val rows = shown.map { v ->
+        VoiceRow(
+            name = v.name,
+            label = readableLabel(v.locale.toLanguageTag(), v.locale.displayName),
+            detail = com.iamahmedgamal.reader.player.VoiceLabel.detail(
+                v.features,
+                stringResource(R.string.voice_male),
+                stringResource(R.string.voice_female)),
+            quality = v.quality,
+            foreign = com.iamahmedgamal.reader.player.VoiceLabel.kind(v.locale.toLanguageTag()) ==
+                com.iamahmedgamal.reader.player.VoiceLabel.Kind.OTHER,
+            fav = v.name in favs,
+            chosen = chosen == v.name,
+        )
     }
     val sampleText = stringResource(R.string.voice_sample_text)
-    val byName = remember(shown) { shown.associateBy { it.name } }
 
     AlertDialog(
         onDismissRequest = dismiss,
@@ -120,7 +119,7 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                         ctx, com.iamahmedgamal.reader.player.Reader.ACTION_VOICE)
                     dismiss()
                 },
-                onPreview = { name -> byName[name]?.let { preview(engine, it, sampleText) } },
+                onPreview = { name -> rows.firstOrNull { it.name == name }?.let { preview(engine, it, sampleText) } },
                 onOpenTts = { runCatching { ctx.startActivity(Intent("com.android.settings.TTS_SETTINGS")) } },
                 modifier = Modifier.heightIn(max = 520.dp),
             )
