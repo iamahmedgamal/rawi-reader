@@ -20,6 +20,17 @@ object Library {
         else -> Action.START
     }
 
+    /**
+     * Which books get a cover rendered this launch.
+     *
+     * Only books with a scan and no cover, never one that already failed: a scan that cannot be rendered
+     * would otherwise be retried on every launch for ever, four attempts at a time, and the shelf would
+     * spend that work to arrive at the same drawn cover.
+     */
+    fun coversToRender(ids: List<String>, hasScan: (String) -> Boolean, hasCover: (String) -> Boolean,
+                       failed: (String) -> Boolean, limit: Int): List<String> =
+        ids.filter { hasScan(it) && !hasCover(it) && !failed(it) }.take(limit)
+
     /** How much listening a book needs before its pace is a measurement rather than a guess. */
     const val PACE_FLOOR_MS = 5 * 60 * 1000L
 

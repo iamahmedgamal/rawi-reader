@@ -282,10 +282,17 @@ class MainActivity : ComponentActivity() {
                         docs.map { it.id },
                         hasScan = { store.sourcePdf(it).isFile },
                         hasCover = { store.coverOf(it) != null },
+                        failed = { store.coverFailed(it) },
                     )
                     if (todo.isEmpty()) return@LaunchedEffect
                     withContext(Dispatchers.IO) {
-                        todo.forEach { Covers.render(store.sourcePdf(it), store.coverFile(it)) }
+                        todo.forEach { id ->
+                            // a scan that will not render is remembered as such: retrying it on every
+                            // launch would spend the same work to reach the same drawn cover
+                            if (Covers.render(store.sourcePdf(id), store.coverFile(id)) == null) {
+                                store.markCoverFailed(id)
+                            }
+                        }
                     }
                     coverTick++
                 }

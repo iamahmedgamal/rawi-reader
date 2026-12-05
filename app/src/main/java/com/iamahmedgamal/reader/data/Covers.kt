@@ -23,7 +23,8 @@ object Covers {
 
     /** The books that have a scan and no cover yet, in shelf order, capped at [limit]. */
     fun missing(ids: List<String>, hasScan: (String) -> Boolean, hasCover: (String) -> Boolean,
-                limit: Int = PER_LAUNCH): List<String> = ids.filter { hasScan(it) && !hasCover(it) }.take(limit)
+                failed: (String) -> Boolean = { false }, limit: Int = PER_LAUNCH): List<String> =
+        Library.coversToRender(ids, hasScan, hasCover, failed, limit)
 
     /**
      * How much paper a page is, 0..255, from a coarse sample of its pixels.

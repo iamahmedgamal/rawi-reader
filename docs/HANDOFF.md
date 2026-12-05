@@ -1312,3 +1312,14 @@ settle: `app_name` says «القارئ», the copy says «راوي». Strings ar
 `Library.resumeChar(savedChar, moved)` and one line in `ReadingService`: the saved character offset is restored
 only when the place did not move. Before this, a book whose chapter the OCR had replaced restored the offset
 into a different sentence, so a resume skipped words he had never heard. Four checks in `libview`.
+
+## 00:18 — a scan that will not render is not retried for ever
+
+`Library.coversToRender(ids, hasScan, hasCover, failed, limit)` decides which books get a cover this launch;
+`Store.coverFailed` / `markCoverFailed` remember a scan whose render returned nothing, so a corrupt PDF is
+attempted once and then left to its drawn cover instead of costing four attempts on every launch. Three checks
+in `libview`.
+
+Also recorded from Ahmed, 00:17, standing: no GitHub build at all, ever, until native is finished and reviewed
+twenty times; the one GitHub build is the last one; the Play AAB is made after that, from a native build without
+«بيتك», «أسرتك» and health. Every build here is local and no push has fired a workflow (runs still 65).

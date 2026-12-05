@@ -46,6 +46,16 @@ fun main() {
     ck("a moved sentence drops the offset", Library.resumeChar(140, Library.Moved.SENTENCE) == 0)
     ck("a negative offset is not a position", Library.resumeChar(-5, Library.Moved.NO) == 0)
 
+    // which books get a cover rendered: a scan, no cover, and not one that already failed
+    val ids = listOf("a", "b", "c", "d")
+    val scans = setOf("a", "b", "c")
+    val covers = setOf("b")
+    val failedCovers = setOf("c")
+    val todo = Library.coversToRender(ids, { it in scans }, { it in covers }, { it in failedCovers }, 4)
+    ck("only a book with a scan and no cover", todo == listOf("a"))
+    ck("a scan that failed is not retried", "c" !in todo)
+    ck("the limit is respected", Library.coversToRender(ids, { true }, { false }, { false }, 2).size == 2)
+
     println(if (failed == 0) "ALL PASS" else "FAILED $failed")
     if (failed != 0) kotlin.system.exitProcess(1)
 }

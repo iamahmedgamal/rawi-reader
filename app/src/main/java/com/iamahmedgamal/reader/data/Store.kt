@@ -45,6 +45,10 @@ class Store(private val ctx: Context) {
     /** Where a book's cover lives: the app's own files, not the cache, so it survives a storage squeeze. */
     fun coverFile(id: String) = File(ctx.filesDir, "covers").also { it.mkdirs() }.let { File(it, "$id.jpg") }
 
+    /** A scan that could not be rendered into a cover: not retried on every launch, and no reason given. */
+    fun coverFailed(id: String): Boolean = prefs.getBoolean("cf_$id", false)
+    fun markCoverFailed(id: String) { prefs.edit().putBoolean("cf_$id", true).apply() }
+
     /** The cover to show for this book, or null while it has none and the drawn one stands in. */
     fun coverOf(id: String): String? = coverFile(id).takeIf { it.isFile }?.absolutePath
 
@@ -219,7 +223,7 @@ class Store(private val ctx: Context) {
     fun delete(id: String) {
         File(dir, "$id.json").delete(); File(dir, "$id.meta").delete(); coverFile(id).delete()
         prefs.edit().remove("p_$id").remove("ocr_$id").remove("o_$id").remove("f_$id").remove("sw_$id")
-            .remove("lw_$id").remove("lm_$id").apply()
+            .remove("lw_$id").remove("lm_$id").remove("cf_$id").apply()
         sourcePdf(id).delete()
     }
 
