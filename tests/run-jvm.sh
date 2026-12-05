@@ -60,6 +60,9 @@ run UiCheckKt ui \
 run BidiCheckKt bidi \
   "$SRC/ui/Titles.kt" "$SRC/ui/LangTag.kt" tests/BidiCheck.kt
 
+run PiperCheckKt piper \
+  "$SRC/player/PiperModel.kt" tests/PiperCheck.kt
+
 if [ -n "$JSOUP" ]; then
   p1=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$')
   CP="$JSOUP" run PhaseOneCheckKt phaseone $p1 \
