@@ -989,3 +989,41 @@ Fixed in the commit after it. The lesson joins the earlier one: the suites compi
 touches resources is only proved by a real build, which on this box means the runner. A fast local check
 exists and is now the habit: `/tmp/dl/sdk/build-tools/35.0.0/aapt2 compile app/src/main/res/values/strings.xml -o /tmp/v.zip`
 (and the same for `values-ar`) catches exactly this class of failure in under a second.
+
+## 2026-12-05 20:32 - Codex's verdict on the silent-states review, and two facts read out of the code
+
+Main routed the review to Codex. The verdict, in its own order, and this is what gets built next:
+1. **The resume clamp first.** Keep the old place, offer the nearest valid one, one line with the reason in
+   the same message. Codex's wording: «مكانك اتغيّر لأن الملف اتحدّث، رجعناك لأول الفصل».
+2. **Page-read failure and update failure.** One sentence plus one action that resumes from the failed page.
+   Codex's wording: «بنجهّز الصفحة»، «بنجهّز الصوت»، «القراءة وقفت عند الصفحة ٤٢. تكمّل من هنا؟».
+3. **The chapter seam**, spoken at a chapter boundary and at the last chapter.
+4. **Motion only in three places**: the progress line, the play control, and the word highlight if one
+   exists. Everything else stays instant. The lock-screen player stays the biggest sign of life.
+Loading states (1) and the rest of the failure copy are taken; the RTL pass is still unread.
+
+### What `advanceChapter` actually does at the last chapter - read, not guessed
+
+`ReadingService.kt:633`:
+```
+if (chIdx + 1 < d.chapters.size) { ...loadChapter(chIdx + 1, 0)... }
+else { pauseNow(); loadChapter(0, 0) }
+```
+So finishing the last chapter **pauses and rewinds the book to chapter 0, sentence 0**, and that is what gets
+saved. A person who reaches the end of a book finds it open at the beginning next time, with no word said
+about it. That is not a missing feature, it is the end of the book silently erasing the end of the book. The
+fix belongs with the chapter seam: say the end, and keep the saved position where the person stopped.
+
+### The clamp, exactly
+
+`data/Library.kt:24-28`: the chapter is coerced into range, and if the chapter had to move the sentence goes
+to 0; otherwise the sentence is coerced into that chapter's count. Nothing tells the caller it fired, so the
+caller cannot say anything. The fix is to return whether it moved and from where, and let the library row say
+it once.
+
+### The toolchain is gone with the workspace reset
+
+The box reset twice at 20:16 and 20:30; `/tmp/dl` (JDK 17, SDK 35, Gradle 8.10.2) went with it, so this run
+cannot compile or run a suite locally. Until it is fetched again, the runner's harness job is the only
+compile - which is also the only thing that catches a values-string escape. Rebuild it before starting the
+Codex work, or the first mistake costs a six-minute cycle.
