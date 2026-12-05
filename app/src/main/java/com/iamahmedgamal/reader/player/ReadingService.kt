@@ -138,6 +138,26 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         packageManager.getPackageInfo(VoicePick.GOOGLE_ENGINE, 0) != null
     }.getOrDefault(false)
 
+    /**
+     * Puts the chosen voice on the engine. The saved voice outlives the app, so this has to run on
+     * every init: 0.1.4 only picked a voice when the pref was empty, which meant every restart after
+     * the first read with whatever the engine defaults to instead of the Arabic voice he chose.
+     * A saved voice the phone no longer has falls back to the best Arabic one it does have.
+     */
+    private fun applyVoice(remember: Boolean = false) {
+        runCatching {
+            val enginePkg = if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else tts?.defaultEngine.orEmpty()
+            val candidates = tts?.voices?.map { VoicePick.Candidate(enginePkg, it.name, it.locale.toLanguageTag()) }.orEmpty()
+            val name = VoicePick.best(candidates, store.voice) ?: return
+            tts?.voices?.firstOrNull { it.name == name }?.let { v -> tts?.voice = v }
+            if (remember) store.voice = name
+        }
+    }
+
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.iamahmedgamal.reader.ui.LocaleChoice.wrap(newBase))
+    }
+
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) return
         tts?.setAudioAttributes(
@@ -145,16 +165,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
         )
         tts?.setSpeechRate(rate)
-        if (store.voice == null) runCatching {
-            // a fresh install must not read with whatever the engine defaults to: pick the best Arabic
-            // voice the phone actually has (Google's first), and remember it
-            val enginePkg = if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else tts?.defaultEngine.orEmpty()
-            val candidates = tts?.voices?.map { VoicePick.Candidate(enginePkg, it.name, it.locale.toLanguageTag()) }.orEmpty()
-            VoicePick.best(candidates, null)?.let { name ->
-                tts?.voices?.firstOrNull { it.name == name }?.let { v -> tts?.voice = v }
-                store.voice = name
-            }
-        }
+        applyVoice(remember = store.voice == null)
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String) { main.post { onUtteranceStart(id) } }
             override fun onDone(id: String) { main.post { onUtteranceDone(id) } }
@@ -180,6 +191,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             Reader.ACTION_CHAPTER -> goChapter(intent.getIntExtra("idx", 0))
             Reader.ACTION_RATE -> setRate(intent.getFloatExtra("rate", 1f))
             Reader.ACTION_TIMER -> setTimer(intent.getIntExtra("min", 0))
+            Reader.ACTION_VOICE -> applyVoice()
             Reader.ACTION_STOP -> stopAll()
         }
         return START_STICKY

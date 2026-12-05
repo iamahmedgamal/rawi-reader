@@ -57,6 +57,9 @@ run() { # run <suite class> <label> <files...>
 run UiCheckKt ui \
   "$SRC/PagePane.kt" tests/UiCheck.kt
 
+run BidiCheckKt bidi \
+  "$SRC/ui/Titles.kt" "$SRC/ui/LangTag.kt" tests/BidiCheck.kt
+
 if [ -n "$JSOUP" ]; then
   p1=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$')
   CP="$JSOUP" run PhaseOneCheckKt phaseone $p1 \
@@ -113,7 +116,7 @@ fi
 
 run PageCheckKt pagecheck \
   "$SRC/pager/PageLayout.kt" "$SRC/extract/PageAlign.kt" "$SRC/extract/Text.kt" \
-  "$SRC/data/Doc.kt" "$SRC/extract/Json.kt" "$SRC/player/WordHighlight.kt" "$SRC/player/WordTimings.kt" tests/PageCheck.kt
+  "$SRC/data/Doc.kt" "$SRC/extract/Json.kt" "$SRC/extract/PageTrim.kt" "$SRC/player/WordHighlight.kt" "$SRC/player/WordTimings.kt" tests/PageCheck.kt
 
 run ChapterFlowCheckKt chapterflow \
   "$SRC/data/Doc.kt" "$SRC/extract/PageFlow.kt" "$SRC/extract/Paragraphs.kt" \

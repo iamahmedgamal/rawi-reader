@@ -92,9 +92,13 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                     items(shown, key = { it.name }) { v ->
                         val fav = v.name in favs
                         ListItem(
-                            headlineContent = { Text(v.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            headlineContent = {
+                                Text(v.locale.displayName + "  " + stringResource(R.string.voice_quality, v.quality),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            },
                             supportingContent = {
-                                Text(v.locale.displayName + "  " + stringResource(R.string.voice_quality, v.quality))
+                                Text(v.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelSmall)
                             },
                             leadingContent = {
                                 IconButton({
@@ -110,8 +114,11 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                                 containerColor = if (chosen == v.name) MaterialTheme.colorScheme.primaryContainer
                                 else androidx.compose.ui.graphics.Color.Transparent),
                             modifier = Modifier.clickable {
-                                runCatching { engine?.setLanguage(v.locale) }
-                                store.voice = v.name; chosen = v.name; dismiss()
+                                // the temporary engine here never spoke a word; the service owns playback,
+                                // so tell it to pick the new voice up instead of setting a language on a throwaway
+                                store.voice = v.name; chosen = v.name
+                                com.iamahmedgamal.reader.player.Reader.send(ctx, com.iamahmedgamal.reader.player.Reader.ACTION_VOICE)
+                                dismiss()
                             }
                         )
                         HorizontalDivider()

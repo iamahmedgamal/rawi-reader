@@ -119,4 +119,9 @@
     <string name="tools_ocr">OCR عربي</string>
     <string name="tools_ocr_image">امسح صورة</string>
     <string name="tools_ocr_pdf">امسح PDF (أول ٢٠ صفحة)</string>
+    <string name="lang_toggle">تغيير اللغة</string>
+    <string name="lang_title">لغة التطبيق</string>
+    <string name="lang_ar">العربية</string>
+    <string name="lang_en">الإنجليزية</string>
+    <string name="lang_device">حسب لغة الهاتف</string>
 </resources>

@@ -365,3 +365,29 @@ PageView renders a PDF page with PdfRenderer and draws word rectangles from the 
 (PageAlign.Word / PageBoxes), and MainActivity shows it above the sentence text. The change is
 arrangement, not new dependencies: no new library and no added APK size. The open question is EPUB
 and Word, which have no page image and would need our own pagination.
+
+## 2026-12-05 11:22 - defect batch for 0.1.5
+
+Built, not published: /downloads/rawi-0.1.5.apk, versionCode 5, 24,853,149 bytes, signed with the one
+key app/keys/test.jks (cert SHA-256 5b8dd237...ef6056, the same as 0.1.2-0.1.4).
+
+Why 0.1.4 would not install over yesterday's build: not the key. Yesterday's APK (/downloads/rawi-4-arm64.apk,
+Dec 4 13:51) is versionCode 4 / 0.1.4 and today's 0.1.4 was also versionCode 4, so Android refused the
+upgrade. tools/build-apk.sh now refuses any versionCode that has already shipped and always signs with
+the one keystore. Build with: ANDROID_HOME=/tmp/dl/sdk ./tools/build-apk.sh <versionCode>
+
+In this build:
+- voice: ReadingService.applyVoice() runs on every onInit, not only when the pref was empty (0.1.4
+  applied the saved voice once and then let the engine default win). ACTION_VOICE re-applies it when the
+  picker changes it, and the picker no longer sets a language on its throwaway engine.
+- language: no stored choice follows the phone (Arabic phone -> Arabic, else English); settings dialog
+  row offers phone / Arabic / English, stored in prefs "ui"/"ui_lang", applied by LocaleChoice.wrap in
+  attachBaseContext of MainActivity, ToolsActivity and ReadingService. ui/Titles.kt + ui/LangTag.kt are
+  pure and covered by tests/BidiCheck.kt (16 checks).
+- paste text pill: three buttons shared one Row with no weights, so the third was squeezed to a sliver
+  and wrapped one letter per line; it now has its own full-width row and every label is maxLines = 1.
+- title bidi: the title is a file name ("k-أيام-مع-الباشا") laid out inside an RTL paragraph, so its
+  parts were reordered; Titles.display isolates it (U+2068 ... U+2069) at the two places it is drawn.
+
+Not in this build: Piper wiring (model not chosen by Ahmed yet), folio rule, text-layer PDF boxes,
+the visual redesign (separate pass with Dot).

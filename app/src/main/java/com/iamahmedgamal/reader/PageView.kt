@@ -13,14 +13,22 @@ import android.view.View
 import java.io.File
 
 /**
- * The page surface: draws one PDF page and paints the boxes of the sentence being read.
+ * The page surface: draws one PDF page and paints the box of the word being read.
  *
  * Plain Android View on purpose (no Compose, no extra dependency): the reader UI hosts it with
  * AndroidView. Rendering is cached one page at a time and released when the page changes, which is
  * what keeps a 300-page book from holding hundreds of bitmaps.
  *
- * Boxes come from extract/PageBoxes (stored at import) and are scaled from PDF page pixels to the
- * drawn bitmap, so highlighting works at any width. A page with no boxes still renders.
+ * Two things the page owes the reader, both learned from his own scans:
+ *  - it fills the reading area. The page keeps its aspect and takes the largest size that fits, so on
+ *    a phone it fills the height and takes the width it needs. Filling the width instead letterboxed
+ *    it into the middle of the screen.
+ *  - the scan's own white border is trimmed off. A scanned page carries a wide paper margin around
+ *    the ink; left in, it is what actually steals the screen. The boxes are moved by the same crop,
+ *    so the marker stays on the word.
+ *
+ * Boxes come from extract/PageBoxes, in PDF page points, whether they were recognised (OCR) or read
+ * from a text layer, so both draw the same way. A page with no boxes still renders.
  */
 class PageView(context: Context) : View(context) {
 
@@ -30,6 +38,15 @@ class PageView(context: Context) : View(context) {
     private var pageIndex = -1
     private var openFile: File? = null
     private val rects = ArrayList<RectF>()
+
+    /** Width and height of the drawn page in PDF points, after the border trim. */
+    private var pageW = 0f
+    private var pageH = 0f
+
+    /** Where the trim started, in PDF points: boxes are relative to the full page. */
+    private var cropX = 0f
+    private var cropY = 0f
+
     private val highlight = Paint().apply {
         color = Color.argb(70, 255, 196, 0)
         style = Paint.Style.FILL
@@ -59,6 +76,7 @@ class PageView(context: Context) : View(context) {
         runCatching { pdf?.close() }; pdf = null
         pageIndex = -1
         openFile = null
+        pageW = 0f; pageH = 0f; cropX = 0f; cropY = 0f
         rects.clear()
     }
 
@@ -75,16 +93,24 @@ class PageView(context: Context) : View(context) {
                 val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 bmp.eraseColor(Color.WHITE)
                 p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                val scale = w.toFloat() / p.width
+                val ink = inkBounds(bmp)
+                val shown = if (ink != null) Bitmap.createBitmap(bmp, ink[0], ink[1], ink[2] - ink[0], ink[3] - ink[1]) else bmp
+                if (shown !== bmp) bmp.recycle()
                 bitmap?.recycle()
-                bitmap = bmp
+                bitmap = shown
                 pageIndex = index
+                pageW = shown.width / scale
+                pageH = shown.height / scale
+                cropX = (ink?.get(0) ?: 0) / scale
+                cropY = (ink?.get(1) ?: 0) / scale
                 requestLayout()
                 invalidate()
             }
         }
     }
 
-    /** Boxes in PDF page pixels (as stored at import); scaled to the drawn bitmap when drawn. */
+    /** Boxes in PDF page points (as stored at import), moved by the trim and scaled to the drawn page. */
     fun setHighlight(boxes: List<Rect>) {
         rects.clear()
         for (b in boxes) rects.add(RectF(b))
@@ -108,10 +134,11 @@ class PageView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val bmp = bitmap ?: return
         canvas.drawBitmap(bmp, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), null)
-        val sx = width.toFloat() / bmp.width
-        val sy = height.toFloat() / bmp.height
+        if (pageW <= 0f || pageH <= 0f) return
+        val sx = width / pageW
+        val sy = height / pageH
         for (r in rects) {
-            val scaled = RectF(r.left * sx, r.top * sy, r.right * sx, r.bottom * sy)
+            val scaled = RectF((r.left - cropX) * sx, (r.top - cropY) * sy, (r.right - cropX) * sx, (r.bottom - cropY) * sy)
             canvas.drawRect(scaled, highlight)
             canvas.drawRect(scaled, edge)
         }
@@ -120,5 +147,27 @@ class PageView(context: Context) : View(context) {
     override fun onDetachedFromWindow() {
         close()
         super.onDetachedFromWindow()
+    }
+
+    companion object {
+        /** Paper brightness below this counts as ink for the border trim. */
+        private const val INK_LEVEL = 235
+
+        /** Kept around the ink so ascenders and descenders are never clipped. */
+        private const val PAD = 6
+
+        /** The ink's bounding box in bitmap pixels, or null when the page should be left alone. */
+        fun inkBounds(bmp: Bitmap): IntArray? {
+            val w = bmp.width
+            val h = bmp.height
+            if (w < 8 || h < 8) return null
+            val row = IntArray(w)
+            return com.iamahmedgamal.reader.extract.PageTrim.bounds(w, h) { x, y ->
+                if (x == 0) bmp.getPixels(row, 0, w, 0, y, w, 1)
+                val c = row[x]
+                ((((c shr 16) and 0xFF) * 77 + ((c shr 8) and 0xFF) * 150 + (c and 0xFF) * 29) shr 8) <
+                    com.iamahmedgamal.reader.extract.PageTrim.INK_LEVEL
+            }
+        }
     }
 }

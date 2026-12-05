@@ -1,4 +1,5 @@
 import com.iamahmedgamal.reader.extract.PageAlign
+import com.iamahmedgamal.reader.extract.PageTrim
 import com.iamahmedgamal.reader.pager.PageLayout
 import com.iamahmedgamal.reader.player.WordHighlight
 
@@ -37,6 +38,15 @@ fun main() {
     ck("marker paints the held box", WordHighlight.pick(sentence, words, 1).map { it.text } == listOf("واحد"))
     ck("marker uses its own box when it has one", WordHighlight.pick(sentence, words, 2).map { it.text } == listOf("ثلاثة"))
     ck("nothing to hold before the first box", WordHighlight.hold("أ ب", listOf(PageAlign.Word("ب", 5, 0, 15, 20)), 0) == 0)
+
+    // ---- the border trim: a scan's paper margin is what steals the screen
+    val inkGrid = { x: Int, y: Int -> x in 20..79 && y in 30..129 }
+    val b = PageTrim.bounds(100, 160, inkGrid)
+    ck("trim finds the ink box", b != null && b[0] <= 20 && b[1] <= 30 && b[2] >= 79 && b[3] >= 129, b?.joinToString() ?: "null")
+    ck("trim keeps a pad and stays inside the page", b != null && b[0] >= 0 && b[3] <= 159)
+    ck("blank page is not trimmed", PageTrim.bounds(100, 160) { _, _ -> false } == null)
+    ck("a speck is not a border", PageTrim.bounds(100, 160) { x, y -> x == 50 && y == 80 } == null)
+    ck("an already tight page is left alone", PageTrim.bounds(100, 160) { _, _ -> true } == null)
 
     println(if (bad == 0) "ALL PASS" else "$bad FAILED")
     if (bad > 0) kotlin.system.exitProcess(1)

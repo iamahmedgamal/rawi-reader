@@ -50,6 +50,10 @@ class MainActivity : ComponentActivity() {
     private var update by mutableStateOf<com.iamahmedgamal.reader.data.Updater.Info?>(null)
     private var updateProgress by mutableStateOf(-1)
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.iamahmedgamal.reader.ui.LocaleChoice.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -210,6 +214,8 @@ class MainActivity : ComponentActivity() {
         Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.library)) },
             actions = {
                 IconButton({ startActivity(Intent(this@MainActivity, com.iamahmedgamal.reader.tools.ToolsActivity::class.java)) }) { Icon(Icons.Default.Build, stringResource(R.string.tools_title)) }
+                IconButton({ dialog = "lang" }) {
+                    Icon(Icons.Default.Translate, stringResource(R.string.lang_toggle)) }
                 IconButton({ themeMode = (themeMode + 1) % 4; store.theme = themeMode }) { Icon(Icons.Default.DarkMode, stringResource(R.string.theme)) }
                 IconButton({ rep = com.iamahmedgamal.reader.data.Replacements.load(this@MainActivity) }) { Icon(Icons.Default.Edit, stringResource(R.string.replacements_title)) }
             }) }) { pad ->
@@ -219,13 +225,18 @@ class MainActivity : ComponentActivity() {
                     Text(stringResource(R.string.ocr_notice, maxOf(1, ((ocr.total - ocr.done) * 3 + 59) / 60)), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelSmall)
                 }
                 if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(R.string.importing), Modifier.padding(16.dp)) }
-                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton({ dialog = "link" }) { Icon(Icons.Default.Link, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.paste_link)) }
+                // three buttons in one row were squeezed until the third wrapped one letter per line;
+                // the paste-text pill gets its own full-width row and every label stays on one line
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton({ dialog = "link" }, Modifier.weight(1f)) {
+                        Icon(Icons.Default.Link, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.paste_link), maxLines = 1) }
                     FilledTonalButton({ picker.launch(arrayOf("application/pdf", "application/epub+zip",
-                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain")) }) {
-                        Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.pick_file)) }
-                    FilledTonalButton({ dialog = "text" }) {
-                        Icon(Icons.Default.ContentPaste, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.paste_text)) }
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain")) }, Modifier.weight(1f)) {
+                        Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.pick_file), maxLines = 1) }
+                }
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
+                    FilledTonalButton({ dialog = "text" }, Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.ContentPaste, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.paste_text), maxLines = 1) }
                 }
                 if (docs.isEmpty()) Text(stringResource(R.string.empty), Modifier.padding(24.dp), textAlign = TextAlign.Center)
                 LazyColumn {
@@ -234,7 +245,7 @@ class MainActivity : ComponentActivity() {
                         val scan = remember(d.id, docs) { store.scanBytes(d.id) }
                         Column {
                             ListItem(
-                                headlineContent = { Text(d.title, maxLines = 2) },
+                                headlineContent = { Text(com.iamahmedgamal.reader.ui.Titles.display(d.title), maxLines = 2) },
                                 supportingContent = {
                                     Column {
                                         // a count that cannot be derived yet is not shown at all: a wrong
@@ -270,7 +281,40 @@ class MainActivity : ComponentActivity() {
         when (dialog) {
             "link" -> InputDialog(stringResource(R.string.link_hint), false, { dialog = null }) { v, _ -> dialog = null; run(url_ = v.trim()) }
             "text" -> InputDialog(stringResource(R.string.text_hint), true, { dialog = null }) { v, t -> dialog = null; run(text_ = v, title = t) }
+            "lang" -> LangDialog(
+                current = com.iamahmedgamal.reader.ui.LocaleChoice.stored(this@MainActivity),
+                dismiss = { dialog = null }
+            ) { tag ->
+                com.iamahmedgamal.reader.ui.LocaleChoice.setChoice(this@MainActivity, tag)
+                dialog = null; recreate()
+            }
         }
+    }
+
+    /** The language setting: follow the phone, or pin Arabic or English. */
+    @Composable
+    fun LangDialog(current: String?, dismiss: () -> Unit, pick: (String?) -> Unit) {
+        val options = listOf(
+            null to R.string.lang_device,
+            com.iamahmedgamal.reader.ui.LangTag.AR to R.string.lang_ar,
+            com.iamahmedgamal.reader.ui.LangTag.EN to R.string.lang_en
+        )
+        AlertDialog(onDismissRequest = dismiss,
+            confirmButton = { TextButton(dismiss) { Text(stringResource(R.string.cancel)) } },
+            title = { Text(stringResource(R.string.lang_title)) },
+            text = {
+                Column {
+                    options.forEach { (tag, label) ->
+                        ListItem(
+                            headlineContent = { Text(stringResource(label)) },
+                            trailingContent = {
+                                RadioButton(selected = current == tag, onClick = { pick(tag) })
+                            },
+                            modifier = Modifier.clickable { pick(tag) }
+                        )
+                    }
+                }
+            })
     }
 
     @Composable
@@ -332,7 +376,7 @@ class MainActivity : ComponentActivity() {
         androidx.activity.compose.BackHandler { screen = "library"; docs = store.list() }
         Scaffold(topBar = {
             TopAppBar(
-                title = { Text(st.title, maxLines = 1) },
+                title = { Text(com.iamahmedgamal.reader.ui.Titles.display(st.title), maxLines = 1) },
                 navigationIcon = { IconButton({ screen = "library"; docs = store.list() }) { Icon(Icons.Default.ArrowBack, stringResource(R.string.back)) } },
                 actions = {
                     IconButton({ chapters = true }) { Icon(Icons.Default.List, stringResource(R.string.chapters)) }
