@@ -141,7 +141,7 @@ object ArabicG2P {
                 if (c.isNotEmpty() && u[2].hasShadda) sb.append(c)
                 if (c.isNotEmpty()) sb.append(geminate(c))
                 sb.append(u[2].shortVowel())
-                if (next in EMPHATIC && u.size > 3) sb.append('.')
+                if (next in EMPHATIC) sb.append('.')
                 i = 3
             } else {
                 if (u[1].hasSukun) { /* already emitted al */ } else sb.append('l')
@@ -202,7 +202,7 @@ object ArabicG2P {
             }
             if (v.isNotEmpty()) {
                 sb.append(v)
-                if (L in EMPHATIC && nxt != null) sb.append('.')
+                if (L in EMPHATIC) sb.append('.')
             } else if (i == 0 && cur.noMarks) sb.append('a')
             i++
         }
