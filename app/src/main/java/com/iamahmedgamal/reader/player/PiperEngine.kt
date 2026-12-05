@@ -136,7 +136,7 @@ class PiperEngine(private val base: File) : SpeechEngine {
          * Plays PCM through AudioTrack. The rate is the model's 22050 and nothing else: a wrong rate on
          * AudioTrack is silent, with no error to catch.
          */
-        fun play(pcm: ShortArray, rate: Int = PiperModel.SAMPLE_RATE, onDone: () -> Unit = {}) {
+        fun play(pcm: ShortArray, rate: Int = PiperModel.SAMPLE_RATE, startedAtMs: Long = 0L, onDone: () -> Unit = {}) {
             if (pcm.isEmpty()) { onDone(); return }
             val bytes = pcm.size * 2
             val track = AudioTrack.Builder()
@@ -160,6 +160,13 @@ class PiperEngine(private val base: File) : SpeechEngine {
             runCatching {
                 track.play()
                 track.write(pcm, 0, pcm.size)
+                // the one number nobody can estimate: service start to the first buffer actually out.
+                // One line in logcat, tag RawiPiper, so a single install answers it.
+                if (startedAtMs > 0L) android.util.Log.i(
+                    "RawiPiper",
+                    "firstPcmMs=" + (android.os.SystemClock.elapsedRealtime() - startedAtMs) +
+                        " samples=" + pcm.size + " rate=" + rate
+                )
                 track.stop()
             }.also {
                 runCatching { track.release() }

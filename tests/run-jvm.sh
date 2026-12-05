@@ -60,6 +60,14 @@ run UiCheckKt ui \
 run BidiCheckKt bidi \
   "$SRC/ui/Titles.kt" "$SRC/ui/LangTag.kt" tests/BidiCheck.kt
 
+run WordTimingCheckKt wordtiming \
+  "$SRC/player/WordTimings.kt" "$SRC/player/PiperModel.kt" "$SRC/voice/ArabicG2P.kt" \
+  "$SRC/extract/Json.kt" tests/WordTimingCheck.kt
+
+run SpeechRouteCheckKt route \
+  "$SRC/player/SpeechRoute.kt" "$SRC/extract/NumberWords.kt" "$SRC/extract/Text.kt" \
+  "$SRC/data/Doc.kt" tests/SpeechRouteCheck.kt
+
 run PiperCheckKt piper \
   "$SRC/player/PiperModel.kt" "$SRC/player/PhonemeIds.kt" "$SRC/player/PiperPhonemiser.kt" \
   "$SRC/voice/ArabicG2P.kt" tests/PiperCheck.kt

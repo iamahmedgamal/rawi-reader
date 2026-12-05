@@ -34,6 +34,53 @@ object WordTimings {
         return out.ifEmpty { null }
     }
 
+    /**
+     * Timings for audio that arrives without any: the rendered waveform and its text. Each word gets a
+     * share of the duration in proportion to its phoneme count, then each boundary is moved to the
+     * nearest real silence in the waveform. It is an estimate, and a highlight a little early or late
+     * is invisible to a listener, while a whole sentence lighting up at once is not.
+     */
+    fun estimate(text: String, pcm: ShortArray, rate: Int = PiperModel.SAMPLE_RATE): List<Word> {
+        val words = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty() || pcm.isEmpty() || rate <= 0) return emptyList()
+        val totalMs = (pcm.size.toLong() * 1000L / rate).toInt()
+        val weights = words.map { w ->
+            val ipa = runCatching { com.iamahmedgamal.reader.voice.ArabicG2P.phonemize(w) }.getOrDefault("")
+            if (ipa.isEmpty()) maxOf(1, w.length) else maxOf(1, ipa.length)
+        }
+        val sum = weights.sum().coerceAtLeast(1)
+        val out = ArrayList<Word>(words.size)
+        var acc = 0
+        for ((i, w) in words.withIndex()) {
+            val start = if (i == 0) 0 else out[i - 1].endMs
+            val share = weights[i].toLong() * totalMs / sum
+            acc = (start + share.toInt()).coerceAtMost(totalMs)
+            val end = if (i == words.lastIndex) totalMs else snapMs(pcm, rate, acc)
+            out.add(Word(w, start, maxOf(start, end)))
+        }
+        return out
+    }
+
+    /** The nearest stretch of quiet to [ms], searched within 60 ms; the estimate is kept if none is found. */
+    fun snapMs(pcm: ShortArray, rate: Int, ms: Int, windowMs: Int = 60): Int {
+        val perMs = rate / 1000.0
+        val centre = (ms * perMs).toInt()
+        val span = (windowMs * perMs).toInt()
+        val quiet = (Short.MAX_VALUE / 40) // about -48 dBFS: real silence between words, not a soft consonant
+        var best = -1
+        var bestDistance = Int.MAX_VALUE
+        var i = maxOf(1, centre - span)
+        val last = minOf(pcm.size - 1, centre + span)
+        while (i < last) {
+            if (kotlin.math.abs(pcm[i].toInt()) < quiet) {
+                val distance = kotlin.math.abs(i - centre)
+                if (distance < bestDistance) { bestDistance = distance; best = i }
+                i += (perMs * 4).toInt().coerceAtLeast(1) // walk past this quiet stretch
+            } else i++
+        }
+        return if (best < 0) ms else (best / perMs).toInt()
+    }
+
     /** Index of the word being spoken at [elapsedMs], or -1 before the first word starts. */
     fun indexAt(words: List<Word>, elapsedMs: Int): Int {
         if (words.isEmpty() || elapsedMs < words[0].startMs) return -1
