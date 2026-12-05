@@ -3,3 +3,7 @@ build/
 local.properties
 upload*.jks
 .idea/
+
+# the voice model is fetched, not committed (tools/fetch-model.sh)
+app/src/main/assets/piper/*.onnx
+app/src/main/assets/piper/*.onnx.json
