@@ -35,9 +35,10 @@ class TextPageView(context: Context) : View(context) {
         typeface = Typeface.create("serif", Typeface.NORMAL)
         textAlign = Paint.Align.CENTER
     }
-    private val mark = Paint().apply { color = Color.argb(70, 255, 196, 0); style = Paint.Style.FILL }
-    private val edge = Paint().apply {
-        color = Color.argb(200, 200, 140, 0); style = Paint.Style.STROKE; strokeWidth = 3f
+    // A rule under the word, not a box over it: a filled block behind Arabic letters costs them their
+    // readability at small sizes and at large ones, and the word being spoken has to stay legible
+    private val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(215, 176, 96, 40); style = Paint.Style.FILL
     }
 
     fun show(p: PageLayout.Page?, totalPages: Int, boxes: List<Rect>, d: Float) {
@@ -64,11 +65,13 @@ class TextPageView(context: Context) : View(context) {
         for (l in p.lines) canvas.drawText(l.text, width - m, m + l.top + baseline, body)
         for (r in rects) {
             val box = RectF(r.left + m, r.top + m, r.right + m, r.bottom + m)
-            canvas.drawRect(box, mark)
-            canvas.drawRect(box, edge)
+            val h = 2.5f * density
+            canvas.drawRoundRect(RectF(box.left, box.bottom - h * 1.6f, box.right, box.bottom - h * 0.6f),
+                h / 2f, h / 2f, mark)
         }
-        val digits = p.number.toString().map { if (it in '0'..'9') '٠' + (it - '0') else it }.joinToString("")
-        canvas.drawText(digits, width / 2f, height - m * 0.55f, number)
+        // Latin digits, like every other number in the app: one digit system, and a page number is the
+        // number he would look for when he goes back to the paper book
+        canvas.drawText(p.number.toString(), width / 2f, height - m * 0.55f, number)
     }
 
     companion object {

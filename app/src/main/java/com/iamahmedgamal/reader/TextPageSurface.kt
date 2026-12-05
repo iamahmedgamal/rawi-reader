@@ -4,6 +4,7 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.text.TextPaint
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -33,8 +34,16 @@ fun TextPageSurface(text: String, sentence: String, word: Int, modifier: Modifie
         }
         return
     }
+    // The page is a page: its own paper, a hairline edge, and the number at the foot, so what he is
+    // looking at is the page of a book and not text floating on the app's background.
     val density = LocalDensity.current
-    BoxWithConstraints(modifier) {
+    androidx.compose.material3.Surface(
+        modifier,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .35f),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(3.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(2.dp)) {
         val margin = with(density) { TextPageView.MARGIN_DP.dp.toPx() }
         val column = (with(density) { maxWidth.toPx() } - margin * 2).coerceAtLeast(120f)
         val lineHeight = with(density) { TextPageView.LINE_DP.dp.toPx() }
@@ -59,5 +68,6 @@ fun TextPageSurface(text: String, sentence: String, word: Int, modifier: Modifie
             modifier = Modifier.fillMaxSize(),
             update = { v -> v.show(page, pages.size, listOfNotNull(box), density.density) },
         )
+    }
     }
 }

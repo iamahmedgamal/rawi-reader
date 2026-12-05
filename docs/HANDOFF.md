@@ -1361,3 +1361,14 @@ Two visual gaps the frame shows, both for main to rule on before I spend time on
 a page (no paper edge, no page number, and a short chapter leaves the bottom half of the surface empty), and the
 marker is a pale filled box rather than a marked word. Both are cosmetic next to the wiring, and both are the
 kind of thing that should be looked at before it is polished.
+
+## 00:34 — the page is dressed as a page
+
+One pass, as main asked, and nothing renamed or restructured: the wiring in `46ea434` is untouched. The surface
+is now a paper panel with a hairline edge, real margins and the page number at the foot (Latin digits — the view
+used to convert them to Arabic-Indic, which contradicted the one-digit-system rule). The marker is a soft rule
+under the word instead of a filled box, so the letters stay readable at any size. A short chapter ends where its
+text ends; nothing is stretched to fill the surface. Frame `reading-page`.
+
+Next: the audio-driven advance — timings where the cached-audio path has them, the character offset where it does
+not, and nothing that moves on a timer.
