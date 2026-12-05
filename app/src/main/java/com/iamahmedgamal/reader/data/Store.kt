@@ -45,9 +45,18 @@ class Store(private val ctx: Context) {
     fun list(): List<DocMeta> = (dir.listFiles { f -> f.extension == "meta" } ?: emptyArray()).mapNotNull {
         runCatching {
             val j = JSONObject(it.readText())
-            DocMeta(it.nameWithoutExtension, j.getString("title"), j.getInt("n"), j.getLong("at"))
+            val id = it.nameWithoutExtension
+            // a book still being read from a scan has its chapter list replaced as the OCR lands, so its
+            // count is read from the list itself, never from the number written at import time; a book
+            // that is finished cannot change, and its stored count was written from that same list
+            val n = if (ocrNext(id) != null) chapterCountInDoc(id) else j.getInt("n")
+            DocMeta(id, j.getString("title"), n, j.getLong("at"))
         }.getOrNull()
     }.sortedByDescending { it.createdAt }
+
+    /** The real chapter count of a book, straight from its document. 0 when it cannot be read. */
+    fun chapterCountInDoc(id: String): Int =
+        runCatching { JSONObject(File(dir, "$id.json").readText()).getJSONArray("chapters").length() }.getOrDefault(0)
 
     /** Word boxes for one page, written at import and read by the page view. */
     fun saveBoxes(id: String, page: Int, words: List<PageAlign.Word>) {

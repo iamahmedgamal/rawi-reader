@@ -173,6 +173,9 @@ class MainActivity : ComponentActivity() {
             dismissButton = { if (updateProgress < 0) TextButton({ update = null }) { Text(stringResource(R.string.update_later)) } }) }
         errorMsg?.let { m -> AlertDialog(onDismissRequest = { errorMsg = null }, confirmButton = { TextButton({ errorMsg = null }) { Text("OK") } }, text = { Text(m) }) }
         // one look at the list for a book whose scan is over 80 MB and has not been warned about yet
+        // the chapter count on a scanned book's row changes as the OCR replaces the placeholder blocks,
+        // so the list is re-read when the reading moves on instead of showing a stale total
+        LaunchedEffect(ocr.done) { if (ocr.docId != null) docs = store.list() }
         LaunchedEffect(docs) {
             if (bigScan == null) docs.firstOrNull {
                 val b = store.scanBytes(it.id)
@@ -233,7 +236,9 @@ class MainActivity : ComponentActivity() {
                                 headlineContent = { Text(d.title, maxLines = 2) },
                                 supportingContent = {
                                     Column {
-                                        Text(stringResource(R.string.chapter_of, p.chapter + 1, d.chapterCount))
+                                        // a count that cannot be derived yet is not shown at all: a wrong
+                                        // "chapter 1 of 81" is specific enough to be believed
+                                        if (d.chapterCount > 0) Text(stringResource(R.string.chapter_of, p.chapter + 1, d.chapterCount))
                                         // a scanned book keeps its PDF for the page view, so say what it costs
                                         if (scan > 0) Text(stringResource(R.string.scan_kept, com.iamahmedgamal.reader.data.Sizes.text(scan)),
                                             style = MaterialTheme.typography.labelSmall)
