@@ -53,6 +53,9 @@ run() { # run <suite class> <label> <files...>
 run UiCheckKt ui \
   "$SRC/PagePane.kt" tests/UiCheck.kt
 
+run SpeakRulesCheckKt speakrules \
+  "$SRC/player/SpeakRules.kt" "$SRC/player/Resume.kt" tests/SpeakRulesCheck.kt
+
 run ResumeCheckKt resume \
   "$SRC/player/Resume.kt" "$SRC/player/VoicePick.kt" tests/ResumeCheck.kt
 

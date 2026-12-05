@@ -314,7 +314,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private fun speakCurrent() {
         if (waitingForOcr) { publish(); main.removeCallbacks(ocrPoll); main.postDelayed(ocrPoll, 3000); return }
-        val s = sentences.getOrNull(sIdx) ?: run { advanceChapter(); return }
+        val s = when (val step = SpeakRules.step(sIdx, sentences.size)) {
+            SpeakStep.ChapterEnd -> { advanceChapter(); return }
+            is SpeakStep.Sentence -> sentences[step.index]
+        }
         val clip = cachedClipFor(sIdx)
         if (clip != null && playClip(clip)) return
         val source = ProviderPolicy.sourceFor(
@@ -335,7 +338,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         save(); publish()
         val full = com.iamahmedgamal.reader.data.Replacements.apply(this, s).let { spoken(it) }
         // resuming a paused sentence continues from the word he stopped in, not from its first letter
-        val from = if (curSentence == sIdx && lastChar > 0) Resume.startOf(full, lastChar) else 0
+        val from = SpeakRules.resumeOffset(full, curSentence == sIdx, lastChar)
         spokenText = full
         spokenFrom = from
         lastChar = 0
@@ -366,9 +369,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private fun onUtteranceDone(id: String) {
         val g = id.substringBefore(':').toIntOrNull() ?: return
-        if (g != gen || !playing) return
+        if (!SpeakRules.acceptDone(g, gen, playing)) return
         sIdx++
-        if (sIdx >= sentences.size) advanceChapter()
+        if (SpeakRules.afterDone(sIdx - 1, sentences.size) == SpeakStep.ChapterEnd) advanceChapter()
         else if (queuedIdx == sIdx) {
             // already playing: it was queued behind the last one
             spokenText = sentences.getOrNull(sIdx)?.let { sp -> spoken(com.iamahmedgamal.reader.data.Replacements.apply(this, sp)) }.orEmpty()
@@ -394,15 +397,21 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     /** Headset/lock-screen next/prev jump by sentence block of ~1 sentence; swipe actions move chapters. */
     private fun nextSentenceBlock() {
         val was = playing; interrupt()
-        if (sIdx + 1 < sentences.size) { sIdx++; save(); publish() }
-        else { doc?.let { if (chIdx + 1 < it.chapters.size) loadChapter(chIdx + 1, 0) } }
+        when (val step = SpeakRules.nextBlock(sIdx, sentences.size, chIdx, doc?.chapters?.size ?: 0)) {
+            is BlockStep.Sentence -> { sIdx = step.index; save(); publish() }
+            is BlockStep.Chapter -> loadChapter(step.index, 0)
+            BlockStep.Stay -> Unit
+        }
         if (was) speakCurrent()
     }
 
     private fun prevSentenceBlock() {
         val was = playing; interrupt()
-        if (sIdx > 0) { sIdx--; save(); publish() }
-        else if (chIdx > 0) { loadChapter(chIdx - 1, 0) }
+        when (val step = SpeakRules.prevBlock(sIdx, chIdx)) {
+            is BlockStep.Sentence -> { sIdx = step.index; save(); publish() }
+            is BlockStep.Chapter -> loadChapter(step.index, 0)
+            BlockStep.Stay -> Unit
+        }
         if (was) speakCurrent()
     }
 
