@@ -48,6 +48,15 @@ object Palette {
         surfaceContainerHighest = Color(0xFFE7DCCA),
         outline = Color(0xFF8A7A68),
         outlineVariant = Color(0xFFDCCFBB),
+        // the last slots that were still Material's: an error is a warm brick, not a cold red, and the
+        // scrim over a sheet is plain black rather than a tinted default
+        error = Color(0xFFA93B2A),
+        onError = Color(0xFFFFFFFF),
+        errorContainer = Color(0xFFF6DCD4),
+        onErrorContainer = Color(0xFF3E150E),
+        scrim = Color(0xFF000000),
+        surfaceBright = Color(0xFFFFFDF9),
+        surfaceDim = Color(0xFFE4DACC),
     )
 
     /** [amoled] is the black mode: the surfaces go to true black, everything else stays warm. */
@@ -84,6 +93,13 @@ object Palette {
             surfaceContainerHighest = Color(0xFF352C22),
             outline = Color(0xFF9A8C7A),
             outlineVariant = Color(0xFF4A4034),
+            error = Color(0xFFF0B4A8),
+            onError = Color(0xFF4A120A),
+            errorContainer = Color(0xFF6E2418),
+            onErrorContainer = Color(0xFFF6DCD4),
+            scrim = Color(0xFF000000),
+            surfaceBright = Color(0xFF3A322A),
+            surfaceDim = Color(0xFF14100D),
         )
     }
 }

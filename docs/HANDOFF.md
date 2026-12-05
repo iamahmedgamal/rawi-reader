@@ -906,3 +906,34 @@ neither is a guess: the images are the spec.
 
 Compile green (`:app:compileReleaseKotlin`), resume/ui/speakrules/copy green, copy-check 166 keys in both
 files.
+
+## 2026-12-05 19:49 - the palette in full, and the reading surface is the column
+
+**The palette.** `ui/Palette.kt` is now the only place the colours live, and it names every slot a surface,
+an outline, an inverse or an error can land on, in both themes, from the app's own warm family:
+`surfaceVariant`/`onSurfaceVariant`, `surfaceContainerLowest/Low/Container/High/Highest`,
+`outline`/`outlineVariant`, `surfaceTint`, the inverse pair, the secondary and tertiary sets, the error set,
+`scrim`, `surfaceBright`, `surfaceDim`. The theme used to set six slots and leave the rest at Material's
+defaults, which are lavender and a cool purple-grey; the only place it showed was the library's "last read"
+card, which is why it survived this long. The screenshot harness uses the same object, so a frame shows the
+palette the app actually ships. Dark keeps the AMOLED switch: true black surfaces in that mode.
+
+**The reading surface.** `SentenceColumn` replaces `TextPageSurface` for a book with no page image: the
+sentence being read sits in the top third, the two sentences before it are dimmed above it, and the word the
+voice is on is in the terracotta. The lower two thirds stay empty on purpose. A scanned book still shows its
+own page through `PageView`; the column is for text that has no page to show. The arithmetic of the window is
+`ui/ReadingWindow` (how many above, where the sentence sits, whitespace-insensitive matching), with nine
+checks in the ui suite - a sentence that is not in the list gives an empty window rather than the wrong
+paragraph above the voice.
+
+`TextPageSurface.kt` and `TextPageView` are now unused by the reader. They are left in place for the moment
+because `PagePane.kt` is still compiled by the ui suite; deleting them is a separate, small cleanup.
+
+## The screenshot harness, which is how anything visual gets checked from here
+
+`docs/harness/` holds the Roborazzi test and the build patches; `.github/workflows/screenshots.yml` applies
+them on a runner and uploads the PNGs as artifacts, one job per ref (`before-0.1.22` at 35a497d, `current` at
+the branch head). Each ref renders with the harness of its own palette, because 0.1.22 has no `Palette`
+object and its frames must show the colours that build shipped. Native graphics mode is required: the legacy
+path draws text as blocks. It cannot run on the build box (no KVM, 2 GB, Robolectric's setup alone does not
+finish), which is why it runs on a runner.

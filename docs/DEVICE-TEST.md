@@ -5,7 +5,7 @@ every reader feature below is compile-checked and logic-tested only. This page i
 closing that gap. Nine items, about fifteen minutes, and each one says exactly what "pass" looks like. Written against
 builds 0.1.12 to 0.1.15; the numbers in brackets name the build that added the thing being checked.
 
-## The pile-two sitting (five items, about five minutes)
+## The pile-two sitting (six items, about six minutes)
 
 What the redesign changed, once it is in a build. Same rule as everywhere on this page: each item says what
 "pass" looks like.
@@ -27,7 +27,12 @@ What the redesign changed, once it is in a build. Same rule as everywhere on thi
    with the current one marked. Choosing one changes the reading speed and closes the list. There is no row
    of eleven chips anywhere.
 
-5. **The progress line.** In the reader, look at the top.
+5. **The reading surface.** Open a book with no page image (an EPUB, or a PDF with real text).
+   Pass: the sentence being read sits in the top third with the two sentences before it dimmed above it, the
+   word being spoken is in the terracotta, and the lower part of the screen is empty. A scanned book still
+   shows its own page.
+
+6. **The progress line.** In the reader, look at the top.
    Pass: a thin line above the chapter title that fills from the right as the reading advances. It is not
    down by the play button any more.
 
