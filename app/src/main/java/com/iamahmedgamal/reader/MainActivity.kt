@@ -253,6 +253,7 @@ class MainActivity : ComponentActivity() {
                             scanDone = if (ocrNow.docId == d.id) ocrNow.done else 0,
                             scanTotal = if (ocrNow.docId == d.id) ocrNow.total else 0,
                             note = store.clampNote(d.id),
+                            finished = store.finished(d.id),
                         )
                     }
                 }

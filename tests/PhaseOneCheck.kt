@@ -62,6 +62,12 @@ fun main() {
             it.moved == Library.Moved.SENTENCE && it.progress == Progress(1, 3) })
     ck("clamp reason: an empty book says CHAPTER rather than pretending",
         Library.clampWithReason(Progress(2, 2), 0, counts).moved == Library.Moved.CHAPTER)
+    // the one button on a book, named case by case: a finished book offers a new start, not a rewind, and a
+    // book he never opened offers a start rather than a continuation he does not have
+    ck("action: a finished book offers a start over, even though it has a position",
+        Library.action(finished = true, started = true) == Library.Action.START_OVER)
+    ck("action: a started book continues", Library.action(finished = false, started = true) == Library.Action.CONTINUE)
+    ck("action: a book never opened starts", Library.action(finished = false, started = false) == Library.Action.START)
 
     println(if (bad == 0) "ALL PASS" else "$bad FAILED")
     if (bad > 0) kotlin.system.exitProcess(1)

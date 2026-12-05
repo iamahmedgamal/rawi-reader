@@ -145,6 +145,8 @@
     <string name="lib_last_read">آخر كتاب</string>
     <string name="clamp_moved_chapter">مكانك اتغير لأن الملف اتجدد، رجعناك لأول الفصل</string>
     <string name="clamp_moved_sentence">مكانك اتغير لأن الصفحة اتقصرت، رجعناك لأول جملة فيها</string>
+    <string name="lib_finished">خلصته</string>
+    <string name="lib_start_over">إعادة من البداية</string>
     <string name="lib_status_new">لم تبدأ</string>
     <string name="lib_status_reading">بدأته</string>
     <string name="lib_status_scanning">بيتجهز</string>

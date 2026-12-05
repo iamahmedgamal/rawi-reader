@@ -44,6 +44,8 @@ data class LibRow(
     val scanTotal: Int,
     /** One line about a place that had to move, shown once; null when nothing moved. */
     val note: String? = null,
+    /** He read it to the end. The position is kept, so the action offers a new start rather than a rewind. */
+    val finished: Boolean = false,
 )
 
 /**
@@ -123,6 +125,7 @@ private fun BookCell(r: LibRow, onOpen: () -> Unit, onDelete: () -> Unit, onDrop
 /** The state line under a cover: "لم تبدأ" for a book he has not opened, the position for one he has. */
 @Composable
 private fun cellState(r: LibRow): String = when {
+    r.finished -> stringResource(R.string.lib_finished)
     r.status == LibraryView.Status.SCANNING -> stringResource(R.string.lib_status_scanning)
     r.position.startsWith("p") -> stringResource(R.string.lib_page, r.position.drop(1).toIntOrNull() ?: 0)
     r.position.startsWith("c") -> stringResource(R.string.lib_chapter_pos, r.position.drop(1).toIntOrNull() ?: 0)
@@ -165,7 +168,13 @@ private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit) {
             }
             Button({ onOpen(r) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp))
-                Text(stringResource(if (r.status == LibraryView.Status.NEW) R.string.lib_start else R.string.lib_continue))
+                Text(stringResource(when (com.iamahmedgamal.reader.data.Library.action(
+                    finished = r.finished,
+                    started = r.status != LibraryView.Status.NEW)) {
+                    com.iamahmedgamal.reader.data.Library.Action.START_OVER -> R.string.lib_start_over
+                    com.iamahmedgamal.reader.data.Library.Action.START -> R.string.lib_start
+                    com.iamahmedgamal.reader.data.Library.Action.CONTINUE -> R.string.lib_continue
+                }))
             }
         }
     }

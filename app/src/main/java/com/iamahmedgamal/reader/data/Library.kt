@@ -11,6 +11,15 @@ object Library {
     /** The book to offer on the home screen: the last one opened, if it still exists. */
     fun continueReading(metas: List<DocMeta>, lastId: String?): DocMeta? = metas.firstOrNull { it.id == lastId }
 
+    /** What the one button on a book should do, which is a rule and not a colour: tested, not guessed. */
+    enum class Action { CONTINUE, START, START_OVER }
+
+    fun action(finished: Boolean, started: Boolean): Action = when {
+        finished -> Action.START_OVER
+        started -> Action.CONTINUE
+        else -> Action.START
+    }
+
     fun cleanFolder(name: String): String = name.trim().replace(Regex("\\s+"), " ").take(40)
 
     /** Folder name to its books, in [order] order; unfiled books come under "". */
