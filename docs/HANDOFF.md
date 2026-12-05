@@ -411,3 +411,29 @@ Blocked on the voice lane: ArabicG2P, as source or as a call contract. Do not wr
 Also owed from that lane: whether tashkeel and waqf run per sentence or per paragraph.
 
 0.1.5 stays unpublished at /downloads/rawi-0.1.5.apk (versionCode 5, 24,853,149 bytes).
+
+## 2026-12-05 11:38 - engine done, service wiring is the next change (not started)
+
+In the tree: PiperEngine (onnxruntime arm64, model's own ids, 22050 AudioTrack, states not silence),
+PiperPhonemiser, SpeechRoute (mixed runs), WordTimings.estimate, PiperInstall, the RawiPiper log line.
+0.1.6 built with the model in place: 102,673,386 bytes. Engine NOT yet used by the reading path:
+ReadingService still holds speechEngine = null, so 0.1.6 reads with the phone's voice.
+
+How to wire it, from reading speakCurrent() (ReadingService.kt:327):
+1. In speakCurrent(), after the cached-clip check and before `val engine = tts ?: return`, try the
+   on-device path for the sentence: same replacements (Replacements.apply -> spoken()), same resume
+   offset (SpeakRules.resumeOffset), render, then play.
+2. When it plays, it must do what the system path does on start: set spokenText, spokenFrom, lastChar=0,
+   curSentence=sIdx, wordIdx=-1, save(), publish(), and call onUtteranceDone("$gen:$sIdx") when the
+   track finishes, so sIdx advances and queueAhead behaves as it does now.
+3. THE TRAP, found before writing it: pauseNow()/stopAll() stop the engine with tts.stop(). An AudioTrack
+   created inside PiperEngine.play() cannot be stopped from outside, so pause would not stop the voice.
+   PiperEngine.play must hand the live AudioTrack back (or take an onTrack callback) and the service must
+   hold it in a field and stop/release it in pauseNow() and stopAll(). Without that, pause is broken.
+4. Pass the service-start timestamp into play(..., startedAtMs = ...) so the RawiPiper line answers
+   cold start on the first install.
+5. Word highlight: WordTimings.estimate(full.substring(from), pcm) gives the words; feed them where the
+   provider timings go. Not wired yet.
+
+Also owed: int8 model comparison for the voice lane (45 MB saved) once the voice question settles; do not
+switch models unasked.
