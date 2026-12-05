@@ -128,6 +128,7 @@
     <string name="lang_en">الإنجليزية</string>
     <string name="lang_device">حسب لغة الهاتف</string>
     <string name="voice_sample">اسمع نموذج</string>
+    <string name="voice_not_for_book">مش بيقرا الكتاب ده</string>
     <string name="voice_no_arabic_row">لا يقرأ العربية</string>
     <string name="voice_foreign_note">الأصوات غير العربية لا تنطق النص العربي، والبرنامج لا يستخدمها فيه.</string>
     <string name="voice_sample_text">هذه قطعة من كتاب بصوت عربي.</string>

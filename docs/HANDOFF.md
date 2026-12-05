@@ -1296,3 +1296,13 @@ nor the sort picks anything on its own — checked in `VoicePicker.kt`, no chang
 the open book should be behind it, but that chip exists so a phone with no Arabic voice can still be told what
 it has. Reading it as "hide voices that cannot read this book" removes the one path that tells him to install an
 Arabic voice, so I have left the filter alone until main says which of the two it means.
+
+## 00:07 — all voices stays the full list, marked not hidden
+
+Main's rule, built: `VoiceRow.readsBook` is false for a voice whose language is not the book's, and that row
+shows «مش بيقرا الكتاب ده» in place of the Arabic note. Nothing is filtered out of «كل الأصوات»; the install
+route stays where it was. Frame `voice-picker` shows the four rows with comma names and the marked English
+voice at the bottom.
+
+That closes the picker lane. The one thing left in the whole lane list is the app's name, which is Ahmed's to
+settle: `app_name` says «القارئ», the copy says «راوي». Strings are untouched until he answers, per main.

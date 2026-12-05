@@ -30,6 +30,8 @@ data class VoiceRow(
     val foreign: Boolean,
     val fav: Boolean,
     val chosen: Boolean,
+    /** Whether this voice can read the book that is open. A voice that cannot stays visible, and says so. */
+    val readsBook: Boolean = true,
 )
 
 /**
@@ -102,7 +104,8 @@ fun VoicePickerBody(
                         val bits = mutableListOf<String>()
                         if (v.detail.isNotBlank()) bits += v.detail
                         if (v.chosen) bits += stringResource(R.string.voice_in_use)
-                        if (v.foreign) bits += stringResource(R.string.voice_no_arabic_row)
+                        if (!v.readsBook) bits += stringResource(R.string.voice_not_for_book)
+                        else if (v.foreign) bits += stringResource(R.string.voice_no_arabic_row)
                         Text(bits.joinToString(" · "), maxLines = 2)
                     },
                     leadingContent = {

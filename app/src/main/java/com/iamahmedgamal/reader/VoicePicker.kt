@@ -84,6 +84,9 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                 stringResource(R.string.voice_female)),
             foreign = com.iamahmedgamal.reader.player.VoiceLabel.kind(v.locale.toLanguageTag()) ==
                 com.iamahmedgamal.reader.player.VoiceLabel.Kind.OTHER,
+            // The all-voices list stays the full list: a voice that cannot read the open book is marked,
+            // not hidden, because this is the one screen that tells a phone what it actually has
+            readsBook = v.locale.language.equals(com.iamahmedgamal.reader.ui.LocaleChoice.AR, true),
             fav = v.name in favs,
             chosen = chosen == v.name,
         )

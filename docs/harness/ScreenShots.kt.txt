@@ -143,10 +143,13 @@ class ScreenShots {
     @Test
     fun voicePicker() {
         val rows = listOf(
-            com.iamahmedgamal.reader.ui.VoiceRow("ar-eg-x-ism", "العربية (مصر)", "أنثى", false, true, true),
-            com.iamahmedgamal.reader.ui.VoiceRow("ar-sa-x-msa", "العربية (فصحى)", "ذكر", false, false, false),
-            com.iamahmedgamal.reader.ui.VoiceRow("ar-x-msa-local", "العربية (السعودية)", "ذكر", false, false, false),
-            com.iamahmedgamal.reader.ui.VoiceRow("en-us-x-sfg", "الإنجليزية (الولايات المتحدة)", "", true, false, false),
+            // comma names, as the picker now composes them from what each voice declares
+            com.iamahmedgamal.reader.ui.VoiceRow("ar-eg-x-ism", "العربية، مصر", "أنثى", false, true, true),
+            com.iamahmedgamal.reader.ui.VoiceRow("ar-sa-x-msa", "فصحى", "ذكر", false, false, false),
+            com.iamahmedgamal.reader.ui.VoiceRow("ar-x-msa-local", "العربية، السعودية", "ذكر", false, false, false),
+            // stays in the all-voices list, marked rather than hidden
+            com.iamahmedgamal.reader.ui.VoiceRow("en-us-x-sfg", "الإنجليزية، الولايات المتحدة", "", true, false, false,
+                readsBook = false),
         )
         compose.setContent {
             Frame(light) {

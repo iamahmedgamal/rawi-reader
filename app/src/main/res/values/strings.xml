@@ -128,6 +128,7 @@
     <string name="lang_en">English</string>
     <string name="lang_device">Same as the phone</string>
     <string name="voice_sample">Hear a sample</string>
+    <string name="voice_not_for_book">Can\'t read this book</string>
     <string name="voice_no_arabic_row">Cannot read Arabic</string>
     <string name="voice_foreign_note">Voices that are not Arabic cannot read Arabic text, and the reader will not use them for it.</string>
     <string name="voice_sample_text">This is a sample of the selected voice.</string>
