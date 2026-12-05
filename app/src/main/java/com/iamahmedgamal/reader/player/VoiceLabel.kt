@@ -19,6 +19,19 @@ object VoiceLabel {
 
     fun isFusha(tag: String): Boolean = kind(tag) == Kind.FUSHA
 
+    /**
+     * The label itself, with the words passed in so the picker and the reader screen say the same thing
+     * and no screen has to build its own version of the rule.
+     */
+    fun label(tag: String, localeDisplayName: String, fusha: String, regional: (String) -> String): String {
+        val region = regionOf(tag)
+        return when (kind(tag)) {
+            Kind.FUSHA -> fusha
+            Kind.REGIONAL -> if (region != null) regional(region) else localeDisplayName.ifBlank { tag }
+            Kind.OTHER -> localeDisplayName.ifBlank { tag }
+        }
+    }
+
     /** The country the voice declares, or null when it declares none (which is what Fusha voices do). */
     fun regionOf(tag: String): String? = tag.replace('_', '-').split('-')
         .getOrNull(1)?.uppercase()

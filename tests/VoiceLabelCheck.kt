@@ -22,6 +22,18 @@ fun main() {
     ck("an underscore tag is understood", VoiceLabel.kind("ar_EG") == VoiceLabel.Kind.REGIONAL)
     ck("case does not matter", VoiceLabel.kind("AR-eg") == VoiceLabel.Kind.REGIONAL)
     ck("isFusha agrees with kind", VoiceLabel.isFusha("ar") && VoiceLabel.isFusha("ar-EG").not())
+    // one label rule, used by the picker and by the reader screen
+    val fusha = "فصحى"
+    val regional = { code: String -> "عربية ($code)" }
+    ck("a Fusha voice is labelled Fusha", VoiceLabel.label("ar-XA", "Arabic", fusha, regional) == fusha)
+    ck("a regional voice names its country", VoiceLabel.label("ar-EG", "Arabic", fusha, regional) == "عربية (EG)")
+    ck("a non-Arabic voice keeps its own display name",
+        VoiceLabel.label("en-US", "English (United States)", fusha, regional) == "English (United States)")
+    ck("an empty display name falls back to the tag, not to nothing",
+        VoiceLabel.label("fr-FR", "", fusha, regional) == "fr-FR")
+    ck("the engine id never appears in a label for a known Arabic voice",
+        VoiceLabel.label("ar-xa-x-arc-local", "Arabic", fusha, regional).contains("x-arc").not())
+
     println(if (failed == 0) "ALL PASS" else "FAILED $failed")
     if (failed != 0) kotlin.system.exitProcess(1)
 }

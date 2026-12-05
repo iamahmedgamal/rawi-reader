@@ -149,17 +149,17 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
  */
 @Composable
 private fun readableLabel(tag: String, localeDisplayName: String): String {
-    val kind = com.iamahmedgamal.reader.player.VoiceLabel.kind(tag)
-    val country = com.iamahmedgamal.reader.player.VoiceLabel.regionOf(tag)
-        ?.let { java.util.Locale("", it).displayCountry }
-        ?.takeIf { it.isNotBlank() }
-    return when {
-        kind == com.iamahmedgamal.reader.player.VoiceLabel.Kind.FUSHA -> stringResource(R.string.voice_fusha_name)
-        kind == com.iamahmedgamal.reader.player.VoiceLabel.Kind.REGIONAL && country != null ->
-            stringResource(R.string.voice_regional_name, country)
-        localeDisplayName.isNotBlank() -> localeDisplayName
-        else -> tag
-    }
+    val fusha = stringResource(R.string.voice_fusha_name)
+    // the words are read here, where the resources are available, and handed to the shared rule
+    val region = com.iamahmedgamal.reader.player.VoiceLabel.regionOf(tag)
+    val regional = if (region == null) "" else stringResource(
+        R.string.voice_regional_name, java.util.Locale("", region).displayCountry.ifBlank { region })
+    return com.iamahmedgamal.reader.player.VoiceLabel.label(
+        tag = tag,
+        localeDisplayName = localeDisplayName,
+        fusha = fusha,
+        regional = { regional }
+    )
 }
 
 /** Says one short sentence in the voice being considered, on the picker's own throwaway engine. */

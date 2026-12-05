@@ -521,3 +521,23 @@ picked is not Arabic" is a different sentence from "there is no voice installed"
 
 Unverified without a phone: that a row lays out at phone width with a play button and a star, that the
 sample actually speaks, and what Google's engine reports for country on his phone. No pixels were seen.
+
+## 2026-12-05 12:55 - one label rule for both screens (0.1.12)
+
+Build: /downloads/rawi-0.1.12.apk, 24,869,533 bytes, versionCode 12.
+
+The reader screen still had its own idea of a voice name: `ReadingService` published `voiceName = store.voice`,
+which is the engine id, so the screen under the title could show `ar-xa-x-arc-local` while the picker showed
+"فصحى". Now both read the same rule. `VoiceLabel.label(tag, localeDisplayName, fusha, regional)` takes the
+words as arguments (the picker reads them from resources, the service from `getString`), so no screen can
+build a second version of the rule. `ReadingService.readableVoiceName()` reads the voice the engine actually
+has after `onInit`, not the stored setting: if the phone ignored the pick, the screen says what is really
+speaking. 16 checks in VoiceLabelCheck (5 new: regional label, fusha label, other-language label, label with
+no region, and the reader/picker agreement case).
+
+The rule is the same one 0.1.11 shipped: no declared country = فصحى, a country = عربية (<country>), anything
+not Arabic keeps its own name and its row says it cannot read Arabic. Nothing calls a voice natural or better.
+
+Unverified without a phone: row layout at phone width (star + play button), that the sample speaks, whether
+the reader screen's voice line truncates at long labels, and what country Google's engine reports.
+

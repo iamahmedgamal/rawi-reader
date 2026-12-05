@@ -162,6 +162,23 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    /**
+     * What the reader screen calls the voice: the same rule the picker uses, never the engine's id.
+     * Null means the system default is in use, which the screen says in its own words.
+     */
+    private fun readableVoiceName(): String? {
+        val v = runCatching { tts?.voice }.getOrNull() ?: return null
+        val tag = v.locale.toLanguageTag()
+        return com.iamahmedgamal.reader.player.VoiceLabel.label(
+            tag = tag,
+            localeDisplayName = v.locale.displayName,
+            fusha = getString(R.string.voice_fusha_name),
+            regional = { code ->
+                getString(R.string.voice_regional_name, java.util.Locale("", code).displayCountry.ifBlank { code })
+            }
+        )
+    }
+
     private fun googleTtsInstalled(): Boolean = runCatching {
         packageManager.getPackageInfo(VoicePick.GOOGLE_ENGINE, 0) != null
     }.getOrDefault(false)
@@ -554,7 +571,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             playing = playing, timerEndsAt = if (sleep.endOfChapter) -1L else System.currentTimeMillis().let { n -> sleep.remainingMs(n).let { r -> if (r > 0) n + r else 0L } }, rate = rate,
             voiceMissing = Reader.state.value.voiceMissing,
             voiceWrongLocale = Reader.state.value.voiceWrongLocale,
-            voiceName = store.voice,
+            voiceName = readableVoiceName(),
             // a chapter that is still being read from the scan has nothing to speak yet: say so instead of
             // looking stuck, and carry the page progress so the reader can show it
             preparing = waitingForOcr,
