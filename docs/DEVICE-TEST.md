@@ -128,6 +128,22 @@ Pass = nothing on screen looks frozen at any point, and the numbers agree with e
 
 Pass = the reading surface is always something to read, and the text still works after the scan is gone.
 
+## 9b. The marker on a page with a replacement in it (0.1.20)
+
+- Add a replacement (settings, the pencil icon) that rewrites a phrase into a different number of words, then
+  open a scanned page containing that phrase and play it.
+- Expect: on that sentence the marker covers the whole sentence rather than sitting on one word. On every
+  other sentence it still follows the word being read.
+
+Pass = the marker never sits on a word he is not hearing.
+
+## 9c. A high-resolution scanned page opens (0.1.21)
+
+- Open a 300 dpi A4 scan with the page view on, then swipe through ten pages.
+- Expect: no crash, no blank page, and the text still sharp enough to read.
+
+Pass = the app stays up on the heaviest page it is likely to meet.
+
 ## 10. The same actions under TalkBack, in Arabic
 
 - Turn TalkBack on with the phone in Arabic. Walk the library: every icon button must announce something
