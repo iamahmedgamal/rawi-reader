@@ -14,8 +14,19 @@ jobs:
   frames:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the before: the build Ahmed actually holds, which is the screen he asked to have redesigned
+          - name: before-0.1.22
+            ref: 35a497db5c7772ae2e8eee9dd4df20c89f383a4c
+          - name: current
+            ref: reconstruct/2026-12-04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -25,7 +36,7 @@ jobs:
           gradle-version: 8.10.2
       - name: Apply the harness
         run: |
-          git apply docs/harness/build-changes.patch
+          git apply --3way docs/harness/build-changes.patch || git apply docs/harness/build-changes.patch
           mkdir -p app/src/test/java/com/iamahmedgamal/reader
           cp docs/harness/ScreenShots.kt.txt app/src/test/java/com/iamahmedgamal/reader/ScreenShots.kt
           git status --short
@@ -41,6 +52,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots-${{ github.sha }}
+          name: screenshots-${{ matrix.name }}
           path: app/build/screenshots/**/*.png
           if-no-files-found: warn
