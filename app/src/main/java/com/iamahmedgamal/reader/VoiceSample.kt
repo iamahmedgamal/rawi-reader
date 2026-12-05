@@ -1,6 +1,6 @@
 package com.iamahmedgamal.reader
 
-import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +24,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.iamahmedgamal.reader.data.Store
+import com.iamahmedgamal.reader.player.TtsAdapter
+import com.iamahmedgamal.reader.player.TtsQueue
+import com.iamahmedgamal.reader.player.openAndroidTts
 
 /**
  * Hear the voice that is selected, without starting the book.
@@ -39,12 +42,12 @@ fun VoiceSampleButton(store: Store, modifier: Modifier = Modifier) {
     val sample = stringResource(R.string.voice_sample_text)
     var ready by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    val engine = remember { mutableStateOf<TextToSpeech?>(null) }
+    val engine = remember { mutableStateOf<TtsAdapter<Voice>?>(null) }
 
     DisposableEffect(Unit) {
-        val t = TextToSpeech(ctx) { status ->
-            ready = status == TextToSpeech.SUCCESS
-            failed = status != TextToSpeech.SUCCESS
+        val t = openAndroidTts(ctx) { success ->
+            ready = success
+            failed = !success
         }
         engine.value = t
         onDispose {
@@ -60,9 +63,9 @@ fun VoiceSampleButton(store: Store, modifier: Modifier = Modifier) {
             if (t == null || !ready) { failed = true; return@TextButton }
             runCatching {
                 // the voice he picked, when the engine still has it; otherwise the engine's own default
-                store.voice?.let { name -> t.voices?.firstOrNull { it.name == name }?.let { v -> t.voice = v } }
+                store.voice?.let { name -> t.voices?.firstOrNull { it.name == name }?.let { v -> t.selectVoice(v) } }
                 t.setLanguage(java.util.Locale("ar"))
-                t.speak(sample, TextToSpeech.QUEUE_FLUSH, null, "sample")
+                t.speak(sample, TtsQueue.FLUSH, "sample")
             }.onFailure { failed = true }
         }) {
             Icon(Icons.Default.VolumeUp, contentDescription = null, Modifier.size(18.dp))

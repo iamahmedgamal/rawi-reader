@@ -6,7 +6,7 @@ package com.iamahmedgamal.reader.player
  * actually being spoken instead of the whole sentence.
  *
  * Every collaborator is injected (player, speaker, timings loader), so the whole sequence is unit
- * tested with fakes. The service supplies MediaPlayer and TextToSpeech; the tests supply objects that
+ * tested with fakes. The service supplies MediaPlayer and the speech adapter; the tests supply objects that
  * report whatever position they are told to, including failure.
  */
 class ClipSession(

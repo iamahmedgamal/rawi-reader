@@ -215,7 +215,7 @@ object HtmlText {
         if (text.length >= 40) return text
 
         // no block elements: take the innermost divs that hold text
-        val leaves = body.select("div").filter { it.select("div, p").isEmpty() && it.text().isNotBlank() }
+        val leaves = body.select("div").asSequence().filter { it.select("div, p").isEmpty() && it.text().isNotBlank() }
         text = leaves.joinToString("\n") { it.text().trim() }.trim()
         if (text.length >= 40) return text
         return body.text().trim()

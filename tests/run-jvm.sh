@@ -33,7 +33,7 @@ else
   echo "copy: SKIPPED, no python3"
 fi
 
-JSOUP=$(find "${HOME}/.gradle" -name "jsoup-*.jar" 2>/dev/null | head -1)
+JSOUP=${JSOUP:-$(find "${HOME}/.gradle" -name "jsoup-*.jar" 2>/dev/null | head -1)}
 
 run() { # run <suite class> <label> <files...>
   local cls=$1 label=$2; shift 2
@@ -73,6 +73,13 @@ run VoiceLabelCheckKt voicelabel \
 run ArabicTextPrepCheckKt textprep \
   "$SRC/voice/ArabicTextPrep.kt" tests/ArabicTextPrepCheck.kt
 
+run TtsAdapterCheckKt ttsadapter \
+  "$SRC/player/TtsAdapter.kt" "$SRC/player/ClipFetcher.kt" "$SRC/player/HttpTransport.kt" \
+  "$SRC/player/ProxyClient.kt" "$SRC/player/AudioCache.kt" "$SRC/player/AudioFiles.kt" \
+  "$SRC/player/WordTimings.kt" "$SRC/player/PiperModel.kt" "$SRC/voice/ArabicG2P.kt" \
+  "$SRC/extract/Paragraphs.kt" "$SRC/extract/Text.kt" "$SRC/extract/Json.kt" \
+  "$SRC/data/Doc.kt" tests/TtsAdapterCheck.kt
+
 run VoiceGuardCheckKt voiceguard \
   "$SRC/player/VoiceGuard.kt" tests/VoiceGuardCheck.kt
 
@@ -90,7 +97,7 @@ run PiperCheckKt piper \
   "$SRC/voice/ArabicG2P.kt" tests/PiperCheck.kt
 
 if [ -n "$JSOUP" ]; then
-  p1=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$')
+  p1=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$|PdfWords\.kt$')
   CP="$JSOUP" run PhaseOneCheckKt phaseone $p1 \
     "$SRC/data/Doc.kt" "$SRC/data/Library.kt" "$SRC/data/ReplacementRules.kt" \
     "$SRC/player/Position.kt" "$SRC/player/SleepTimer.kt" "$SRC/player/PlaybackPlan.kt" \
@@ -119,7 +126,7 @@ run ChapteringCheckKt chaptering \
   "$SRC/extract/ChapterPages.kt" tests/ChapteringCheck.kt
 
 if [ -n "$JSOUP" ]; then
-  imp=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$')
+  imp=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$|PdfWords\.kt$')
   CP="$JSOUP" run ImportCheckKt import $imp "$SRC/data/Doc.kt" "$SRC/data/ReplacementRules.kt" tests/ImportCheck.kt
 else
   echo "import: SKIPPED, jsoup jar not found in ~/.gradle"; fails=$((fails+1))
@@ -129,7 +136,7 @@ fi
 # The list is explicit on purpose: a glob drags in Android files and the failure then looks like a
 # missing class rather than a wrong file set.
 if [ -n "$JSOUP" ]; then
-  tm=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$')
+  tm=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$|PdfWords\.kt$')
   CP="$JSOUP" run TestMainKt main $tm \
     "$SRC/data/Doc.kt" "$SRC/data/ReplacementRules.kt" \
     "$SRC/player/AudioCache.kt" "$SRC/player/AudioFiles.kt" "$SRC/player/CachedAudio.kt" \
@@ -138,6 +145,7 @@ if [ -n "$JSOUP" ]; then
     "$SRC/player/VoicePick.kt" "$SRC/player/WordHighlight.kt" "$SRC/player/WordTimings.kt" \
     "$SRC/player/Utterance.kt" "$SRC/player/ProviderPolicy.kt" "$SRC/player/ProxyClient.kt" \
     "$SRC/player/ProxyThrottle.kt" "$SRC/player/HttpTransport.kt" "$SRC/player/SpeechEngine.kt" \
+    "$SRC/player/PiperModel.kt" "$SRC/voice/ArabicG2P.kt" \
     tests/Known.kt tests/TestMain.kt
 else
   echo "main: SKIPPED, jsoup jar not found in ~/.gradle"; fails=$((fails+1))

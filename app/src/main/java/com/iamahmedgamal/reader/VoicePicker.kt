@@ -2,7 +2,6 @@ package com.iamahmedgamal.reader
 
 import android.content.Context
 import android.content.Intent
-import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,6 +19,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.iamahmedgamal.reader.data.Store
+import com.iamahmedgamal.reader.player.TtsAdapter
+import com.iamahmedgamal.reader.player.TtsQueue
+import com.iamahmedgamal.reader.player.openAndroidTts
 
 /**
  * Picks the system TTS voice. The engine's own voice list is the truth: names differ per phone and
@@ -30,7 +32,7 @@ import com.iamahmedgamal.reader.data.Store
  */
 @Composable
 fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
-    var engine by remember { mutableStateOf<TextToSpeech?>(null) }
+    var engine by remember { mutableStateOf<TtsAdapter<Voice>?>(null) }
     var ready by remember { mutableStateOf(false) }
     // an engine that never initialises must not leave the screen saying "loading" for ever: that is a
     // state a person reads as a hang, and it is the one place a raw engine string used to surface
@@ -42,9 +44,9 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
     var chosen by remember { mutableStateOf(store.voice) }
 
     DisposableEffect(Unit) {
-        val tts = TextToSpeech(ctx) { status ->
-            ready = status == TextToSpeech.SUCCESS
-            failed = status != TextToSpeech.SUCCESS
+        val tts = openAndroidTts(ctx) { success ->
+            ready = success
+            failed = !success
         }
         engine = tts
         onDispose {
@@ -185,11 +187,11 @@ private fun readableLabel(tag: String, localeDisplayName: String): String {
 }
 
 /** Says one short sentence in the voice being considered, on the picker's own throwaway engine. */
-private fun preview(engine: android.speech.tts.TextToSpeech?, v: android.speech.tts.Voice, sample: String) {
+private fun preview(engine: TtsAdapter<Voice>?, v: android.speech.tts.Voice, sample: String) {
     runCatching {
         engine ?: return
-        engine.setVoice(v)
+        engine.selectVoice(v)
         engine.setLanguage(v.locale)
-        engine.speak(sample, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "preview")
+        engine.speak(sample, TtsQueue.FLUSH, "preview")
     }
 }

@@ -22,7 +22,7 @@ fun check(name: String, cond: Boolean, extra: String = "") {
 }
 
 fun main(args: Array<String>) {
-    val dir = File(args.getOrElse(0) { "/tmp/book" })
+    val dir = File(args.getOrElse(0) { "tests/fixtures/clean" })
     val pages = (1..12).map { File(dir, "raw/page%02d.txt".format(it)).readText() }
     val perChapter = 8
 

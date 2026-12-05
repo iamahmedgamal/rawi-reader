@@ -3,10 +3,7 @@ package com.iamahmedgamal.reader.player
 import com.iamahmedgamal.reader.extract.TextPrep
 
 /**
- * Pluggable speech engine, type level only. ReadingService currently speaks through the Android
- * system TTS directly; when the voice agent's winner lands, an engine object implements this and the
- * service talks to the interface instead. The Egyptian engine (Audar Flash or whoever wins) drops in
- * as another implementation without touching playback, resume, cache or casting logic.
+ * Capabilities for provider selection. Live synthesis goes through TtsAdapter.
  *
  * Contract:
  * - [id] is part of every audio cache key (AudioPlan.keyOf), so swapping engines never replays

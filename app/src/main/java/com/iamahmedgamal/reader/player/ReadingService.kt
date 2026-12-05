@@ -18,8 +18,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
@@ -43,13 +42,13 @@ import java.util.Locale
  * headset buttons) and the saved position. Position is saved at the start of every sentence,
  * so a phone call, a swipe-away or a reboot resumes at exactly that sentence.
  */
-class ReadingService : Service(), TextToSpeech.OnInitListener {
+class ReadingService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var store: Store
     private lateinit var session: MediaSessionCompat
     private lateinit var audio: AudioManager
     private var wake: PowerManager.WakeLock? = null
-    private var tts: TextToSpeech? = null
+    private var tts: TtsAdapter<Voice>? = null
     private var ttsReady = false
     private var focusReq: AudioFocusRequest? = null
 
@@ -147,7 +146,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         startFg()
         // read with Google's engine when the phone has it: its Arabic voice is the one worth having, and
         // the system default on One UI is Samsung's
-        tts = TextToSpeech(this, this, if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else null)
+        tts = openAndroidTts(this, if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else null, ::onTtsInit)
     }
 
     /**
@@ -163,7 +162,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             val f = java.io.File(cacheDir, "voice-probe.wav")
             runCatching { if (f.exists()) f.delete() }
             probeFile = f
-            if (e.synthesizeToFile("هذا اختبار للصوت العربي", android.os.Bundle(), f, "probe") != TextToSpeech.SUCCESS) {
+            if (!e.synthesizeToFile("هذا اختبار للصوت العربي", f, "probe")) {
                 probeState = VoiceGuard.State.BROKEN_PROBE
             }
         }
@@ -201,7 +200,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             val enginePkg = if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else tts?.defaultEngine.orEmpty()
             val candidates = tts?.voices?.map { VoicePick.Candidate(enginePkg, it.name, it.locale.toLanguageTag()) }.orEmpty()
             val name = VoicePick.best(candidates, store.voice) ?: return
-            tts?.voices?.firstOrNull { it.name == name }?.let { v -> tts?.voice = v }
+            tts?.voices?.firstOrNull { it.name == name }?.let { v -> tts?.selectVoice(v) }
             if (remember) store.voice = name
         }
     }
@@ -210,21 +209,18 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         super.attachBaseContext(com.iamahmedgamal.reader.ui.LocaleChoice.wrap(newBase))
     }
 
-    override fun onInit(status: Int) {
-        if (status != TextToSpeech.SUCCESS) return
-        tts?.setAudioAttributes(
-            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
-        )
+    private fun onTtsInit(ready: Boolean) {
+        if (!ready) return
+        tts?.configureMediaSpeech()
         tts?.setSpeechRate(rate)
         applyVoice(remember = store.voice == null)
         // only now is the engine usable: probing before SUCCESS would refuse every phone
         probeArabicVoice()
-        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+        tts?.setProgressListener(object : TtsProgress {
             override fun onStart(id: String) { main.post { onUtteranceStart(id) } }
             override fun onDone(id: String) { main.post { onUtteranceDone(id) } }
             override fun onRangeStart(id: String, start: Int, end: Int, frame: Int) { main.post { onRange(id, start) } }
-            @Deprecated("deprecated") override fun onError(id: String) { main.post { onUtteranceDone(id) } }
+            override fun onError(id: String) { main.post { onUtteranceDone(id) } }
         })
         ttsReady = true
         restoreTimer()
@@ -432,7 +428,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val cur = sentences.getOrNull(from) ?: return
         val nxt = sentences.getOrNull(from + 1) ?: return
         if (localeFor(cur) != localeFor(nxt)) return
-        engine.speak(spokenFor(nxt), TextToSpeech.QUEUE_ADD, null, "$gen:${from + 1}")
+        engine.speak(spokenFor(nxt), TtsQueue.ADD, "$gen:${from + 1}")
         queuedIdx = from + 1
     }
 
@@ -487,7 +483,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         lastChar = 0
         curSentence = sIdx
         wordIdx = -1
-        engine.speak(if (from > 0) full.substring(from) else full, TextToSpeech.QUEUE_FLUSH, null, "$gen:$sIdx")
+        engine.speak(if (from > 0) full.substring(from) else full, TtsQueue.FLUSH, "$gen:$sIdx")
         queuedIdx = -1
         queueAhead(sIdx)
     }
@@ -730,18 +726,16 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         fetching = true
         Thread {
             val res = runCatching {
-                val root = cacheRoot()
-                ClipFetcher(
+                TtsAdapter.fetchClips(
                     baseUrl = url,
                     voice = v,
                     settings = settings,
-                    transport = HttpTransport(url),
-                    write = { rel, bytes -> File(root, rel).apply { parentFile?.mkdirs() }.writeBytes(bytes) },
-                    rename = { from, to -> File(root, from).renameTo(File(root, to)) },
-                    exists = { rel -> File(root, rel).let { it.isFile && AudioFiles.usable(it.length()) } },
-                    provider = "inworld",
+                    root = cacheRoot(),
                     clientId = clientId,
-                ).fetch(d.id, chIdx + 1, batch)
+                    book = d.id,
+                    page = chIdx + 1,
+                    paragraphs = batch,
+                )
             }.getOrNull()
             val blocked = res == null || (res.isNotEmpty() && res.none { it.stored } && res.any { ClipFetcher.isBlocked(it.reason) })
             main.post {
