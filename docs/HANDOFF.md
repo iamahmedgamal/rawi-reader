@@ -1421,3 +1421,22 @@ anything over 26,214,400 bytes):
 1 core, and R8 (`-Pminify`) is killed the same way. Release is compiled and dexed, never packaged here.
 
 **Next**: get the APK onto Ahmed's phone, then the one thing only a device can answer — does a real PDF open and read.
+
+## 01:32 — the Drive link, verified
+
+`tools google-drive upload` caps a file at 25 MiB, which is why the APK is arm64-only with compressed libs.
+
+**The account identity, because it looked wrong at first**: `list-accounts` says the connected Drive is
+`iamahmedgamal.ag@gmail.com`; the uploaded file's owner comes back as `ahmedgamalhq@gmail.com`. They are the same
+Google account, with the `.ag` address as an alias: sharing the file to `iamahmedgamal.ag@gmail.com` returned
+`shared:true` and created no second permission, because Drive no-ops a self-share. The link was then opened in a
+separate cloud-browser session signed in as Ahmed Gamal / `ahmedgamalhq@gmail.com` and the file page loaded with its
+name and a Download button. The file is not public: no anyone-with-link permission, `shared` stays false.
+
+Link: `https://drive.google.com/file/d/1E1G7t6BnmZPhOdKSIIHWti3N0pskmUX0/view`
+
+Not testable from here: a session signed into a *different* Google account, so "opens for an account that is not the
+owner" is unproven. If the phone uses another address, share to that address specifically.
+
+`assembleRelease` is left where it stands by the parent's decision: release compiles and dexes on this box and cannot be
+packaged here (2 GB RAM, 1 core; the daemon is killed at mergeExtDexRelease, and R8 the same way).
