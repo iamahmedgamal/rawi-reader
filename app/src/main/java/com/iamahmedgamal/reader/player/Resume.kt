@@ -33,4 +33,20 @@ object Resume {
 object Reload {
     fun sentenceAfterOcr(current: Int, newCount: Int): Int =
         if (newCount <= 0) 0 else current.coerceIn(0, newCount - 1)
+
+    /**
+     * Which chapter to be on after the chapter list is replaced. A scanned book starts as placeholder
+     * blocks of 8 pages; the first OCR batch clears them and appends the real chapters, so the list gets
+     * much shorter under a chapter he picked ahead of the reader. Keeping the raw index would index past
+     * the end and kill the service, so the index is mapped by page instead: the last new chapter that
+     * starts at or before the page he was on. Falls back to the first chapter when no chapter has
+     * reached that page yet.
+     */
+    fun chapterAfterOcr(current: Int, oldStarts: List<Int>, newStarts: List<Int>): Int {
+        if (newStarts.isEmpty()) return 0
+        if (current in newStarts.indices) return current
+        val page = oldStarts.getOrNull(current) ?: 0
+        val landed = newStarts.indexOfLast { it <= page }
+        return if (landed >= 0) landed else 0
+    }
 }

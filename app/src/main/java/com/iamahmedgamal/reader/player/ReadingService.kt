@@ -208,15 +208,26 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun loadChapter(idx: Int, sentence: Int) {
-        val d = doc ?: return
-        chIdx = idx
-        var text = d.chapters[idx].text
+        var d = doc ?: return
+        var i = if (d.chapters.isEmpty()) 0 else idx.coerceIn(0, d.chapters.lastIndex)
+        var text = d.chapters.getOrNull(i)?.text.orEmpty()
         if (text.isBlank()) { // scanned book: this part may have been OCR'd since we loaded the document
-            store.load(d.id)?.let { fresh -> doc = fresh; text = fresh.chapters.getOrNull(idx)?.text.orEmpty() }
+            store.load(d.id)?.let { fresh ->
+                if (fresh.chapters.isNotEmpty()) {
+                    // the real chapters replace the import's placeholder blocks as the OCR lands, so the
+                    // list can get shorter under a chapter he picked ahead: follow the page, never the
+                    // raw index, or the next reload indexes past the end of the list
+                    i = Reload.chapterAfterOcr(i, d.chapters.map { it.pageStart }, fresh.chapters.map { it.pageStart })
+                    d = fresh
+                    doc = fresh
+                    text = fresh.chapters.getOrNull(i)?.text.orEmpty()
+                }
+            }
         }
+        chIdx = i
         waitingForOcr = text.isBlank()
         sentences = Text.sentences(text)
-        paras = Paragraphs.split(idx, text)
+        paras = Paragraphs.split(i, text)
         sIdx = Reload.sentenceAfterOcr(sentence, sentences.size)
         save(); publish()
     }

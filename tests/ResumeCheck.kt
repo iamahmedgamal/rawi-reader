@@ -36,6 +36,20 @@ fun main() {
     ck("OCR reload of an empty chapter starts at 0", Reload.sentenceAfterOcr(3, 0) == 0)
     ck("OCR reload never returns a negative index", Reload.sentenceAfterOcr(-4, 12) == 0)
     ck("OCR reload of the first sentence stays at 0", Reload.sentenceAfterOcr(0, 12) == 0)
+
+    // a 645-page scan: 81 placeholder blocks, then the first OCR batch replaces them with one chapter
+    val placeholders = (0 until 81).map { it * 8 }
+    ck("placeholder chapter ahead of the reader keeps the page when the real list lands",
+        Reload.chapterAfterOcr(40, placeholders, listOf(0, 12, 40, 96)) == 3)
+    ck("placeholder chapter 0 lands on the first real chapter",
+        Reload.chapterAfterOcr(0, placeholders, listOf(0, 12, 40)) == 0)
+    ck("a chapter that is still in range is left alone",
+        Reload.chapterAfterOcr(2, placeholders, placeholders) == 2)
+    ck("no new chapter has reached the page yet falls back to the first chapter",
+        Reload.chapterAfterOcr(40, placeholders, listOf(0)) == 0)
+    ck("an empty new list cannot index past the end", Reload.chapterAfterOcr(40, placeholders, emptyList()) == 0)
+    ck("a page past the last new chapter start takes the last chapter",
+        Reload.chapterAfterOcr(80, placeholders, listOf(0, 12, 40)) == 2)
     // the defect itself: whatever the old position was, a reload must not answer 0 for it
     ck("no reload of a mid-chapter position answers 0",
         (1..30).none { Reload.sentenceAfterOcr(it, 40) == 0 }, "positions 1..30")
