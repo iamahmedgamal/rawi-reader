@@ -1051,3 +1051,36 @@ lock-screen player is untouched.
 **The tests are written but not run.** The workspace reset took the JDK with it, so `tests/run-jvm.sh` cannot
 run here, and the runner's harness job compiles the app module but not `tests/`. The four new clamp checks
 are the first thing to run when the toolchain is back - they are pure and need nothing else.
+
+## 2026-12-05 20:40 - Codex's verdicts on the library and picker frames, in the order main set
+
+Work order: **the clamp line, the finished flag, the chapter seam and the failure sentences come first**, then
+these, and a frame goes out after each group.
+
+### Library
+1. **Real covers.** The first page of the PDF, or a per-book type treatment. Flat swatches go. (So
+   `Palette.coverShades` and the `Cover` gradient drawing are on the way out; do not extend them.) The purple
+   is not a palette issue - skip recolouring, which means `27ae4a1`'s warm-brown swap is cosmetic and can be
+   reverted with the swatches.
+2. **«أضف كتاب» quieter on a populated shelf**, loud only in the empty state.
+3. **One digit system, Latin** like the rest of the product (no Arabic-Indic digits mixed in).
+4. **The resume card shows time left**, «فاضل ١٢ دقيقة» style, in the same digits.
+5. **Dark:** lift the resume card a step so the card and its button read as one object; the status line under
+   a cover uses secondary ink, not the muted one.
+
+### Empty state
+- Keep «لو الكتاب صور، راوي هيجهز النص الأول» verbatim.
+- Either the button opens the sheet (file, link, text) or the sentence promises one way - pick one and make
+  the screen say what the button does.
+- Add the app name on this screen.
+
+### Picker
+1. **One shape for names:** «العربية، مصر» / «العربية، السعودية» / «العربية، فصحى» - plain comma, no dash.
+2. **Show only the voices that can read the open book**; the rest sit behind «كل الأصوات».
+3. **The preview reads the first line of the actual book**, not a generic sample.
+4. Star means favourite only; the row tint plus «الحالي» mark the current voice (already true in `2c1d27c`).
+5. No speed control here - it stays on the reading screen.
+
+### Still owed before this batch
+The clamp line in the library row, the finished flag with «إعادة من البداية», the spoken chapter seam, the
+page-read and update failure sentences, and the lock-screen player. None of them are written yet.
