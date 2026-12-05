@@ -391,3 +391,23 @@ In this build:
 
 Not in this build: Piper wiring (model not chosen by Ahmed yet), folio rule, text-layer PDF boxes,
 the visual redesign (separate pass with Dot).
+
+## 2026-12-05 11:35 - Piper, half wired
+
+Landed (bba4b2d): player/PiperModel.kt with the model/.json resolution, the 22050 Hz constant and the
+five status states, the Phonemiser seam, and tests/PiperCheck.kt (10 checks). The fp32 model is
+downloaded and verified at /downloads/piper/ar_JO-clartts-medium.onnx (63,221,984 bytes, 166 symbols,
+22050 Hz) with its .json beside it.
+
+Next, in order, nothing blocking:
+1. app/build.gradle: implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2"), keep the
+   arm64 abiFilter (the AAR carries four ABIs) and add an R8 keep rule for com.microsoft.onnxruntime.**.
+2. player/PiperEngine.kt implementing SpeechEngine: id "piper-ar-clartts-medium", queueAhead = false
+   (it pre-renders), covers AR only, and it reports PiperModel.Status rather than falling back silently.
+3. The AudioTrack writer pinned to PiperModel.SAMPLE_RATE. A wrong rate is silent, with no error.
+4. Read VoiceMap/SingleVoiceMap before implementing `voices`; it is the one shape not yet read.
+
+Blocked on the voice lane: ArabicG2P, as source or as a call contract. Do not write a second Arabic G2P.
+Also owed from that lane: whether tashkeel and waqf run per sentence or per paragraph.
+
+0.1.5 stays unpublished at /downloads/rawi-0.1.5.apk (versionCode 5, 24,853,149 bytes).
