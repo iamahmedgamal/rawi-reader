@@ -3,16 +3,9 @@ name: screenshots
 # Manual only: this is not a gate, it is a camera. The harness lives in docs/harness and is applied here
 # rather than committed to the build, so a normal test run never waits on a screenshot.
 on:
+  # Manual only, and nobody dispatches it: building happens on the box now, not on the runner. Kept as a
+  # dispatch so the harness is not lost, not as something that fires on a push. No push starts a build.
   workflow_dispatch:
-  # workflow_dispatch only works once this file is on the default branch, so a change to the app or the
-  # harness on the working branch is what fires a run. One run per batch, never one per commit.
-  push:
-    branches: [reconstruct/2026-12-04]
-    # Only a change that can move a frame fires this: the app itself or the harness. A push that touches
-    # only this file, notes or a handoff is a docs push and costs nothing.
-    paths:
-      - 'app/**'
-      - 'docs/harness/**'
 # One run per ref: a superseded run is cancelled instead of billing twice. Actions minutes are the budget.
 concurrency:
   group: screenshots-${{ github.ref }}
