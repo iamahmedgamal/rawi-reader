@@ -44,14 +44,21 @@ fun TextPageSurface(text: String, sentence: String, word: Int, modifier: Modifie
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(2.dp)) {
+        // The page follows the phone's text size, not just its density: a reader who set 200% gets a page
+        // set at 200%, with fewer lines to the page, because the column and the leading both grow with
+        // fontScale and the text is measured at the size it is painted. The margins stay in dp - they are
+        // the page's edges, not its text. Re-pagination is what keeps this honest: the pages are measured
+        // again, and the page number is derived from the sentence (PageLayout.pageOf), so the reader comes
+        // back to the same sentence - and the same word - rather than to the same page number.
+        val fontScale = density.fontScale
         val margin = with(density) { TextPageView.MARGIN_DP.dp.toPx() }
         val column = (with(density) { maxWidth.toPx() } - margin * 2).coerceAtLeast(120f)
-        val lineHeight = with(density) { TextPageView.LINE_DP.dp.toPx() }
+        val lineHeight = with(density) { TextPageView.LINE_DP.dp.toPx() } * fontScale
         val lines = (with(density) { maxHeight.toPx() } / lineHeight).toInt() - 2
         val spec = PageLayout.Spec(column, lineHeight, lines.coerceAtLeast(4), PageLayout.isRtl(text))
-        val paint = remember(density.density) {
+        val paint = remember(density.density, fontScale) {
             TextPaint().apply {
-                textSize = TextPageView.BODY_SP * density.density
+                textSize = TextPageView.BODY_SP * density.density * fontScale
                 typeface = Typeface.create("serif", Typeface.NORMAL)
             }
         }
@@ -66,7 +73,7 @@ fun TextPageSurface(text: String, sentence: String, word: Int, modifier: Modifie
         androidx.compose.ui.viewinterop.AndroidView(
             factory = { c -> TextPageView(c) },
             modifier = Modifier.fillMaxSize(),
-            update = { v -> v.show(page, pages.size, listOfNotNull(box), density.density) },
+            update = { v -> v.show(page, pages.size, listOfNotNull(box), density.density, fontScale) },
         )
     }
     }

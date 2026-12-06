@@ -60,6 +60,21 @@ fun main() {
     ck("a nonsense page size does not produce a zero bitmap",
         com.iamahmedgamal.reader.extract.PageTrim.fit(0, 0)[0] >= 1)
 
+    // The phone's text size re-paginates the chapter. The reader must come back to the same sentence and
+    // the same word, not to the same page number: at 200% the sentence is on another page, and the word the
+    // voice is on still has a box on that page. This is the pair the reading frames are shot from.
+    val longText = (1..200).joinToString(" ") { "كلمة$it" }
+    val at100 = PageLayout.paginate(longText, PageLayout.Spec(300f, 40f, 10, true), measure)
+    val at200 = PageLayout.paginate(longText, PageLayout.Spec(300f, 80f, 5, true)) { t -> t.length * 20f }
+    val target = "كلمة120"
+    val p100 = PageLayout.pageOf(at100, target)
+    val p200 = PageLayout.pageOf(at200, target)
+    ck("200% text needs more pages", at200.size > at100.size, "${at100.size} -> ${at200.size}")
+    ck("the same sentence lands on a different page at 200%", p100 != p200 && p100 > 0 && p200 > 0, "$p100 -> $p200")
+    ck("the same word still has a box on its page",
+        at100[p100 - 1].lines.flatMap { it.words }.any { it.text == target } &&
+            at200[p200 - 1].lines.flatMap { it.words }.any { it.text == target })
+
     println(if (bad == 0) "ALL PASS" else "$bad FAILED")
     if (bad > 0) kotlin.system.exitProcess(1)
 }

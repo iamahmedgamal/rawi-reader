@@ -367,4 +367,40 @@ class ScreenShots {
         }
         compose.onRoot().captureRoboImage("build/screenshots/reading-page.png")
     }
+
+    // The pair that decides whether the app is usable by someone who needs large text: the same book at
+    // 100% and at 200%, the same sentence, the same word («جاء») marked. The chapter is long enough that the
+    // sentence is on a different page at 200% - the folio at the foot of the two frames differs - so the pair
+    // proves the reading position follows the sentence through re-pagination instead of the page number.
+    // the filler lines carry Arabic-Indic digits like the rest of the Arabic copy, so a frame of this page
+    // cannot be read as a digit-rule defect: it is test text, and it follows the rule too
+    private fun n(i: Int) = com.iamahmedgamal.reader.ui.Digits.eastern(i)
+
+    private val ANCHOR_TEXT =
+        (1..40).joinToString(" ") { "سطر رقم ${n(it)} في الفصل" } + " " +
+            "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه." + " " +
+            (41..90).joinToString(" ") { "سطر رقم ${n(it)} بعد ذلك" }
+
+    private fun anchorFrame(fontScale: Float, name: String) {
+        compose.setContent {
+            Frame(light) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                        density = androidx.compose.ui.platform.LocalDensity.current.density,
+                        fontScale = fontScale,
+                    ),
+                ) {
+                    com.iamahmedgamal.reader.TextPageSurface(
+                        ANCHOR_TEXT, "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.", 4,
+                        Modifier.fillMaxSize().padding(16.dp),
+                    )
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/$name")
+    }
+
+    @Test fun readingAnchor100() = anchorFrame(1f, "reading-anchor-100.png")
+
+    @Test fun readingAnchor200() = anchorFrame(2f, "reading-anchor-200.png")
 }

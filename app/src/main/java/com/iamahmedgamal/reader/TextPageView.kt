@@ -23,6 +23,7 @@ class TextPageView(context: Context) : View(context) {
     private var page: PageLayout.Page? = null
     private var total = 0
     private var density = 3f
+    private var fontScale = 1f
     private val rects = ArrayList<RectF>()
 
     private val body = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -41,10 +42,11 @@ class TextPageView(context: Context) : View(context) {
         color = Color.argb(215, 176, 96, 40); style = Paint.Style.FILL
     }
 
-    fun show(p: PageLayout.Page?, totalPages: Int, boxes: List<Rect>, d: Float) {
+    fun show(p: PageLayout.Page?, totalPages: Int, boxes: List<Rect>, d: Float, fs: Float = 1f) {
         page = p
         total = totalPages
         density = d
+        fontScale = fs
         rects.clear()
         for (b in boxes) rects.add(RectF(b))
         invalidate()
@@ -57,8 +59,10 @@ class TextPageView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val p = page ?: return
         val m = MARGIN_DP * density
-        body.textSize = BODY_SP * density
-        number.textSize = 13f * density
+        // the phone's text size is part of the reading size: the layout measured at this size, so the page
+        // paints at this size, and the boxes it hands us are in the same pixels
+        body.textSize = BODY_SP * density * fontScale
+        number.textSize = 13f * density * fontScale
         val lineH = if (p.lines.isEmpty()) 0f else p.lines.first().bottom - p.lines.first().top
         val fm = body.fontMetrics
         val baseline = -fm.ascent + (lineH - (fm.descent - fm.ascent)) / 2f
