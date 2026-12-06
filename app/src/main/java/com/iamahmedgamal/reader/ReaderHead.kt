@@ -47,7 +47,9 @@ internal fun ReaderBar(
     TopAppBar(
         title = {
             Column {
-                Text(com.iamahmedgamal.reader.ui.Titles.display(bookTitle), maxLines = 1)
+                // a file-name title can run past the icons; cut it with an ellipsis, never silently
+                Text(com.iamahmedgamal.reader.ui.Titles.display(bookTitle), maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 // which chapter, and how far into the book, as one line of information under the title:
                 // a percentage in the icon cluster reads as a fourth control, and it is not one
                 val sub = listOfNotNull(

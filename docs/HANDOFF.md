@@ -1561,3 +1561,29 @@ pass - the new lines are single Text rows in existing layouts, and no frame was 
   TTS engine are not things this box has.
 - Branch `reconstruct/2026-12-04` ends the night clean and pushed at `f86cb72`; nine commits, no workflow
   fired (Actions run count 65 throughout).
+
+## 02:49 — the redesign lands commit by commit, and the frame rule is written down
+
+**The frame rule, for whoever shoots the next one:** a frame is named with a commit only after confirming
+the test run that produced it contains that commit. A stale frame in a review is worse than no frame,
+because it gets cited later. Frames are real renders (Robolectric/Roborazzi, ar-EG, stated theme), never
+drawings; every frame is inspected at native resolution before it is evidence.
+
+Redesign so far, from the approved concept images (docs/concepts/gen.py), in the concept's order:
+- `397dfae` reading bar: chapter under the title, progress at the far end.
+- `c7814a8` chip row: the sleep timer moved from the bar to the ghost chip «قبل النوم»; the percentage
+  moved into the title line (a percentage among icons reads as a control); the page footer's number fixed
+  to the copy rule's digits (ui/Digits) - the old comment claimed the app was Latin-everywhere, never true.
+- This commit, the library: filled «أضف كتاب» under the bar (a new user cannot find a text button at the
+  shelf's bottom), «بتقرأ دلوقتي» over the now-card (only a started, unfinished book earns it), the card's
+  action as the concept's small tonal chip «كمل», «كل الكتب» over the shelf. The bar's title ellipsizes:
+  the real file name أيام-مع-الباشا-kutub-pdf.net.pdf was hard-clipped mid-extension with no marker.
+
+Deviations from the renders, all ruled: digits follow docs/ARABIC-COPY.md (Arabic-Indic in Arabic copy),
+not the render; «كمل» has no shadda (the no-vocalization copy rule), though the render shows one; search
+is not painted (no search feature exists); chapters and voice stay in the reading bar.
+
+Still owed: the import sheet as a real bottom sheet with handle and icon tiles; the 200% font defect
+(TextPageView paints at a fixed size, so page text does not grow with the system font - scale the paint,
+re-paginate, anchor the position to the word, frames at 100% and 200% of the same page, same word marked).
+And the standing two: resume behaviour and the voice check at import need the APK on his phone.

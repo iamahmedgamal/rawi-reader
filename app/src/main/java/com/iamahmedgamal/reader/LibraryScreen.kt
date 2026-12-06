@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileOpen
@@ -105,7 +106,26 @@ fun LibraryScreen(
                 Text(stringResource(R.string.importing), Modifier.padding(vertical = 8.dp), fontSize = 15.sp)
             }
         }
-        last?.let { r -> item(span = { GridItemSpan(maxLineSpan) }) { ContinueCard(r, onOpen) } }
+        // the filled add button under the bar, from the approved concept: a person who has just installed
+        // the app does not know where the button is, and a text button at the shelf's bottom can sit below
+        // the fold. "I cannot find how to add a book" is the worst first minute an app can give.
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Button({ addOpen = true },
+                Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 48.dp)) {
+                Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.lib_add), maxLines = 1)
+            }
+        }
+        last?.let { r -> item(span = { GridItemSpan(maxLineSpan) }) {
+            Column {
+                // «بتقرأ دلوقتي» is a claim: a book he has opened and not finished earns it; a new or
+                // finished book keeps the plainer heading
+                Text(stringResource(if (r.status == LibraryView.Status.READING && !r.finished) R.string.lib_reading_now else R.string.lib_last_read),
+                    Modifier.padding(top = 12.dp, bottom = 10.dp),
+                    fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                ContinueCard(r, onOpen)
+            }
+        } }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Text(stringResource(R.string.lib_your_books), Modifier.padding(top = 8.dp, bottom = 2.dp),
                 fontSize = 16.sp, style = MaterialTheme.typography.titleMedium)
@@ -113,14 +133,6 @@ fun LibraryScreen(
         items(rest, key = { it.id }) { r ->
             BookCell(r, onOpen = { onOpen(r) }, onDelete = { onDelete(r) },
                 onDropScan = { onDropScan(r) }, showDrop = scanBytesOf(r.id) > 80L * 1024 * 1024)
-        }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            // On a shelf that already has books, adding one is not the thing he came to do: it keeps the
-            // same size and the same words, without the filled button that competes with the books.
-            TextButton({ addOpen = true }, Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp)) {
-                Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.lib_add), maxLines = 1)
-            }
         }
     }
 }
@@ -236,36 +248,37 @@ private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit) {
     // On a dark surface a card with no lift disappears into the background, so it sits one step higher
     // there. The elevation is the only difference: same shape, same contents, same action.
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    Card(Modifier.fillMaxWidth().padding(16.dp),
+    Card(Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         elevation = CardDefaults.cardElevation(defaultElevation = if (dark) 4.dp else 1.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.lib_last_read), fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Cover(r, Modifier.width(52.dp).height(74.dp))
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(r.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    RowSupport(r)
-                    r.timeLeft?.let {
-                        Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Cover(r, Modifier.width(56.dp).height(78.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(r.title, style = MaterialTheme.typography.titleSmall, fontSize = 15.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                RowSupport(r)
+                r.timeLeft?.let {
+                    Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Button({ onOpen(r) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(8.dp))
+            // the concept's small chip carries the one action the card exists for, instead of a
+            // full-width button that competes with the shelf below it
+            FilledTonalButton({ onOpen(r) },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
                 Text(stringResource(when (com.iamahmedgamal.reader.data.Library.action(
                     finished = r.finished,
                     started = r.status != LibraryView.Status.NEW)) {
                     com.iamahmedgamal.reader.data.Library.Action.START_OVER -> R.string.lib_start_over
                     com.iamahmedgamal.reader.data.Library.Action.START -> R.string.lib_start
-                    com.iamahmedgamal.reader.data.Library.Action.CONTINUE -> R.string.lib_continue
-                }))
+                    com.iamahmedgamal.reader.data.Library.Action.CONTINUE -> R.string.lib_chip_continue
+                }), maxLines = 1)
             }
         }
     }
 }
 
-/** What the file is, where he got to, and whether it is still being prepared, in that order. */
 @Composable
 private fun RowSupport(r: LibRow) {
     val kind = when (r.kind) {
@@ -303,7 +316,6 @@ private fun RowSupport(r: LibRow) {
     }
 }
 
-/** Nothing imported yet: one action, one sentence, no settings. */
 @Composable
 private fun FirstBook(busy: Boolean, onPick: () -> Unit) {
     Column(

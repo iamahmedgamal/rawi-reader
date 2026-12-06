@@ -159,8 +159,10 @@
     <string name="lib_add">أضف كتاب</string>
     <string name="lib_continue">كمل من مكانك</string>
     <string name="lib_start">ابدأ القراءة</string>
-    <string name="lib_your_books">كتبك</string>
+    <string name="lib_your_books">كل الكتب</string>
     <string name="lib_time_left">فاضل حوالي %1$d دقيقة</string>
+    <string name="lib_reading_now">بتقرأ دلوقتي</string>
+    <string name="lib_chip_continue">كمل</string>
     <string name="lib_last_read">آخر كتاب</string>
     <string name="clamp_moved_chapter">مكانك اتغير لأن الملف اتجدد، رجعناك لأول الفصل</string>
     <string name="clamp_moved_sentence">مكانك اتغير لأن الصفحة اتقصرت، رجعناك لأول جملة فيها</string>

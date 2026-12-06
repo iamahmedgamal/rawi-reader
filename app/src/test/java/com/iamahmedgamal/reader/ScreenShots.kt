@@ -52,7 +52,7 @@ class ScreenShots {
             note = "القراءة وقفت عند الصفحة ٤٢. تكمل من هنا؟",
             cellNote = "القراءة وقفت عند الصفحة ٤٢",
             // the string the app composes once a book has five minutes of measured listening behind it
-            timeLeft = "فاضل حوالي 50 دقيقة"),
+            timeLeft = "فاضل حوالي ٥٠ دقيقة"),
         LibRow("a2", "مقدمة ابن خلدون", LibraryView.Kind.EPUB, LibraryView.Status.NEW, "", 0, 0),
         LibRow("a3", "حكايات مصرية", LibraryView.Kind.PDF, LibraryView.Status.SCANNING, "p12", 3, 20),
         LibRow("a4", "رسائل إلى ابنتي", LibraryView.Kind.TEXT, LibraryView.Status.NEW, "", 0, 0),
@@ -153,13 +153,14 @@ class ScreenShots {
         compose.onRoot().captureRoboImage("build/screenshots/reader-bar.png")
     }
 
-    // the longest real title in the corpus: a mixed-script file name, which is exactly the title that
-    // gets destroyed next to a row of icons
+    // the longest real title in the corpus: the file name Ahmed actually sent (أيام-مع-الباشا-kutub-pdf.net.pdf,
+    // observed Dec 2 and Dec 5), Arabic with a Latin run at the end - exactly the title that gets destroyed
+    // next to a row of icons
     @Test fun readerBarLong() {
         compose.setContent {
             Frame(light) {
                 androidx.compose.foundation.layout.Column {
-                    com.iamahmedgamal.reader.ReaderBar("k-أيام-مع-الباشا", 2, 12, 42, {}, {}, {})
+                    com.iamahmedgamal.reader.ReaderBar("أيام-مع-الباشا-kutub-pdf.net.pdf", 2, 12, 42, {}, {}, {})
                     com.iamahmedgamal.reader.TextPageSurface(
                         LONG, "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.", 4,
                         Modifier.fillMaxSize().padding(16.dp),
