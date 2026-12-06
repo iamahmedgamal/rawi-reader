@@ -68,6 +68,9 @@ run UiCheckKt ui \
 run LibraryViewCheckKt libview \
   "$SRC/ui/LibraryView.kt" "$SRC/data/Library.kt" "$SRC/data/Doc.kt" tests/LibraryViewCheck.kt
 
+run PageMarksKt pagemarks \
+  "$SRC/extract/PageText.kt" "$SRC/extract/PageFlow.kt" "$SRC/extract/ArabicFix.kt" "$SRC/extract/Text.kt" "$SRC/data/Doc.kt" tests/PageMarks.kt
+
 run BookBandsKt bookbands \
   "$SRC/extract/PageText.kt" "$SRC/extract/PageFlow.kt" "$SRC/extract/ArabicFix.kt" "$SRC/extract/Text.kt" "$SRC/data/Doc.kt" tests/BookBands.kt
 

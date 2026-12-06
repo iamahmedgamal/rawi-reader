@@ -33,7 +33,10 @@ fun TextPageSurface(text: String, sentence: String, word: Int, modifier: Modifie
     val approxLine = stringResource(R.string.page_text_approximate)
     val missingLine = stringResource(R.string.page_text_missing)
     val shown = remember(text, approxLine, missingLine) {
-        PageText.withMarkNotices(text) { q -> if (q == PageText.Quality.APPROXIMATE) approxLine else missingLine }
+        PageText.withMarkNotices(text) { q, page ->
+            if (q == PageText.Quality.APPROXIMATE) approxLine
+            else java.lang.String.format(java.util.Locale.getDefault(), missingLine, page)
+        }
     }
     if (shown.isBlank()) {
         Box(modifier, contentAlignment = Alignment.Center) {

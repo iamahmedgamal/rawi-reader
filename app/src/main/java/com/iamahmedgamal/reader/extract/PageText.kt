@@ -90,12 +90,16 @@ object PageText {
             Quality.NOT_TEXT -> markLine(pageNumber, q)
         }
 
-    /** Replaces the guard's lines with the sentence a reader sees, in the reader's own language. */
-    fun withMarkNotices(text: String, notice: (Quality) -> String): String {
+    /**
+     * Replaces the guard's lines with the sentence a reader sees, in the reader's own language. The page
+     * number goes with the band: a notice that only says the text is unclear leaves the reader wondering
+     * which page went missing, and a book is long enough that they will not scroll back to find out.
+     */
+    fun withMarkNotices(text: String, notice: (Quality, Int) -> String): String {
         if (text.none { it == MARK }) return text
         return text.lines().joinToString("\n") { line ->
             val t = line.trim()
-            if (isMark(t)) notice(markKind(t)) else line
+            if (isMark(t)) notice(markKind(t), markPage(t)) else line
         }
     }
 
