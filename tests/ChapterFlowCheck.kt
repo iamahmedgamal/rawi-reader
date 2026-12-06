@@ -22,7 +22,21 @@ fun check(name: String, cond: Boolean, extra: String = "") {
 }
 
 fun main(args: Array<String>) {
-    val dir = File(args.getOrElse(0) { "/tmp/book" })
+    // The fixture lives in the repo. It used to default to /tmp/book, a directory an earlier OCR run left on
+    // one machine, so nothing fresh could run this suite and it therefore could not live in CI - which is
+    // exactly how it rotted. Pass a directory to run one book; no argument runs both shipped qualities.
+    val dirs = if (args.isNotEmpty()) listOf(File(args[0]))
+    else listOf(File("tests/fixtures/clean"), File("tests/fixtures/degraded"))
+    for (d in dirs) {
+        println("== book: $d")
+        book(d)
+    }
+    println(if (bad == 0) "ALL PASS" else "$bad FAILED")
+    if (bad > 0) kotlin.system.exitProcess(1)
+}
+
+/** One book through the loop. The expected strings below belong to the twelve-page fixture in the repo. */
+fun book(dir: File) {
     val pages = (1..12).map { File(dir, "raw/page%02d.txt".format(it)).readText() }
     val perChapter = 8
 
@@ -81,6 +95,4 @@ fun main(args: Array<String>) {
     check("paragraphs are sized for one request", sizes.all { it <= 280 } && sizes.count { it < 100 } <= chapters.size)
     check("every sentence is speakable", sentences.all { it.any { c -> c.isLetter() } })
 
-    println(if (bad == 0) "ALL PASS" else "$bad FAILED")
-    if (bad > 0) kotlin.system.exitProcess(1)
 }

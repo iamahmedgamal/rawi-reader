@@ -52,7 +52,7 @@ jobs:
           unzip -q /tmp/kotlinc.zip -d /tmp
       - name: The suites that need no emulator
         run: |
-          KOTLINC=/tmp/kotlinc/bin/kotlinc SUITES=wordfit,libview,bidi,pagecheck,importreason,voicelabel,notiftext,sleeptimer,speakrules bash tests/run-jvm.sh
+          KOTLINC=/tmp/kotlinc/bin/kotlinc SUITES=wordfit,libview,bidi,pagecheck,importreason,voicelabel,notiftext,sleeptimer,speakrules,chapterflow bash tests/run-jvm.sh
 
   test:
     if: inputs.emulator
