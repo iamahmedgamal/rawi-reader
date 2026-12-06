@@ -8,3 +8,6 @@
 -keep class kotlin.** { *; }
 -keep class kotlinx.** { *; }
 -dontwarn kotlin.**
+
+# the bundled voice loads its model through onnxruntime reflection
+-keep class ai.onnxruntime.** { *; }

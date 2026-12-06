@@ -95,7 +95,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private var lastOnlineFailureMs: Long? = null
     /** Day (local) on which the Worker said this install's share is spent; online is off until the next day. */
     private var quotaSpentDay: Long? = null
-    private val speechEngine: SpeechEngine? = null // no on-device engine installed yet
+    /** The bundled voice, when one is installed. Null means it falls through to whatever else may speak. */
+    private val speechEngine: SpeechEngine? by lazy { VoiceCatalog.engine(this) }
+    /** Renders run here: a sentence takes a second or two, and the reading path must not wait for it. */
+    private val renderThread = java.util.concurrent.Executors.newSingleThreadExecutor()
+    /** A sentence the bundled voice could not say, so the next attempt falls back instead of looping. */
+    private var onDeviceSkip = -1
     private val clientId: String by lazy {
         val p = getSharedPreferences("voice", MODE_PRIVATE)
         p.getString("cid", null) ?: java.util.UUID.randomUUID().toString().replace("-", "").also { p.edit().putString("cid", it).apply() }
@@ -558,6 +563,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         )
         // speak with the fallback voice now, and have the online audio for next time when that is allowed
         if (source.kind == ProviderPolicy.Kind.ONLINE_CACHED && source.needsNetwork) prefetchAround(sIdx)
+        // the bundled voice is the product: render the sentence here and play it through the same player
+        // the cached clips use, so speed, pause, resume and "next sentence" behave exactly as they do now
+        if (source.kind == ProviderPolicy.Kind.ON_DEVICE && sIdx != onDeviceSkip) {
+            speakOnDevice(sIdx, s)
+            return
+        }
         if (playing) holdAwake()
         val engine = tts ?: return
         val arabic = Text.arabicRatio(s) > 0.3
@@ -977,6 +988,60 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         stopClip()
         clipFailedFor = sentence
         if (playing) speakCurrent() else publish()
+    }
+
+    /**
+     * Renders one sentence with the bundled voice and plays it. Off the main thread, written once under
+     * the voice cache keyed by the engine id, so re-reading a page does not re-render it. A render that
+     * produces nothing falls back for that sentence only, and the sentence is marked so it cannot loop.
+     */
+    private fun speakOnDevice(sentence: Int, s: String) {
+        val eng = speechEngine as? PiperEngine
+        if (eng == null) { onDeviceSkip = sentence; speakCurrent(); return }
+        val text = spokenFor(s)
+        val out = File(File(cacheRoot(), "ondevice/" + eng.id),
+            AudioCache.key(eng.id, settingsFor(sentence), text) + ".wav")
+        renderThread.execute {
+            val ok = (out.isFile && AudioFiles.usable(out.length())) ||
+                runCatching { eng.wav(text, out) }.getOrDefault(false)
+            main.post {
+                if (!playing || sentence != sIdx) return@post
+                if (ok && playLocalWav(out, sentence)) return@post
+                onDeviceSkip = sentence
+                if (playing) speakCurrent() else publish()
+            }
+        }
+    }
+
+    /** The cached-clip player, without timings: a rendered sentence has no word marks yet. */
+    private fun playLocalWav(file: File, sentence: Int): Boolean {
+        val mp = MediaPlayer()
+        return try {
+            mp.setAudioAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+            )
+            mp.setDataSource(file.absolutePath)
+            mp.prepare()
+            runCatching { mp.playbackParams = mp.playbackParams.setSpeed(rate) }
+            mp.setOnCompletionListener { main.post { onClipDone() } }
+            mp.setOnErrorListener { _, _, _ -> main.post { onDeviceSkip = sentence; onClipFailed(sentence) }; true }
+            mp.start()
+            clipPlayer = mp
+            clipTimings = null
+            clipWord = -1
+            spokenText = sentences.getOrNull(sentence).orEmpty()
+            spokenFrom = 0
+            lastChar = 0
+            curSentence = sentence
+            startClipTicker()
+            publish()
+            true
+        } catch (e: Throwable) {
+            runCatching { mp.release() }
+            clipPlayer = null; clipTimings = null
+            false
+        }
     }
 
     /** 1-based page for the sentence being read, or 0 when this book has no page view. */

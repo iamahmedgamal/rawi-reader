@@ -1,0 +1,105 @@
+package com.iamahmedgamal.reader.player
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import android.content.Context
+import org.json.JSONObject
+import java.io.File
+import java.nio.FloatBuffer
+import java.nio.LongBuffer
+
+/**
+ * onnxruntime-android behind [PiperVoice.Runner].
+ *
+ * The model is copied out of the APK into filesDir once, because a 60 MB asset is read through a
+ * compressed stream and loading it as a byte array costs the same memory again on a phone. The copy
+ * is keyed by the asset's length, so a replaced model is picked up without a version file to forget.
+ *
+ * One session per engine, and onnxruntime sessions are not thread safe: the caller renders one
+ * sentence at a time.
+ */
+class OrtRunner(context: Context, assetPath: String, private val threads: Int = 2) :
+    PiperVoice.Runner, AutoCloseable {
+
+    private val env: OrtEnvironment = OrtEnvironment.getEnvironment()
+    private val session: OrtSession
+
+    init {
+        val dest = File(context.filesDir, "voice/" + assetPath.substringAfterLast('/'))
+        val assetLen = context.assets.openFd(assetPath).use { it.length }
+        if (!dest.isFile || dest.length() != assetLen) {
+            dest.parentFile?.mkdirs()
+            val part = File(dest.parentFile, dest.name + ".part")
+            context.assets.open(assetPath).use { input ->
+                part.outputStream().use { out -> input.copyTo(out, 1 shl 16) }
+            }
+            part.renameTo(dest)
+        }
+        val opts = OrtSession.SessionOptions()
+        runCatching { opts.setIntraOpNumThreads(threads) }
+        session = env.createSession(dest.absolutePath, opts)
+    }
+
+    override fun infer(ids: LongArray, scales: FloatArray): FloatArray {
+        val shape = longArrayOf(1L, ids.size.toLong())
+        OnnxTensor.createTensor(env, LongBuffer.wrap(ids), shape).use { tIds ->
+            OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(ids.size.toLong())), longArrayOf(1L))
+                .use { tLen ->
+                    OnnxTensor.createTensor(env, FloatBuffer.wrap(scales), longArrayOf(1L, 3L)).use { tScales ->
+                        session.run(mapOf("input" to tIds, "input_lengths" to tLen, "scales" to tScales))
+                            .use { out -> return flatten(out.get(0).value) }
+                    }
+                }
+        }
+    }
+
+    /** The model returns [1, 1, samples]; walk whatever nesting it has and collect the floats. */
+    private fun flatten(value: Any?): FloatArray {
+        val sink = ArrayList<Float>(1 shl 16)
+        fun walk(v: Any?) {
+            when (v) {
+                is FloatArray -> for (f in v) sink.add(f)
+                is Array<*> -> for (e in v) walk(e)
+                is Float -> sink.add(v)
+            }
+        }
+        walk(value)
+        return sink.toFloatArray()
+    }
+
+    override fun close() {
+        runCatching { session.close() }
+    }
+}
+
+/**
+ * Which voice the app reads with. Today that is the bundled model, and the day a better one passes the
+ * licence bar it is a new folder here plus a new [PiperEngine.id], not a change to playback.
+ *
+ * Null means no bundled voice is installed: the app then reads with whatever else it is allowed to use
+ * (the system voice in a test build), which is exactly the behaviour before this existed.
+ */
+object VoiceCatalog {
+    const val DIR = "voices/clartts"
+
+    fun engine(context: Context): PiperEngine? = runCatching {
+        val cfg = JSONObject(
+            context.assets.open("$DIR/config.json").bufferedReader().use { it.readText() }
+        )
+        val map = HashMap<String, Int>()
+        val ids = cfg.getJSONObject("phoneme_id_map")
+        for (k in ids.keys()) map[k] = ids.getJSONArray(k).getInt(0)
+        val audio = cfg.optJSONObject("audio")
+        val inf = cfg.optJSONObject("inference")
+        val voice = PiperVoice(
+            idMap = map,
+            sampleRate = audio?.optInt("sample_rate") ?: 22050,
+            noiseScale = (inf?.optDouble("noise_scale", 0.5) ?: 0.5).toFloat(),
+            lengthScale = (inf?.optDouble("length_scale", 1.0) ?: 1.0).toFloat(),
+            noiseW = (inf?.optDouble("noise_w", 0.333) ?: 0.333).toFloat(),
+            runner = OrtRunner(context, "$DIR/model.onnx"),
+        )
+        PiperEngine(voice, "clartts")
+    }.getOrNull()
+}

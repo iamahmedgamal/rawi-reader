@@ -104,6 +104,9 @@ run ArabicTextPrepCheckKt textprep \
 run VoiceGuardCheckKt voiceguard \
   "$SRC/player/VoiceGuard.kt" tests/VoiceGuardCheck.kt
 
+run PiperCheckKt piper \
+  "$SRC/player/PiperVoice.kt" "$SRC/voice/ArabicG2P.kt" tests/PiperCheck.kt
+
 run WordTimingCheckKt wordtiming \
   "$SRC/player/WordTimings.kt" "$SRC/player/WordHighlight.kt" "$SRC/extract/PageAlign.kt" \
   "$SRC/voice/ArabicG2P.kt" \
