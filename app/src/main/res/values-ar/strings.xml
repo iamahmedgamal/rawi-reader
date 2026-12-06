@@ -198,5 +198,13 @@
     <string name="more_actions">خيارات الكتاب</string>
     <string name="page_text_approximate">قراءة الصفحة دي تقريبية، ممكن تلاقي أخطاء</string>
     <string name="page_text_missing">صفحة %1$d مش واضحة، هنقرا اللي بعدها</string>
-    <string name="import_unreadable_pages">%1$d صفحة من %2$d في الكتاب ده النص بتاعها مش واضح</string>
+    <!-- Arabic counts in four forms, and the container comes first: a reader should not hold the count
+         while waiting for the book to be named. Two drops the digit, as Arabic does. -->
+    <plurals name="import_unreadable_pages">
+        <item quantity="one">في الكتاب ده صفحة واحدة من %2$d نصها مش واضح</item>
+        <item quantity="two">في الكتاب ده صفحتين من %2$d نصها مش واضح</item>
+        <item quantity="few">في الكتاب ده %1$d صفحات من %2$d نصها مش واضح</item>
+        <item quantity="many">في الكتاب ده %1$d صفحة من %2$d نصها مش واضح</item>
+        <item quantity="other">في الكتاب ده %1$d صفحة من %2$d نصها مش واضح</item>
+    </plurals>
 </resources>

@@ -18,8 +18,20 @@ ALLOWED_LATIN = {'PDF', 'EPUB', 'OCR', 'TXT', 'DOCX', 'MB', 'KB'}
 LATIN_OK_KEYS = {'intro_credit'}
 
 def strings(path):
+    """Strings and plural names for the key balance, plus every plural item for the copy rules.
+
+    A plural is one key with several forms, and the number of forms belongs to the language: Arabic has
+    one, two, few, many and other, English has one and other. Balancing on the form would make a correct
+    Arabic file fail, so the balance is on the name and the copy rules run over every form.
+    """
     text = open(path, encoding='utf-8').read()
-    return dict(re.findall(r'<string name="([^"]+)">(.*?)</string>', text, re.S))
+    found = dict(re.findall(r'<string name="([^"]+)">(.*?)</string>', text, re.S))
+    items = []
+    for name, body in re.findall(r'<plurals name="([^"]+)">(.*?)</plurals>', text, re.S):
+        forms = re.findall(r'<item quantity="([^"]+)">(.*?)</item>', body, re.S)
+        found[name] = 'plurals:' + ','.join(q for q, _ in forms)
+        items.extend((name, q, t) for q, t in forms)
+    return found, items
 
 bad = 0
 def fail(msg):
@@ -27,7 +39,8 @@ def fail(msg):
     print('FAIL ' + msg)
     bad += 1
 
-en, ar = strings(EN), strings(AR)
+en, en_items = strings(EN)
+ar, ar_items = strings(AR)
 for k in sorted(set(en) - set(ar)):
     fail(f'{k} is in the English file and not in the Arabic one')
 for k in sorted(set(ar) - set(en)):
@@ -45,6 +58,28 @@ for k, v in ar.items():
 for k, v in en.items():
     if not v.strip():
         fail(f'{k} is empty in the English file')
+for items, label in ((en_items, 'English'),):
+    for name, q, v in items:
+        if not v.strip():
+            fail(f'{name} [{q}] is empty in the {label} file')
+    for name in {n for n, q, _ in items}:
+        if not any(q == 'other' for n, q, _ in items if n == name):
+            fail(f'{name} has no "other" form in the {label} file')
+for items, label in ((ar_items, 'Arabic'),):
+    for name, q, v in items:
+        where = f'{name} [{q}]'
+        if not v.strip():
+            fail(f'{where} is empty in the {label} file')
+        if HARAKAT.search(v):
+            fail(f'{where} carries a harakat mark, and Arabic UI copy is unvocalized: {v[:60]}')
+        latin = re.sub(r'%[0-9]*\$?[sd]', '', v)
+        for word in ([] if name in LATIN_OK_KEYS else re.findall(r'[A-Za-z]{2,}', latin)):
+            if word.upper() not in ALLOWED_LATIN:
+                fail(f'{where} has Latin text "{word}" inside Arabic copy')
+    names = {name for name, q, _ in items}
+    for name in names:
+        if not any(q == 'other' for n, q, _ in items if n == name):
+            fail(f'{name} has no "other" form in the {label} file')
 
 # every string the code asks for must exist, and a key nothing uses is worth knowing about
 import glob, os
@@ -52,6 +87,7 @@ used = set()
 for f in glob.glob('app/src/main/java/**/*.kt', recursive=True):
     src = open(f, encoding='utf-8').read()
     used |= set(re.findall(r'R\.string\.([A-Za-z0-9_]+)', src))
+    used |= set(re.findall(r'R\.plurals\.([A-Za-z0-9_]+)', src))
 for k in sorted(used - set(en)):
     fail(f'{k} is used in the code and missing from both strings files')
 unused = sorted(set(en) - used)

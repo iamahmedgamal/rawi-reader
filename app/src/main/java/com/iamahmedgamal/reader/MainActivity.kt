@@ -202,7 +202,7 @@ class MainActivity : ComponentActivity() {
                 screen = "reader"
                 // the import is the moment to find out there is no Arabic voice on this phone
                 if (!com.iamahmedgamal.reader.player.VoiceCheck.hasArabicVoice(this@MainActivity)) pendingVoice = true
-                store.unreadable(doc.id)?.let { (bad, total) -> if (bad > 0) unreadableMsg = getString(R.string.import_unreadable_pages, bad, total) }
+                store.unreadable(doc.id)?.let { (bad, total) -> if (bad > 0) unreadableMsg = resources.getQuantityString(R.plurals.import_unreadable_pages, bad, bad, total) }
             }
                 // the reader gets a reason, not the exception's own text
                 .onFailure { errorMsg = getString(R.string.import_failed, getString(importReason(it))) }
