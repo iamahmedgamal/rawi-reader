@@ -46,6 +46,9 @@ for k in sorted(set(en) - set(ar)):
 for k in sorted(set(ar) - set(en)):
     fail(f'{k} is in the Arabic file and not in the English one')
 for k, v in ar.items():
+    # a plural's "value" here is its list of forms, not copy: the forms themselves are checked below
+    if v.startswith('plurals:'):
+        continue
     if not v.strip():
         fail(f'{k} is empty')
     m = HARAKAT.search(v)
