@@ -384,7 +384,9 @@ internal fun AddSheetBody(onPick: () -> Unit, onLink: () -> Unit, onText: () -> 
         Box(Modifier.padding(top = 10.dp, bottom = 12.dp).align(Alignment.CenterHorizontally)
             .width(36.dp).height(4.dp)
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
-            .background(MaterialTheme.colorScheme.outlineVariant))
+            // Material's own handle colour: onSurfaceVariant at 40 percent. outlineVariant was the faintest
+            // token in the scheme on the lightest surface, and a handle nobody sees is a handle nobody pulls.
+            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)))
         Text(stringResource(R.string.lib_add),
             Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
             fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
