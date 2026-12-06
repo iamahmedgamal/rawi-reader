@@ -120,6 +120,10 @@ gradle.taskGraph.whenReady {
             // one JVM per test class and no parallelism: the renderer is not safe to share, and a single
             // JVM keeps the memory picture simple on a runner
             all { t ->
+                // The render tests hold a Compose tree, a Robolectric Android runtime and the screenshot
+                // encoder in one JVM. On the 2 GB build box the default heap gets the process OOM-killed,
+                // so the ceiling is stated rather than inherited. A bigger box can raise it with -PtestHeap.
+                t.maxHeapSize = (project.findProperty("testHeap") as String?) ?: "640m"
                 t.systemProperty("screens", (project.findProperty("screens") ?: "false").toString())
                 t.systemProperty("roborazzi.test.record", "true")
                 t.systemProperty("roborazzi.output.dir",
