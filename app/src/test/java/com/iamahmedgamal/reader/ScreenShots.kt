@@ -159,15 +159,39 @@ class ScreenShots {
         }
     }
 
+    // The library bar with its four actions, so the gear that opens the settings sheet is a thing he can
+    // see rather than a thing I claim exists. The bar lives in the Activity, which no other frame renders.
+    @androidx.compose.runtime.Composable
+    private fun BarFrame(scheme: androidx.compose.material3.ColorScheme) {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+            com.iamahmedgamal.reader.ui.LibraryTopBar({}, {}, {}, {})
+            LibraryScreen(rows(), false, {}, {}, {}, {}, {}, {}, { 0L })
+        }
+    }
+
+    @Test
+    fun libraryTopBar() {
+        compose.setContent { Frame(light) { BarFrame(light) } }
+        compose.onRoot().captureRoboImage("build/screenshots/library-topbar.png")
+    }
+
+    @Test
+    fun libraryTopBarDark() {
+        compose.setContent { Frame(dark) { BarFrame(dark) } }
+        compose.onRoot().captureRoboImage("build/screenshots/library-topbar-dark.png")
+    }
+
     @Test
     fun settingsSheet() {
         compose.setContent { Frame(light) { SettingsFrame(light, 0) } }
         compose.onRoot().captureRoboImage("build/screenshots/settings-sheet.png")
     }
 
+    // amoled, because that is the case where a sheet can vanish into the page: pure black behind it
     @Test
     fun settingsSheetDark() {
-        compose.setContent { Frame(dark) { SettingsFrame(dark, 3) } }
+        val amoled = com.iamahmedgamal.reader.ui.Palette.dark(true)
+        compose.setContent { Frame(amoled) { SettingsFrame(amoled, 3) } }
         compose.onRoot().captureRoboImage("build/screenshots/settings-sheet-dark.png")
     }
 

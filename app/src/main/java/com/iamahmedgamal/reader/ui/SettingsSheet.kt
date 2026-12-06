@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,7 +50,10 @@ fun SettingsSheet(mode: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
 /** The sheet's content, apart from the sheet that shows it, so a test frame renders what he sees. */
 @Composable
 internal fun SettingsSheetBody(mode: Int, onPick: (Int) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 26.dp)) {
+    // the gesture bar is not in the harness, so the note is kept off the sheet's edge by the system inset
+    // plus a small fixed margin: a one-line note clipped by a gesture bar is the kind of thing only a device
+    // shows, and this makes the device and the frame agree
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 18.dp)) {
         Box(
             Modifier.padding(top = 10.dp, bottom = 12.dp).align(Alignment.CenterHorizontally)
                 .width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp))

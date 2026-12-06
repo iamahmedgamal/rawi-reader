@@ -78,7 +78,9 @@ object Palette {
     /** [amoled] is the black mode: the surfaces go to true black, everything else stays warm. */
     fun dark(amoled: Boolean = false): ColorScheme {
         val bg = if (amoled) Color(0xFF000000) else Color(0xFF17130F)
-        val low = if (amoled) Color(0xFF0A0806) else Color(0xFF1D1813)
+        // Pure black is the page in amoled mode, so the sheet surface has to be a step above it or a sheet
+        // stops reading as a sheet. The ladder also has to stay monotonic: lowest was lighter than low.
+        val low = if (amoled) Color(0xFF14100C) else Color(0xFF1D1813)
         return darkColorScheme(
             primary = terracottaTint,
             onPrimary = Color(0xFF3A1A08),
@@ -102,7 +104,7 @@ object Palette {
             surfaceTint = terracottaTint,
             inverseSurface = Color(0xFFE9E1D6),
             inverseOnSurface = Color(0xFF332E27),
-            surfaceContainerLowest = Color(0xFF0F0C09),
+            surfaceContainerLowest = if (amoled) Color(0xFF0A0806) else Color(0xFF0F0C09),
             surfaceContainerLow = low,
             surfaceContainer = Color(0xFF221C16),
             surfaceContainerHigh = Color(0xFF2B241C),

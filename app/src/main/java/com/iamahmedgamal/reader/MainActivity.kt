@@ -291,16 +291,16 @@ class MainActivity : ComponentActivity() {
                 }) { Text(stringResource(R.string.drop_scan)) } },
                 dismissButton = { TextButton({ store.markScanWarned(d.id); bigScan = null }) { Text(stringResource(R.string.keep_scan)) } }) }
         notice?.let { m -> AlertDialog(onDismissRequest = { notice = null }, confirmButton = { TextButton({ notice = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(m) }) }
-        Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.library)) },
-            actions = {
-                IconButton({ startActivity(Intent(this@MainActivity, com.iamahmedgamal.reader.tools.ToolsActivity::class.java)) }) { Icon(Icons.Default.Build, stringResource(R.string.tools_title)) }
-                IconButton({ dialog = "lang" }) {
-                    Icon(Icons.Default.Translate, stringResource(R.string.lang_toggle)) }
-                IconButton({ rep = com.iamahmedgamal.reader.data.Replacements.load(this@MainActivity) }) { Icon(Icons.Default.Edit, stringResource(R.string.replacements_title)) }
-                // the settings sheet replaced the theme icon: one place for appearance, and the sheet is the
-                // same four stored modes the app already reads at launch
-                IconButton({ dialog = "settings" }) { Icon(Icons.Default.Settings, stringResource(R.string.settings_cd)) }
-            }) }) { pad ->
+        Scaffold(topBar = {
+            // the bar is its own composable so a frame can render it: it holds the gear that opens the
+            // settings sheet, and a control nobody has looked at is a control nobody knows is there
+            com.iamahmedgamal.reader.ui.LibraryTopBar(
+                onTools = { startActivity(Intent(this@MainActivity, com.iamahmedgamal.reader.tools.ToolsActivity::class.java)) },
+                onLang = { dialog = "lang" },
+                onReplacements = { rep = com.iamahmedgamal.reader.data.Replacements.load(this@MainActivity) },
+                onSettings = { dialog = "settings" },
+            )
+        }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
                 val ocrNow = ocr
                 // Covers are rendered after the import is already finished, a few per launch, and never on

@@ -1,0 +1,40 @@
+package com.iamahmedgamal.reader.ui
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.iamahmedgamal.reader.R
+
+/**
+ * The library's top bar, apart from the Activity so a frame can render it.
+ *
+ * It carried the theme icon until the settings sheet replaced it. The actions are the same four the
+ * screen had, with the gear last: tools, language, replacements, settings.
+ */
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+fun LibraryTopBar(
+    onTools: () -> Unit,
+    onLang: () -> Unit,
+    onReplacements: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    TopAppBar(
+        title = { Text(stringResource(R.string.library)) },
+        actions = {
+            IconButton(onTools) { Icon(Icons.Default.Build, stringResource(R.string.tools_title)) }
+            IconButton(onLang) { Icon(Icons.Default.Translate, stringResource(R.string.lang_toggle)) }
+            IconButton(onReplacements) { Icon(Icons.Default.Edit, stringResource(R.string.replacements_title)) }
+            IconButton(onSettings) { Icon(Icons.Default.Settings, stringResource(R.string.settings_cd)) }
+        },
+    )
+}
