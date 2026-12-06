@@ -512,6 +512,9 @@ class MainActivity : ComponentActivity() {
         var voice by remember { mutableStateOf(false) }
         var speed by remember { mutableStateOf(false) }
         var voiceNotice by remember { mutableStateOf(false) }
+        // The bundled voice is the voice. When it is in the APK there is nothing to choose, so the list of the
+        // phone voices is not offered at all: a menu of voices beside a bundled one is a menu with no meaning.
+        val bundledVoice = remember { com.iamahmedgamal.reader.player.VoiceCatalog.installed(this@MainActivity) }
         LaunchedEffect(pendingVoice) {
             if (pendingVoice) { pendingVoice = false; voice = true; voiceNotice = true }
         }
@@ -521,7 +524,7 @@ class MainActivity : ComponentActivity() {
                 if (st.sentCount > 0) (st.sentIdx + 1) * 100 / st.sentCount else -1,
                 onBack = { screen = "library"; docs = store.list() },
                 onChapters = { chapters = true },
-                onVoice = { voice = true })
+                onVoice = if (bundledVoice) null else ({ voice = true }))
         }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // where he is in the book belongs at the top, not next to the controls: it is the one
@@ -643,15 +646,8 @@ class MainActivity : ComponentActivity() {
                 // hearing the voice must not need playback first: one control speaks a short sample in the
                 // selected voice, on its own engine, and never prints an engine id
                 VoiceSampleButton(store)
-                // the voice is the thing he is most likely to want to change, so it sits under the controls
-                TextButton({ voice = true }) {
-                    Icon(Icons.Default.RecordVoiceOver, contentDescription = null, Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        stringResource(R.string.voice_current, st.voiceName ?: stringResource(R.string.voice_default)),
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
+                // What reads the book: the bundled voice states itself, a build without one keeps the picker.
+                VoiceLine(bundledVoice, st.voiceName) { voice = true }
             }
         }
         if (chapters) {

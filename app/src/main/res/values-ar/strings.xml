@@ -213,4 +213,5 @@
     <string name="theme_dark">غامق</string>
     <string name="theme_black">أسود</string>
     <string name="theme_note">الاختيار بيتحفظ، وبيتطبق على كل الشاشات.</string>
+    <string name="voice_bundled">صوت راوي، يقرأ بدون إنترنت</string>
 </resources>

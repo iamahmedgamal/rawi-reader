@@ -85,3 +85,36 @@ The ONNX export of Nabra-82M does not fit this 2 GB box: the dynamic-shape expor
 is a scheduling problem, not a design one: it runs on any box with 8 GB, and the graph is a plain
 StyleTTS2 with `disable_complex=True`, so it is exportable. Until then Nabra runs on the host through
 PyTorch, and the app keeps CLArTTS behind the seam.
+
+## The picker pass (6 Dec 13:0x): no list, and the seam unchanged
+
+The rule: **no list of voices is shown.** The bundled voice is the voice; the phone voices are not
+offered beside it. `VoiceCatalog.installed()` is a cheap asset check, and when it is true the reading
+screen's voice line states «صوت راوي، يقرأ بدون إنترنت» instead of a button, and the bar loses its
+voice icon. A build with no bundled model (a debug build without the fetch step) keeps the picker,
+because that build has nothing else to read with. Both states are frames:
+`voice-line-bundled.png`, `voice-line-picker.png`.
+
+What ships today and what is next, in one place:
+
+| | shipped voice | upgrade voice |
+|---|---|---|
+| model | CLArTTS Piper voice (`ar_JO-clartts-medium`) | Nabra-82M (`oddadmix/Nabra-82M-v0.1`), voice `af_msa` |
+| licence as written | model card: dataset "Attribution 4.0 International" (CC BY 4.0) | repository card metadata `license: apache-2.0` |
+| where | https://huggingface.co/rhasspy/piper-voices (ar/ar_JO/clartts/medium), dataset https://www.clartts.com/ | https://huggingface.co/oddadmix/Nabra-82M-v0.1 |
+| LICENSE file in repo | n/a (model card) | **none**; the card frontmatter is the whole record |
+| runs on a phone today | yes: bundled ONNX, `PiperEngine`, 63 MB | not yet: PyTorch only, ONNX export needs more than 2 GB |
+| needs a diacritizer | no | yes (CATT, 93 MB, sized in docs/DIACRITIZER.md) |
+
+**Why it sounds human, in the only terms I can honestly offer.** I do not hear. For CLArTTS the render
+of a passage was compared with the human recording of the same passage from the dataset: duration 13.21 s
+against 13.31 s, pitch spread 2.13 against 2.16 semitones, loudness variation 0.73 against 0.74. The
+synthetic voice carries the human recording's timing and prosody almost exactly, which is the closest
+thing to "sounds human" that a measurement can say, and it is not the same as hearing it. The ear
+verdict is Ahmed's.
+
+**The future constraint, written down so it is not rediscovered:** a non-commercial licence stops being
+fine the day Pro ships for money. Ahmed's ruling today is that the test is only whether it costs him
+nothing and whether it can go on Google Play, so this is not a blocker for either voice above. It is a
+constraint on any voice added later, and the seam is what keeps that a one-file change: `SpeechEngine`
+plus one line in `VoiceCatalog`.

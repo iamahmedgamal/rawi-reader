@@ -90,6 +90,15 @@ object VoiceCatalog {
     const val MODEL = "ar_JO-clartts-medium.onnx"
     const val CONFIG = "ar_JO-clartts-medium.onnx.json"
 
+    /**
+     * Is a bundled voice in this APK at all? A cheap asset check, not an engine: the reading screen asks
+     * this to decide whether a list of the phone's voices belongs on the screen, and building an ONNX
+     * session to answer a question about a menu would cost more than the menu.
+     */
+    fun installed(context: Context): Boolean = runCatching {
+        context.assets.list(DIR)?.any { it == MODEL } == true
+    }.getOrDefault(false)
+
     fun engine(context: Context): PiperEngine? = runCatching {
         val cfg = JSONObject(
             context.assets.open("$DIR/$CONFIG").bufferedReader().use { it.readText() }

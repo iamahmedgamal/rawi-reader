@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -42,7 +43,8 @@ internal fun ReaderBar(
     pct: Int,
     onBack: () -> Unit,
     onChapters: () -> Unit,
-    onVoice: () -> Unit,
+    /** Null when a bundled voice ships: then there is no list of the phone voices to open. */
+    onVoice: (() -> Unit)?,
     /** Where the title's cut landed, when a frame needs to report the index rather than guess it. */
     onTitleFit: ((com.iamahmedgamal.reader.ui.WordFit.Cut) -> Unit)? = null,
 ) {
@@ -70,8 +72,30 @@ internal fun ReaderBar(
         navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         actions = {
             IconButton(onChapters) { Icon(Icons.Default.List, stringResource(R.string.chapters)) }
-            IconButton(onVoice) { Icon(Icons.Default.RecordVoiceOver, stringResource(R.string.voice_title)) }
+            if (onVoice != null) IconButton(onVoice) { Icon(Icons.Default.RecordVoiceOver, stringResource(R.string.voice_title)) }
         })
+}
+
+/**
+ * What reads the book, under the controls. With a bundled voice there is nothing to choose, so the line
+ * states it; without one the picker stays, because a build with no voice needs a way to pick the phone voices.
+ * Its own composable so a frame can show both states.
+ */
+@Composable
+internal fun VoiceLine(bundled: Boolean, current: String?, onPick: () -> Unit) {
+    if (bundled) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.RecordVoiceOver, contentDescription = null, Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.voice_bundled), style = MaterialTheme.typography.labelMedium)
+        }
+    } else {
+        androidx.compose.material3.TextButton(onPick) {
+            Icon(Icons.Default.RecordVoiceOver, contentDescription = null, Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(current ?: stringResource(R.string.voice_default), style = MaterialTheme.typography.labelMedium)
+        }
+    }
 }
 
 // The row above the controls, from the approved concept: the speed he is on at one end, the sleep timer

@@ -169,6 +169,32 @@ class ScreenShots {
         }
     }
 
+    // The voice line under the reader's controls, both states: the bundled voice states itself, and a build
+    // with no bundled voice keeps the picker. This is the control the "no list of voices" rule changed.
+    @Test
+    fun voiceLineBundled() {
+        compose.setContent {
+            Frame(light) {
+                androidx.compose.foundation.layout.Column(Modifier.padding(20.dp)) {
+                    com.iamahmedgamal.reader.VoiceLine(bundled = true, current = null) {}
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/voice-line-bundled.png")
+    }
+
+    @Test
+    fun voiceLinePicker() {
+        compose.setContent {
+            Frame(light) {
+                androidx.compose.foundation.layout.Column(Modifier.padding(20.dp)) {
+                    com.iamahmedgamal.reader.VoiceLine(bundled = false, current = "العربية، مصر") {}
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/voice-line-picker.png")
+    }
+
     @Test
     fun libraryTopBar() {
         compose.setContent { Frame(light) { BarFrame(light) } }
