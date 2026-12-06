@@ -35,8 +35,17 @@ jobs:
           gradle-version: 8.9
       - name: Build debug APK
         run: gradle :app:assembleDebug -Parm64=true -Pvcode=${{ github.run_number }} --no-daemon --stacktrace
-      - name: Rename
-        run: cp app/build/outputs/apk/debug/app-debug.apk reader-debug.apk
+      # The file name is Gradle's to choose, not the workflow's: the last run built fine and the step after it
+      # failed on a hard-coded app-debug.apk. Find what was built, say what it is, and copy that.
+      - name: Collect the APK
+        run: |
+          set -euo pipefail
+          ls -l app/build/outputs/apk/debug/
+          apk=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          test -n "$apk"
+          cp "$apk" reader-debug.apk
+          ls -l reader-debug.apk
+          sha256sum reader-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: reader-debug-apk
