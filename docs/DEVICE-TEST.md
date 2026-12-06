@@ -302,6 +302,32 @@ For anything that fails: the item number, what you saw instead, and the sentence
 wrong. A screenshot of the notification helps for item 3. If everything passes, one line saying so is
 enough.
 
+## The sitting for the redesign and the text size (three items, about five minutes)
+
+These cover what the redesign series changed and the one setting that decides whether the app is usable
+by someone who needs it. None of it has run on a phone.
+
+1. **The phone's text size, at 200%.**
+   Settings, Display, Font size, all the way up. Open a book with real text (EPUB, Word, or a PDF with a
+   text layer) and read a page.
+   Pass: the page's text is visibly larger, the column keeps its margins, no line is cut off at the page's
+   foot, and the page number at the bottom is larger too. Then change the size back while the book is open
+   and reopen it.
+   Pass: the reading position comes back to the same sentence, not to the same page number - at a larger
+   size the same sentence is on a later page, and the word the voice is on is marked on the page shown.
+
+2. **A long title, cleaned.**
+   Import a file whose name is a download name, like the one that started this: a book name, hyphens, and
+   a site name before the extension.
+   Pass: the bar and the shelf show the book's name with spaces («أيام مع الباشا»), not the file's name,
+   and no `.pdf` or site name appears. A title too long for the bar ends in an ellipsis rather than being
+   cut mid-letter. A name that is nothing but a site name shows as-is.
+
+3. **The word marker.**
+   Play a page of text and watch the line being read.
+   Pass: a short rust-coloured rule sits under the word being spoken and moves with the voice. It is the
+   position marker, not a divider: it is under one word, not across the column.
+
 ## Known limits that are not bugs
 
 - A phone photo of a page is not a scan: the OCR reads clean scans at 0.00 % word error and hard phone

@@ -1583,7 +1583,27 @@ Deviations from the renders, all ruled: digits follow docs/ARABIC-COPY.md (Arabi
 not the render; «كمل» has no shadda (the no-vocalization copy rule), though the render shows one; search
 is not painted (no search feature exists); chapters and voice stay in the reading bar.
 
-Still owed: the import sheet as a real bottom sheet with handle and icon tiles; the 200% font defect
-(TextPageView paints at a fixed size, so page text does not grow with the system font - scale the paint,
-re-paginate, anchor the position to the word, frames at 100% and 200% of the same page, same word marked).
-And the standing two: resume behaviour and the voice check at import need the APK on his phone.
+Still owed: the import sheet as a real bottom sheet with handle and icon tiles. And the standing two:
+resume behaviour and the voice check at import need the APK on his phone.
+
+## 2026-12-06 03:05 - the 200% page, the shelf's one status, and what the rust rule is
+
+**What the rust-coloured rule under a word is** (asked for by name, so it belongs next to the frames): it
+is the word-position marker, `TextPageView.mark`. It is drawn from the same word box the layout measured
+and the voice is reading, so it marks the word being spoken - never a divider, never an underline. In the
+reading frames it sits under «جاء».
+
+**The shelf cell shows one status** (`3a8f296`): finished beats a note and a place, then preparing, then
+the note that explains the position, then the plain position, then "not started", decided by
+`LibraryView.cellOf` and checked over all 48 combinations of the four inputs. The line keeps 8dp clear of
+the card's far edge and clamps to two lines, so a long status cannot read as the next card's; the cell
+uses its own short form of the page note and the card keeps the sentence.
+
+**The page follows the phone's text size** (`69fefb2`): the body paints at `BODY_SP * density * fontScale`,
+the leading and the lines per page follow it, and pagination is measured again at the new size. The page
+number is derived from the sentence (`PageLayout.pageOf`), not kept as a number, which is what puts the
+reader back on the same sentence - and the same word - after re-pagination. `tests/PageCheck.kt` holds the
+arithmetic (6 pages become 20, the sentence's page 4 becomes 12, the word's box present on its page in
+both); `lane-reader-anchor-100-69fefb2.png` and `lane-reader-anchor-200-69fefb2.png` are the same chapter
+at 100% and 200% - page ١ and page ٤, the same word marked in both. What a frame cannot show is the system
+setting itself; that is item 5 of docs/DEVICE-TEST.md.
