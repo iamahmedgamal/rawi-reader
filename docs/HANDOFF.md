@@ -1607,3 +1607,25 @@ arithmetic (6 pages become 20, the sentence's page 4 becomes 12, the word's box 
 both); `lane-reader-anchor-100-69fefb2.png` and `lane-reader-anchor-200-69fefb2.png` are the same chapter
 at 100% and 200% - page ١ and page ٤, the same word marked in both. What a frame cannot show is the system
 setting itself; that is item 5 of docs/DEVICE-TEST.md.
+
+## 2026-12-06 03:44 - lines end at a space, the update prompt can be seen, and what CI actually does
+
+**A cut line ends at a space** (`f59d76c`): `ui/WordFit.fit` drops whole words until the rest fits with the
+marker after it, and `ui/FitText` measures against the width its parent gives it - never against its own
+result, which would shrink the line, cut more, and shrink again. The bar title (one line) and the shelf
+status (two lines) both use it. The measured cuts at 360dp: the long title stops at character 25 of 42,
+the twelve-word boundary case at 20 of 59; at 430dp, 33 and 30. `tests/WordFitCheck.kt` holds the rule;
+the frames write their own numbers to `build/screenshots/title-fit.txt`.
+
+**The update prompt can be looked at** (`38b78f6`): it was inline in MainActivity, which is why nothing
+could render it. `UpdatePrompt.kt` holds it now, and `lane-update-prompt-light/dark-38b78f6.png` are frames
+of it - labelled renders, because the alert is its own window and the shipped build cannot reach the state
+at all. The gap stands: either the reader gets an update feed or the dialog comes out of the build.
+
+**CI, measured** (`2ba9cbb` reverted by `c7ad100`): every workflow in this repo is `workflow_dispatch`
+only, so a push tests nothing. The push trigger went in, fired once, and came back out on instruction
+while the cost was decided. That one run - the same job a dispatch runs - took **3 min 8 s** wall
+(`run_duration_ms` 188000) and reported **0 ms billable** on UBUNTU; December so far is 66 runs and 341
+minutes of wall clock. The billing endpoint needs a user-scoped token this one does not have, so the
+month's remaining is unknown rather than zero. `test.yml` now has a `jvm` job that compiles the app and
+runs nine emulator-free suites, with the emulator job behind a dispatch input, default off.
