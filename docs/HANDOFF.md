@@ -1547,3 +1547,17 @@ now happens only when a caller asks for it (`fix(raw, forceReverse = true)`), wh
 
 Copy rules held: 192 keys in each strings file, all used, unvocalized Arabic, 15sp helper text. Not rendered this
 pass - the new lines are single Text rows in existing layouts, and no frame was captured for them.
+
+## 02:06 — frames for both new lines, and where the night ends
+
+- `ReaderHead.kt` holds the reader's header (chapter title, resume line, voice notice, «من البداية») as one
+  composable; `AddSheetBody` in `LibraryScreen.kt` does the same for the import sheet. Both exist so a frame
+  can render the real layout without a service. Screens keep state; composables keep layout.
+- Frames rendered and inspected at native size (Robolectric/Roborazzi, ar-EG, light): `library-add-sheet`
+  (the file-stays-on-the-phone line wraps to two right-aligned lines, clear of the rows) and `reader-resume`
+  (progress, chapter, «هتكمل من آخر مكان» in primary, «من البداية» below - nothing crowds).
+- **Still unverified by construction, both needing the APK on his phone:** the resume line's behaviour over
+  time (shows once per book, hides on first play) and the voice check at import. State over time and a real
+  TTS engine are not things this box has.
+- Branch `reconstruct/2026-12-04` ends the night clean and pushed at `f86cb72`; nine commits, no workflow
+  fired (Actions run count 65 throughout).
