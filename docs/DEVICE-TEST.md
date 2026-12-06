@@ -337,7 +337,17 @@ by someone who needs it. None of it has run on a phone.
    should name something he can act on: no readable text, a locked file, a format the app cannot open.
    A failure with no reason is a fail, and so is a reason that is a code or an English sentence.
 
-5. **The update prompt.**
+5. **The phone's voice as a fallback, and the sentence that says so.**
+   This one needs a phone with no working TTS, so it is easiest with the Arabic voice data uninstalled
+   (Settings > General management > Text-to-speech, remove the Arabic voice) or with TTS disabled.
+   Open a book and press play.
+   Pass: the app still reads with the bundled voice and says nothing about the phone. If the bundled
+   voice cannot speak (a build without the voice asset, or a sentence that fails to render), the phone's
+   voice reads it and one line appears under the controls: «تعذر تشغيل الصوت المضمن، فيقرأ الآن بصوت
+   الهاتف.» The line appears once, cannot be tapped, and no list of the phone's voices appears anywhere.
+   A silent voice change is a fail, and so is a phone's voice offered as a choice.
+
+6. **The update prompt.**
    This one cannot be reached by tapping: there is no update feed in the build, so the dialog exists in the
    code and nothing triggers it. Skip it on the phone. It is listed here so that whoever reads the list
    knows it was checked and found unreachable, rather than missed.
@@ -347,6 +357,8 @@ by someone who needs it. None of it has run on a phone.
 - A phone photo of a page is not a scan: the OCR reads clean scans at 0.00 % word error and hard phone
   photos at about 2.6 % in the harnesses, so expect a few wrong words on photographed pages.
 - The online voice needs a network connection and has a daily free share; offline reading uses the
-  system voice. The voice list shows no download size, because Android's TTS API does not report one.
+  bundled voice, with the phone's own voice only when the bundled one cannot speak (one line on the
+  screen says so). The phone's voice list shows no download size, because Android's TTS API does not
+  report one.
 - Import and OCR run on the phone. The online voice is the one thing that leaves it: the sentence being
   read is sent to the Worker to fetch its audio. The system voice keeps everything on the device.
