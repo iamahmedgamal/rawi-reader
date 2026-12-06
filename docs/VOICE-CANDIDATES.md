@@ -68,3 +68,23 @@ string from the one espeakng-loader gave, and KemeTone rendered it to 5.12 s of 
 that render: "No speech detected" — the same result as the loader's IPA. The vendor's own `example.py`
 run on this box fails the same way, while the vendor's published sample transcribes word for word.
 So the fault is in the local runtime path, not in the phoneme string. KemeTone stays not shippable.
+
+## Offline sweep, licence first (Dec 6, 11:27)
+
+Gate: a render that does not transcribe back word for word is out, whatever it sounds like.
+
+| model | licence | size | ran here | transcript |
+|---|---|---|---|---|
+| oddadmix/micro-voca-arabic | Apache-2.0 | 12 MB ONNX, 2.3M params, 24 kHz, 8 voices | yes, all 8 voices | word for word |
+| GhaythMahadin/tiny-voca-arabic-v2.1 | Apache-2.0 | 21 MB ONNX, 4.5M params, same 8 voices | yes, sm3 and am6 | word for word |
+| oddadmix/Nabra-82M-v0.1 | Apache-2.0 | 312 MB torch | no | - |
+| abdullah/tiny-voca-ar-v2 | Apache-2.0 | 20 MB ONNX + separate vocos | no, own front end and vocoder | - |
+| silma-ai/silma-tts | Apache-2.0 | torch, GB-scale | no | - |
+| sherif1313/3arab-TTS-500M-v2 | Apache-2.0 | 500M, voice design step | no | - |
+| AliAbdallah/egyptian-arabic-tts-chatterbox | Apache-2.0 | ~2 GB repo, GPU-shaped | no | - |
+| nineninesix/kani-tts-400m-ar | "other" | 400M | out on licence | - |
+| KemeTone | Apache-2.0 | 82M | yes, earlier | no speech detected |
+
+Note on like-for-like: the voca front end wants diacritized text and its CATT diacritizer was not
+installed, so the sentence was supplied with harakat by hand; CLArTTS read it undiacritized. Same
+words, different input form. Its phonemizer is a 49-symbol MSA set with no GPL component.
