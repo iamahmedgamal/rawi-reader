@@ -1,3 +1,5 @@
+# The push trigger on work branches watches tests/**: this file is the cheapest path in that list, so a
+# one-line change here is how the trigger is proved to fire without touching the app.
 #!/usr/bin/env bash
 # Evidence that can come from a previous run is not evidence.
 # Three greens tonight were artifacts rather than results: a render that lied about two words because
