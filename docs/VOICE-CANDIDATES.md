@@ -60,3 +60,11 @@ Host numbers only. Packaging, on-device speed and APK size are untested, and no 
 2. Confirm from Kokoro's own card whether it carries Arabic natively, so the KemeTone route is not the only
    Kokoro-family option.
 3. One consolidated audio set with the matrix, and the phonemiser question stated as the decision it is.
+
+## KemeTone: the phonemiser is not the fault (Dec 6, 11:14)
+
+Piper's own bundled espeak bridge (`EspeakPhonemizer().phonemize("ar", …)`) produced a different IPA
+string from the one espeakng-loader gave, and KemeTone rendered it to 5.12 s of audio. Transcription of
+that render: "No speech detected" — the same result as the loader's IPA. The vendor's own `example.py`
+run on this box fails the same way, while the vendor's published sample transcribes word for word.
+So the fault is in the local runtime path, not in the phoneme string. KemeTone stays not shippable.
