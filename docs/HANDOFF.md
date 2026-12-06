@@ -1629,3 +1629,21 @@ while the cost was decided. That one run - the same job a dispatch runs - took *
 minutes of wall clock. The billing endpoint needs a user-scoped token this one does not have, so the
 month's remaining is unknown rather than zero. `test.yml` now has a `jvm` job that compiles the app and
 runs nine emulator-free suites, with the emulator job behind a dispatch input, default off.
+
+## Signing, and why a debug APK can go straight over the installed one
+
+Written 2026-12-06. The next person to touch this will ask, so: every APK this project has published was
+built by the workflow as `:app:assembleDebug` with `-Parm64 -Pvcode`, so every one of them is signed with
+the throwaway key committed at `app/keys/test.jks` (alias `test`), under the package
+`com.iamahmedgamal.reader`. Certificate SHA-256 `5b8dd2375af7ee406f57b9a7924d0023aaff604c3bbd600f2d4c2d77a3ef6056`,
+checked on both the published `rawi-0.1.23-arm64.apk` and a locally built 0.1.26.
+
+That means a locally built debug APK **installs straight over the published one: no uninstall, no data
+loss**, provided its versionCode is equal to or higher than what is installed. The release build type has
+no signingConfig at all, so `assembleRelease` is unsigned; there is no release-signed artifact anywhere. A
+build signed with any other key would need an uninstall and would lose local data.
+
+Local builds: `gradle :app:assembleDebug -Pnominify -Pvcode=<n> -Parm64=true`. `-Pnominify` exists because
+R8 alone runs longer than one command slice on the 2 GB box; it costs about 80 KB against the published
+shrunk file (24.99 MB against 24.91 MB), so a local build is a fair stand-in for install testing and is not
+the artifact to publish.
