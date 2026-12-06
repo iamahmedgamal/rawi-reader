@@ -27,8 +27,12 @@ class OrtRunner(context: Context, assetPath: String, private val threads: Int = 
 
     init {
         val dest = File(context.filesDir, "voice/" + assetPath.substringAfterLast('/'))
-        val assetLen = context.assets.openFd(assetPath).use { it.length }
-        if (!dest.isFile || dest.length() != assetLen) {
+        // A compressed asset has no file descriptor, so openFd throws rather than lying. Fall back to
+        // "any complete copy will do", which is what the length check is for in the uncompressed case.
+        val assetLen = runCatching { context.assets.openFd(assetPath).use { it.length } }.getOrNull()
+        val stale = if (assetLen != null) !dest.isFile || dest.length() != assetLen
+                    else !dest.isFile || dest.length() < (1L shl 20)
+        if (stale) {
             dest.parentFile?.mkdirs()
             val part = File(dest.parentFile, dest.name + ".part")
             context.assets.open(assetPath).use { input ->

@@ -50,3 +50,15 @@ behaviour before any of this existed. Nobody ships a silent reader by accident.
   the order of the scales.
 - Not checked: the ONNX call on a device, how fast a render is on a phone, and how it sounds.
   Those are device facts.
+
+## The asset must be stored, not deflated (found 6 Dec 12:16)
+
+First APK with the voice inside had `assets/piper/ar_JO-clartts-medium.onnx` **Defl:N**. A compressed
+asset has no file descriptor, so `assets.openFd()` throws, `OrtRunner` fails, `VoiceCatalog.engine`
+returns null, and the app reads with no voice at all — the silent reader, arriving as a shrug rather
+than an error. Two fixes, both in:
+
+- `androidResources { noCompress += listOf("onnx") }` so the model is **Stored** and has a descriptor.
+- `OrtRunner` no longer trusts `openFd`: if it throws, a copy larger than 1 MB is accepted as complete.
+
+Verified in the built APK: `63221984 Stored assets/piper/ar_JO-clartts-medium.onnx`.

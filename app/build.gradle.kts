@@ -100,7 +100,12 @@ gradle.taskGraph.whenReady {
     }
 }
 
-buildFeatures { buildConfig = true }
+// The voice model must be read as a file descriptor (onnxruntime wants a path), and an aapt2-compressed
+    // asset has none. Stored rather than deflated: it barely compresses anyway, and it keeps assets.openFd()
+    // working, which is what OrtRunner copies from.
+    androidResources { noCompress += listOf("onnx") }
+
+    buildFeatures { buildConfig = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
