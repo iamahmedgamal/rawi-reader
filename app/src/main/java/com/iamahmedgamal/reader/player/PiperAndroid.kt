@@ -108,6 +108,9 @@ object VoiceCatalog {
         for (k in ids.keys()) map[k] = ids.getJSONArray(k).getInt(0)
         val audio = cfg.optJSONObject("audio")
         val inf = cfg.optJSONObject("inference")
+        // The word list loads on the first render, never on the main thread: a book carries no
+        // harakat, and without them the phonemiser emits a consonant skeleton the voice cannot say.
+        val lexicon = java.util.concurrent.atomic.AtomicReference<com.iamahmedgamal.reader.voice.ArabicLexicon?>(null)
         val voice = PiperVoice(
             idMap = map,
             sampleRate = audio?.optInt("sample_rate") ?: 22050,
@@ -115,6 +118,11 @@ object VoiceCatalog {
             lengthScale = (inf?.optDouble("length_scale", 1.0) ?: 1.0).toFloat(),
             noiseW = (inf?.optDouble("noise_w", 0.333) ?: 0.333).toFloat(),
             runner = OrtRunner(context, "$DIR/$MODEL"),
+            vowelize = { text ->
+                val lex = lexicon.get()
+                    ?: com.iamahmedgamal.reader.voice.ArabicLexicon.load(context).also { lexicon.set(it) }
+                com.iamahmedgamal.reader.voice.ArabicVowelGuess.guess(text, lex::lookup)
+            },
         )
         PiperEngine(voice, "clartts")
     }.getOrNull()

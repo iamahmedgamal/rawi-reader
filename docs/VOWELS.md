@@ -1,0 +1,49 @@
+# Harakat for a book that prints none
+
+The bundled voice was trained on fully diacritized Arabic. A book carries almost none, so the
+phonemiser emitted a consonant skeleton (`جلس` → `dʒls`) and the rendered audio was not speech:
+a transcriber returns "No speech detected" on 38 seconds of it. That was 0% of the source words
+recovered, measured, not estimated.
+
+Two things fix it, and they ship together:
+
+1. `voice/ArabicVowelGuess.kt` - our own rules. A lexicon of the closed class, clitic analysis
+   (و ف ب ك ل س, the article, the pronoun suffixes), then a pattern pass over the stem that decides
+   syllable shape from the letters. A word that already carries any haraka is returned untouched,
+   so a diacritized book keeps its own reading.
+2. `assets/vowels/ar-lex.txt.gz` - 31,715 word readings, 643 KB raw, **175,249 bytes in the APK**,
+   asked before the rules and after the closed-class list. Provenance and licence in
+   `assets/vowels/NOTICE.txt`.
+
+## Measurements
+
+120-word passages of real undiacritized book prose (كليلة ودمنة, Wikisource), read by the shipped
+voice through the shipped path, transcribed, then aligned word by word against the source.
+"Recovered" allows a one-letter transcriber slip; "exact" does not.
+
+Passage A is the passage the rules were built against. **Passage B is held out** and is the number
+to judge by.
+
+| path | A exact | A recovered | B exact | B recovered |
+|---|---|---|---|---|
+| before: no harakat | 0.0% | 0.0% | - | - |
+| rules only | 96.7% | 99.2% | 68.3% | 80.8% |
+| rules + 12k lexicon | - | - | 80.0% | 90.8% |
+| rules + full 40k lexicon | - | - | 82.5% | 89.2% |
+| CATT diacritization in place | 89.2% | 97.5% | 94.2% | 96.7% |
+
+Reading it honestly: the last six to eight points need a model that knows the word in a sentence.
+A bigger word list does not buy them - the app's frequency list covers only 75% of a book's words
+even at 40k entries, and the run-to-run transcriber variance is about 1.5 points, which is why the
+12k and 40k rows sit inside each other. CATT stays an optional one-time download, off by default.
+
+Known limits, stated in the release note: the lexicon reads each word alone, so a case ending can
+come out nominative mid-phrase (بَابٌ الْمِلْكِ for باب الملك); the rules get the vowel inside an
+unfamiliar word wrong about as often as right; and no shadda is added outside the article.
+
+## Bench rule: transcribe WAV, never the compressed file
+
+The same audio encoded as Opus came back "No speech detected" twice while the WAV of the identical
+render transcribed fine. Any comparison built on the compressed file can therefore read as a zero
+that is not there. Every number above was measured from WAV. Re-run the baseline from WAV before
+believing a regression.

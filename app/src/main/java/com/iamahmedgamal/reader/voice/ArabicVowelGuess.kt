@@ -348,13 +348,20 @@ object ArabicVowelGuess {
         Suffix("\u064A", "\u064A", KASRA)                                               // ي (my)
     )
 
-    /** Text in, text out. Only Arabic words that carry no marks are touched. */
-    fun guess(text: String): String {
+    /** The lookup form of a word: no marks, alef and alef-maksura folded. [ArabicLexicon] is keyed by it. */
+    fun keyOf(w: String): String = normKey(w)
+
+    /**
+     * Text in, text out. Only Arabic words that carry no marks are touched. [lexicon] is asked before
+     * the rules and after the closed-class list: a word list knows the reading of a word it has, and
+     * the rules are what covers everything else.
+     */
+    fun guess(text: String, lexicon: ((String) -> String?)? = null): String {
         if (text.isEmpty()) return text
         val out = StringBuilder(text.length + text.length / 3)
         val word = StringBuilder()
         fun flush() {
-            if (word.isNotEmpty()) { out.append(word(word.toString())); word.setLength(0) }
+            if (word.isNotEmpty()) { out.append(word(word.toString(), lexicon)); word.setLength(0) }
         }
         for (ch in text) {
             if (isLetter(ch) || isMark(ch)) word.append(ch)
@@ -365,13 +372,14 @@ object ArabicVowelGuess {
     }
 
     /** One word. A word carrying any haraka is returned exactly as it came in. */
-    fun word(w: String): String {
+    fun word(w: String, lexicon: ((String) -> String?)? = null): String {
         if (w.isEmpty()) return w
         for (c in w) if (isMark(c)) return w
         for (c in w) if (!isLetter(c)) return w
         val key = normKey(w)
         if (key in LEAVE) return w
         LEX[key]?.let { return it }
+        lexicon?.invoke(key)?.let { return it }
 
         // clitics first: the stem is what the pattern pass can read
         for (p in PREFIX) {
@@ -380,7 +388,7 @@ object ArabicVowelGuess {
             val min = if (p.key.length == 1) 3 else 2
             if (rest.length < min) continue
             if (rest.all { !isLetter(it) }) continue
-            val body = word(rest)
+            val body = word(rest, lexicon)
             if (body.isNotEmpty()) return p.out + body
         }
         return withSuffix(w)

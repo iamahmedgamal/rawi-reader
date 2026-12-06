@@ -1,0 +1,6 @@
+The word readings in ar-lex.txt.gz were produced with the CATT Arabic diacritization model,
+github.com/abjadai/catt, Copyright 2024 Faris Alasmari and Haris Mansoor, licensed under the
+Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Only the readings are shipped:
+no model weights, no runtime code from that project, and no network access.
+
+The word list itself is the frequency list already in this app (assets/ar_freq.txt).

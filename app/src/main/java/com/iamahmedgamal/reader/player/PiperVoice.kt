@@ -20,13 +20,19 @@ class PiperVoice(
     private val lengthScale: Float,
     private val noiseW: Float,
     private val runner: Runner,
+    /**
+     * Adds the harakat a book does not print, before the phonemes are built. Defaults to identity so a
+     * check can feed exact phonemes; the app passes [com.iamahmedgamal.reader.voice.ArabicVowelGuess]
+     * with the word list behind it.
+     */
+    private val vowelize: (String) -> String = { it },
 ) {
     /** The model, wrapped. Returns raw float audio in [-1, 1]. */
     interface Runner {
         fun infer(ids: LongArray, scales: FloatArray): FloatArray
     }
 
-    fun ids(text: String): LongArray = idsForPhonemes(ArabicG2P.phonemize(text))
+    fun ids(text: String): LongArray = idsForPhonemes(ArabicG2P.phonemize(vowelize(text)))
 
     /** Phoneme string to ids. Public so a check can feed it the library's own phoneme list. */
     fun idsForPhonemes(phonemes: String): LongArray {
