@@ -1,19 +1,14 @@
 name: emulator-test
 # Batch mode: manual only — run for a batched build or a critical fix.
 on:
+  # Manual only, until the cost of a run is on the record and the paths filter is chosen. A dispatch runs
+  # the cheap job; the emulator job runs only when asked, because it costs up to an hour of runner time.
   workflow_dispatch:
-  # A push to the reconstruction branch runs the cheap half: the app compiles, and the suites that need no
-  # emulator run. The emulator job stays manual because it costs up to an hour of runner time, and a push
-  # is not worth an hour. Paths are filtered so a docs or markdown push does not spend a minute of budget.
-  push:
-    branches: [ reconstruct/2026-12-04 ]
-    paths:
-      - 'app/src/main/**'
-      - 'app/src/test/**'
-      - 'tests/**'
-      - '**/*.gradle'
-      - '**/*.gradle.kts'
-      - '.github/workflows/test.yml'
+    inputs:
+      emulator:
+        description: 'Run the emulator job too'
+        type: boolean
+        default: false
 # One run per ref: a superseded run is cancelled instead of billing twice. Actions minutes are the budget.
 concurrency:
   group: emulator-test-${{ github.ref }}
@@ -24,7 +19,6 @@ jobs:
   # (they compile a hand-picked file set, so a broken Android file passes them), and then runs the suites
   # that need no device. The box run stays the primary evidence; this is the second pair of eyes.
   jvm:
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -44,7 +38,7 @@ jobs:
           KOTLINC=/tmp/kotlinc/bin/kotlinc SUITES=wordfit,libview,bidi,pagecheck,importreason,voicelabel,notiftext,sleeptimer,speakrules bash tests/run-jvm.sh
 
   test:
-    if: github.event_name == 'workflow_dispatch'
+    if: inputs.emulator
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
