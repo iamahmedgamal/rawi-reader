@@ -341,7 +341,9 @@ by someone who needs it. None of it has run on a phone.
    This one needs a phone with no working TTS, so it is easiest with the Arabic voice data uninstalled
    (Settings > General management > Text-to-speech, remove the Arabic voice) or with TTS disabled.
    Open a book and press play.
-   Pass: the app still reads with the bundled voice and says nothing about the phone. If the bundled
+   Two cases, and they must not be confused. **A phone whose TTS engine is broken or disabled reads the
+   whole book with the bundled voice** - that is the pass, and it shows nothing about the phone.
+   **If the bundled
    voice cannot speak (a build without the voice asset, or a sentence that fails to render), the phone's
    voice reads it and one line appears under the controls: «تعذر تشغيل الصوت المضمن، فيقرأ الآن بصوت
    الهاتف.» The line appears once, cannot be tapped, and no list of the phone's voices appears anywhere.

@@ -101,6 +101,8 @@ run ArabicFixCheckKt arabicfix \
 run ArabicTextPrepCheckKt textprep \
   "$SRC/voice/ArabicTextPrep.kt" tests/ArabicTextPrepCheck.kt
 
+run DiacritizerCheckKt diacritizer \
+  $SRC/player/Diacritizer.kt tests/DiacritizerCheck.kt
 run VoiceFallbackCheckKt voicefallback \
   $SRC/player/VoiceFallback.kt tests/VoiceFallbackCheck.kt
 run VowelGuessCheckKt vowels \
