@@ -1,14 +1,31 @@
 name: emulator-test
 # Batch mode: manual only — run for a batched build or a critical fix.
 on:
-  # Manual only, until the cost of a run is on the record and the paths filter is chosen. A dispatch runs
-  # the cheap job; the emulator job runs only when asked, because it costs up to an hour of runner time.
+  # A dispatch runs the cheap job on any ref; the emulator job runs only when asked, because it costs up to
+  # an hour of runner time.
   workflow_dispatch:
     inputs:
       emulator:
         description: 'Run the emulator job too'
         type: boolean
         default: false
+  # The net under the box: a push to a work branch runs the compile and the JVM suites, so a commit pushed
+  # without running them by hand still gets checked. One run measured 3m08s of runner time on 2026-12-06,
+  # which is why the paths filter is here: only a change that can break the build or a test pays for a run,
+  # so a docs commit, a frame or a markdown edit costs nothing. Main stays quiet on purpose; work lands
+  # there through a reviewed fast-forward, not by push.
+  push:
+    branches: ['work/**']
+    paths:
+      - '**/*.kt'
+      - '**/*.java'
+      - 'app/src/main/res/**'
+      - 'app/src/*/AndroidManifest.xml'
+      - '**/*.gradle.kts'
+      - '**/*.gradle'
+      - 'gradle.properties'
+      - 'gradle/wrapper/**'
+      - 'tests/**'
 # One run per ref: a superseded run is cancelled instead of billing twice. Actions minutes are the budget.
 concurrency:
   group: emulator-test-${{ github.ref }}
