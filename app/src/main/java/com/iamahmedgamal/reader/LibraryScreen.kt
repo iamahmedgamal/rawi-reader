@@ -151,7 +151,9 @@ private fun BookCell(r: LibRow, onOpen: () -> Unit, onDelete: () -> Unit, onDrop
         // the two read as one sentence («...الصفحة ٤٢ خلصته»); and a finished book that still carried a note
         // showed the note instead of the end. The gap at the far edge keeps a neighbour's status from
         // reading as the same line, and two lines with an ellipsis keep any length inside the card.
-        Text(cellState(r), Modifier.fillMaxWidth().padding(end = 8.dp), fontSize = 11.5.sp,
+        // 15sp, the copy rule's floor for helper text, not 11.5: at 11.5 the hamza in «لأول» disappeared in the
+        // render and the line read «لاول». A letter that vanishes is a copy defect, not a size preference.
+        Text(cellState(r), Modifier.fillMaxWidth().padding(end = 8.dp), fontSize = 15.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
