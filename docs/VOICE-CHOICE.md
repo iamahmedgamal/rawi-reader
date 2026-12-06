@@ -1,0 +1,78 @@
+# The voice: chosen, with its licence written down
+
+Ahmed, 6 Dec 12:0x: «ممكن تفكر في موضوع الرخصة وتشتغل ... احنا مش بنبيع يعني فبعد اذنك اشتغل زي
+ما انت عايز.» He also said he will not grade samples; the choice is ours. So: one voice, chosen here,
+recorded with the exact licence as written, and kept behind `SpeechEngine` so replacing it is one file.
+
+## Chosen: Nabra-82M (`oddadmix/Nabra-82M-v0.1`), voice `af_msa`
+
+Why, in short: it is the only candidate that is both a large-model neural voice (82M, StyleTTS2 with a
+PL-BERT prosody predictor, fine-tuned from Kokoro-82M) and passes the word-for-word transcription gate
+on two sentences, and its phoneme inventory is the espeak-ng `ar` set our clean-room `ArabicG2P`
+already emits, so it drops behind the seam with no GPL component in the app.
+
+| | |
+|---|---|
+| Parameters | ~82M |
+| Architecture | StyleTTS2 / ISTFTNet (Kokoro-82M fine-tune) |
+| Sample rate | 24 kHz mono |
+| Voices | one: `af_msa`, female, MSA |
+| Input | diacritized Arabic (tashkeel) |
+| Speed | vendor: RTF < 1 on CPU; measured here: 2.5 s of audio rendered in well under a second of compute on 1 vCPU |
+| Front end | normalize -> diacritize (camel-tools or CATT) -> espeak-ng `ar` IPA -> clean (drop syllable dots, keep ʕ/ħ) |
+
+**Licence as written:** the repository card's metadata field is `license: apache-2.0`
+(https://huggingface.co/oddadmix/Nabra-82M-v0.1). There is **no separate LICENSE file** in that repo:
+the card's frontmatter is the whole record. The card states it follows Kokoro-82M (Apache-2.0) and
+StyleTTS2 (MIT), and that diacritization uses camel-tools / CATT (Apache-2.0).
+
+**Reproduced here (6 Dec, this box):** both sentences transcribe back word for word through the same
+transcription check that rejected KemeTone:
+- «ثُمَّ جَاءَ الصَّبَاحُ كَمَا جَاءَ غَيْرُهُ.» -> ثم جاء الصباح كما جاء غيره.
+- «وَكَانَ يَجْلِسُ كُلَّ مَسَاءٍ عَلَى الْمَقْعَدِ نَفْسِهِ، يَنْتَظِرُ أَنْ يَمُرَّ بِهِ أَحَدٌ فَيَسْأَلَهُ عَنْ يَوْمِهِ.» -> transcript identical apart from the comma.
+
+Audio: `/downloads/nabra-af_msa.wav`, `/downloads/nabra-long.wav` (24 kHz mono).
+
+A note on one trap: the upstream `kokoro` package renders this model as **noise** (constant RMS,
+"no speech detected"). It needs the fork `Oddadmix/kokoro`, which carries the Arabic config and the
+`ʕ`->7 / `ħ`->8 embedding slots. That is a deployment fact, not a detail: the Android port must use the
+same vocab mapping, or it will produce noise that looks like a model problem.
+
+## The runner-up, and why it is not the pick
+
+`oddadmix/micro-voca-arabic` and `GhaythMahadin/tiny-voca-arabic-v2.1` (both Apache-2.0, 12 MB and
+21 MB ONNX, eight voices, 24 kHz) also pass the transcription gate and are far cheaper to ship. They
+are 2.3M and 4.5M parameter source-filter models; the vendor's own DNSMOS P.808 is 3.73 and 3.76.
+They stay in the repo as the fallback if an 82M model proves too heavy for a phone. Measured pitch
+movement on the same sentence (semitone spread of the F0 track, a proxy only, and the voices differ in
+gender): Nabra 3.41 st, micro-voca sm3 2.55 st, tiny-voca sm3 2.23 st.
+
+## Licence record, per candidate
+
+The licence as written, where it is written, and whether it was run here.
+
+| model | licence field as written | where | LICENSE file in repo | ran here | transcription |
+|---|---|---|---|---|---|
+| oddadmix/Nabra-82M-v0.1 | `apache-2.0` | https://huggingface.co/oddadmix/Nabra-82M-v0.1 | no (card metadata only) | yes | word for word |
+| oddadmix/micro-voca-arabic | `apache-2.0` | https://huggingface.co/oddadmix/micro-voca-arabic | yes | yes | word for word |
+| GhaythMahadin/tiny-voca-arabic-v2.1 | `apache-2.0` | https://huggingface.co/GhaythMahadin/tiny-voca-arabic-v2.1 | yes | yes | word for word |
+| abdullah/tiny-voca-ar-v2 | `apache-2.0` | https://huggingface.co/abdullah/tiny-voca-ar-v2 | yes | no (own vocoder + front end) | - |
+| oddadmix/Nabra-82M-MLX | `apache-2.0` | https://huggingface.co/oddadmix/Nabra-82M-MLX | - | no (MLX, Apple only) | - |
+| Rabe3/kemetone | Apache-2.0 | https://huggingface.co/Rabe3/kemetone | - | yes | no speech detected |
+| nineninesix/kani-tts-400m-ar | `other` | https://huggingface.co/nineninesix/kani-tts-400m-ar | - | no (400M, voice-clone shaped) | - |
+| facebook/mms-tts-ara | `cc-by-nc-4.0` | https://huggingface.co/facebook/mms-tts-ara | - | no | - |
+| rhasspy piper ar_JO clartts medium | card: dataset "Attribution 4.0 International" | https://huggingface.co/rhasspy/piper-voices | - | yes (previous lane) | word for word |
+
+Ahmed's ruling removes the licence gate for choosing. It does not remove the record: this table is what
+we would point at if the voice ever had to be replaced.
+
+**The caveat to carry:** a non-commercial licence stops being fine the day Pro ships for money. Nothing
+in this app may depend on one. Nabra is Apache-2.0, so today that risk is zero; the seam below is what
+keeps it a one-day change if that ever changes.
+
+## The seam, and the rule that protects it
+
+`SpeechEngine` (player/SpeechEngine.kt) is the only place a voice is named. `PiperEngine` is the one
+implementation today; `NabraEngine` will be the next. Its `id` is part of every audio cache key, so a
+swap never replays another engine's audio. No model id, voice id or file name appears anywhere outside
+`VoiceCatalog` and the engine itself: adding a voice is one new file plus one line in the catalog.

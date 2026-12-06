@@ -1,5 +1,7 @@
 # The voice is a provider, not the reading path
 
+> Chosen voice and licence record: docs/VOICE-CHOICE.md (Nabra-82M, `apache-2.0`).
+
 The reader no longer has "a voice". It has a seam: `SpeechEngine` (player/SpeechEngine.kt), and
 everything that reads asks the same questions of whatever implements it.
 
