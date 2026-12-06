@@ -33,9 +33,11 @@ android {
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("test")
-            // Shrunk even in test builds so the APK fits private sharing limits and CI tests what ships.
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // Shrunk even in test builds so the APK fits private sharing limits and the build tests what ships.
+            // -Pnominify skips R8 for a local smoke build: on the 2 GB box R8 alone runs longer than one command
+            // slice, so the local loop needs a way past it. An APK meant for a phone is built without the flag.
+            isMinifyEnabled = !project.hasProperty("nominify")
+            isShrinkResources = !project.hasProperty("nominify")
             buildConfigField("boolean", "DEVICE_TTS", "false")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             testProguardFiles("proguard-rules.pro")
