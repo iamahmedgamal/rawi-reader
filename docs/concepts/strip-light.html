@@ -17,8 +17,14 @@ body{background:#FAF6EF;color:#1F1B16;display:flex;flex-direction:column;
 .sheet{position:relative;width:100%;height:100%;display:grid;place-items:center}
 .sheet img{max-width:100%;max-height:100%;object-fit:contain;border-radius:4px;
   box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.scrim{position:absolute;inset:0;border-radius:4px;background:rgba(0,0,0,0);pointer-events:none}
 .mark{position:absolute;right:19%;top:24%;width:41%;height:22px;border-radius:3px;
   background:rgba(180,83,42,.22);box-shadow:0 0 0 1px #B4532A}
+.light{display:flex;align-items:center;gap:12px;padding:2px 22px 2px}
+.light .sun{width:20px;height:20px;color:rgba(31,27,22,.55)}
+.light .sun svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.track{flex:1;height:3px;border-radius:2px;background:#E6DCCB;position:relative}
+.track>i{position:absolute;top:-6px;right:62%;width:15px;height:15px;border-radius:999px;background:#B4532A}
 .row{display:flex;align-items:center;gap:10px;padding:6px 22px 4px;background:#FAF6EF;position:relative;z-index:2}
 .chip{border:1px solid rgba(31,27,22,.12);font-size:15px;padding:9px 16px;border-radius:20px;font-weight:500;opacity:.85}
 .chip.ghost{color:rgba(31,27,22,.55)}
@@ -35,8 +41,8 @@ body{background:#FAF6EF;color:#1F1B16;display:flex;flex-direction:column;
 </div>
 <div class="progress"><i></i></div>
 <div class="strip"><p>ثم جاء <b>الصباح</b> كما جاء غيره، إلا أن شيئًا فيه كان مختلفًا، شيئًا لا يستطيع أن يسمّيه.</p></div>
-<div class="holder"><div class="sheet"><img src="file:///tmp/page3-3.png"><div class="mark"></div></div></div>
-<div class="row"><div class="chip" dir="ltr">١٫٠×</div><div class="grow"></div>
+<div class="holder"><div class="sheet"><img src="file:///tmp/page3-3.png"><div class="scrim"></div><div class="mark"></div></div></div>
+<div class="row"><div class="chip" dir="rtl">سرعة ١٫٠×</div><div class="grow"></div>
   <div class="chip ghost">قبل النوم</div></div>
 <div class="controls">
   <div class="ctl s"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></div>

@@ -17,8 +17,16 @@ body{background:#17130F;color:#E9E1D6;display:flex;flex-direction:column;
 .sheet{position:relative;width:100%;height:100%;display:grid;place-items:center}
 .sheet img{max-width:100%;max-height:100%;object-fit:contain;border-radius:4px;
   box-shadow:0 1px 3px rgba(0,0,0,.18)}
+/* the paper at night: the scan is dimmed hard, so the brightest thing on the screen is the sentence
+   being read, not the page. Default 40%, the control is a thumb away. */
+.scrim{position:absolute;inset:0;border-radius:4px;background:rgba(0,0,0,.42);pointer-events:none}
 .mark{position:absolute;right:19%;top:24%;width:41%;height:22px;border-radius:3px;
-  background:rgba(232,160,122,.22);box-shadow:0 0 0 1px #E8A07A}
+  background:rgba(232,160,122,.20);box-shadow:0 0 0 1px #E8A07A}
+.bright{display:flex;align-items:center;gap:12px;padding:6px 22px 2px}
+.bright .sun{width:20px;height:20px;color:rgba(233,225,214,.58)}
+.bright .sun svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.track{flex:1;height:3px;border-radius:2px;background:#2A231B;position:relative}
+.track>i{position:absolute;top:-6px;right:62%;width:15px;height:15px;border-radius:999px;background:#E8A07A}
 .row{display:flex;align-items:center;gap:10px;padding:6px 22px 4px;background:#17130F;position:relative;z-index:2}
 .chip{border:1px solid rgba(233,225,214,.14);font-size:15px;padding:9px 16px;border-radius:20px;font-weight:500;opacity:.85}
 .chip.ghost{color:rgba(233,225,214,.58)}
@@ -35,8 +43,10 @@ body{background:#17130F;color:#E9E1D6;display:flex;flex-direction:column;
 </div>
 <div class="progress"><i></i></div>
 <div class="strip"><p>ثم جاء <b>الصباح</b> كما جاء غيره، إلا أن شيئًا فيه كان مختلفًا، شيئًا لا يستطيع أن يسمّيه.</p></div>
-<div class="holder"><div class="sheet"><img src="file:///tmp/page3-3.png"><div class="mark"></div></div></div>
-<div class="row"><div class="chip" dir="ltr">١٫٠×</div><div class="grow"></div>
+<div class="holder"><div class="sheet"><img src="file:///tmp/page3-3.png"><div class="scrim"></div><div class="mark"></div></div></div>
+<div class="bright"><div class="sun"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg></div>
+  <div class="track"><i></i></div></div>
+<div class="row"><div class="chip" dir="rtl">سرعة ١٫٠×</div><div class="grow"></div>
   <div class="chip ghost">قبل النوم</div></div>
 <div class="controls">
   <div class="ctl s"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></div>
