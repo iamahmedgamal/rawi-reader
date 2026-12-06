@@ -297,6 +297,9 @@ class MainActivity : ComponentActivity() {
                 IconButton({ dialog = "lang" }) {
                     Icon(Icons.Default.Translate, stringResource(R.string.lang_toggle)) }
                 IconButton({ rep = com.iamahmedgamal.reader.data.Replacements.load(this@MainActivity) }) { Icon(Icons.Default.Edit, stringResource(R.string.replacements_title)) }
+                // the settings sheet replaced the theme icon: one place for appearance, and the sheet is the
+                // same four stored modes the app already reads at launch
+                IconButton({ dialog = "settings" }) { Icon(Icons.Default.Settings, stringResource(R.string.settings_cd)) }
             }) }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
                 val ocrNow = ocr
@@ -373,6 +376,11 @@ class MainActivity : ComponentActivity() {
         when (dialog) {
             "link" -> InputDialog(stringResource(R.string.link_hint), false, { dialog = null }) { v, _ -> dialog = null; run(url_ = v.trim()) }
             "text" -> InputDialog(stringResource(R.string.text_hint), true, { dialog = null }) { v, t -> dialog = null; run(text_ = v, title = t) }
+            "settings" -> com.iamahmedgamal.reader.ui.SettingsSheet(
+                mode = themeMode,
+                onPick = { m -> themeMode = m; store.theme = m },
+                onDismiss = { dialog = null },
+            )
             "lang" -> LangDialog(
                 current = com.iamahmedgamal.reader.ui.LocaleChoice.stored(this@MainActivity),
                 dismiss = { dialog = null }

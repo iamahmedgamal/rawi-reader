@@ -1,0 +1,90 @@
+package com.iamahmedgamal.reader.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.iamahmedgamal.reader.R
+
+/**
+ * The one sheet the settings gear opens, replacing the theme icon that used to sit in the library bar.
+ *
+ * It is a sheet and not a screen: one decision, four rows, dismissable by pulling it down. The chosen
+ * value is the same stored `themeMode` the app already reads at launch (0 follows the phone, 1 light,
+ * 2 dark, 3 pure black), so nothing about the reading path changes.
+ */
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+fun SettingsSheet(mode: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
+        dragHandle = null,
+    ) { SettingsSheetBody(mode, onPick) }
+}
+
+/** The sheet's content, apart from the sheet that shows it, so a test frame renders what he sees. */
+@Composable
+internal fun SettingsSheetBody(mode: Int, onPick: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 26.dp)) {
+        Box(
+            Modifier.padding(top = 10.dp, bottom = 12.dp).align(Alignment.CenterHorizontally)
+                .width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp))
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+        )
+        Text(
+            stringResource(R.string.theme),
+            Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
+            fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+        )
+        themes.forEach { (value, label) ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onPick(value) }
+                    .padding(start = 12.dp, end = 20.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // the radio is the state, the whole row is the target: a 48 dp row is what a thumb expects
+                RadioButton(selected = mode == value, onClick = { onPick(value) })
+                Spacer(Modifier.width(10.dp))
+                Text(stringResource(label), fontSize = 15.sp)
+            }
+        }
+        HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        Text(
+            stringResource(R.string.theme_note),
+            Modifier.padding(start = 20.dp, end = 20.dp),
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The four modes in the order the sheet shows them, matching `Store.theme`. */
+internal val themes = listOf(
+    0 to R.string.theme_follow,
+    1 to R.string.theme_light,
+    2 to R.string.theme_dark,
+    3 to R.string.theme_black,
+)

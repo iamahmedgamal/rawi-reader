@@ -207,4 +207,10 @@
         <item quantity="many">في الكتاب ده %1$d صفحة من %2$d نصها مش واضح</item>
         <item quantity="other">في الكتاب ده %1$d صفحة من %2$d نصها مش واضح</item>
     </plurals>
+    <string name="settings_cd">الإعدادات</string>
+    <string name="theme_follow">زي الهاتف</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">غامق</string>
+    <string name="theme_black">أسود</string>
+    <string name="theme_note">الاختيار بيتحفظ، وبيتطبق على كل الشاشات.</string>
 </resources>

@@ -142,6 +142,35 @@ class ScreenShots {
         }
     }
 
+    // The settings sheet the gear opens, composed over the library the same way the add sheet is: a
+    // ModalBottomSheet is its own window and does not render here, so the frame shows the body it shows.
+    @androidx.compose.runtime.Composable
+    private fun SettingsFrame(scheme: androidx.compose.material3.ColorScheme, mode: Int) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+            androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = scheme.background) {
+                LibraryScreen(rows(), false, {}, {}, {}, {}, {}, {}, { 0L })
+            }
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0x6B000000)))
+            androidx.compose.material3.Surface(
+                Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth(),
+                color = scheme.surfaceContainerLow,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+            ) { com.iamahmedgamal.reader.ui.SettingsSheetBody(mode, {}) }
+        }
+    }
+
+    @Test
+    fun settingsSheet() {
+        compose.setContent { Frame(light) { SettingsFrame(light, 0) } }
+        compose.onRoot().captureRoboImage("build/screenshots/settings-sheet.png")
+    }
+
+    @Test
+    fun settingsSheetDark() {
+        compose.setContent { Frame(dark) { SettingsFrame(dark, 3) } }
+        compose.onRoot().captureRoboImage("build/screenshots/settings-sheet-dark.png")
+    }
+
     // a book opened where he left it: the progress bar, the chapter, the line that says it resumed,
     // and the way back to the start - the whole header, so crowding shows in the frame, not on his phone
     @Test fun readerResume() {
