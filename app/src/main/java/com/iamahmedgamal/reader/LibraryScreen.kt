@@ -355,36 +355,61 @@ private fun FirstBook(busy: Boolean, onPick: () -> Unit) {
 
 /** The one sheet behind "أضف كتاب": three rows, one decision, nothing else on it. */
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 private fun AddSheet(onDismiss: () -> Unit, onPick: () -> Unit, onLink: () -> Unit, onText: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, confirmButton = {},
-        title = { Text(stringResource(R.string.lib_add)) },
-        text = { AddSheetBody(onPick, onLink, onText) })
+    // A sheet, not a dialog: it comes up from the bottom edge with a handle he can pull, which is what the
+    // approved concept draws and what a phone user already knows how to dismiss. The handle lives in the
+    // body so a test frame renders exactly what the sheet shows.
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
+        dragHandle = null,
+    ) { AddSheetBody(onPick, onLink, onText) }
 }
 
-/** The sheet's content, apart from the dialog that shows it, so it can be rendered in a test frame. */
+/** The sheet's content, apart from the sheet that shows it, so it can be rendered in a test frame. */
 @Composable
 internal fun AddSheetBody(onPick: () -> Unit, onLink: () -> Unit, onText: () -> Unit) {
-    Column {
+    Column(Modifier.fillMaxWidth().padding(bottom = 26.dp)) {
+        // the concept's handle: a short bar at the top edge that says this panel can be pulled down
+        Box(Modifier.padding(top = 10.dp, bottom = 12.dp).align(Alignment.CenterHorizontally)
+            .width(36.dp).height(4.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
+            .background(MaterialTheme.colorScheme.outlineVariant))
+        Text(stringResource(R.string.lib_add),
+            Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+            fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         AddRow(Icons.Default.FileOpen, stringResource(R.string.add_file), stringResource(R.string.add_file_desc), onPick)
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         AddRow(Icons.Default.Link, stringResource(R.string.add_link), stringResource(R.string.add_link_desc), onLink)
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         AddRow(Icons.Default.ContentPaste, stringResource(R.string.add_text), stringResource(R.string.add_text_desc), onText)
         // what happens to the file, before he picks it: where it goes, and that a scan is slow
-        Text(stringResource(R.string.add_note), Modifier.padding(top = 14.dp), fontSize = 15.sp,
-            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.add_note), Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp),
+            fontSize = 15.sp, style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun AddRow(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, detail: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
+    // a 42dp tile per row, from the concept: at arm's length on a phone the tile is the thing the eye lands
+    // on, and three rows of bare icons look like a list of settings rather than three ways to add a book
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(Modifier.size(42.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(21.dp), tint = MaterialTheme.colorScheme.onSurface)
+        }
         Spacer(Modifier.width(14.dp))
         Column {
-            Text(name, fontSize = 16.sp, style = MaterialTheme.typography.titleSmall)
-            Text(detail, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(name, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            Text(detail, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 3.dp))
         }
     }
 }

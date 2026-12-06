@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -111,19 +112,34 @@ class ScreenShots {
         compose.onRoot().captureRoboImage("build/screenshots/library-books-dark.png")
     }
 
-    // the import sheet, with the line that says what happens to the file before he picks one
+    // the import sheet, as the sheet he sees: up from the bottom edge, handle, three tiled rows, and the
+    // line that says what happens to the file before he picks one. A ModalBottomSheet is its own window and
+    // does not render here, so the frame composes the same body over the library the sheet covers.
     @Test
     fun libraryAddSheet() {
-        // the sheet's own content in a frame: a dialog is a separate window and does not render here,
-        // so this is the sheet body at phone width, which is what the line's size and placement is about
-        compose.setContent {
-            Frame(light) {
-                androidx.compose.material3.Surface(Modifier.fillMaxSize().padding(24.dp)) {
-                    com.iamahmedgamal.reader.AddSheetBody({}, {}, {})
-                }
-            }
-        }
+        compose.setContent { Frame(light) { SheetFrame(light) } }
         compose.onRoot().captureRoboImage("build/screenshots/library-add-sheet.png")
+    }
+
+    @Test
+    fun libraryAddSheetDark() {
+        compose.setContent { Frame(dark) { SheetFrame(dark) } }
+        compose.onRoot().captureRoboImage("build/screenshots/library-add-sheet-dark.png")
+    }
+
+    @Composable
+    private fun SheetFrame(scheme: androidx.compose.material3.ColorScheme) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+            androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = scheme.background) {
+                LibraryScreen(rows(), false, {}, {}, {}, {}, {}, {}, { 0L })
+            }
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0x6B000000)))
+            androidx.compose.material3.Surface(
+                Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth(),
+                color = scheme.surfaceContainerLow,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+            ) { com.iamahmedgamal.reader.AddSheetBody({}, {}, {}) }
+        }
     }
 
     // a book opened where he left it: the progress bar, the chapter, the line that says it resumed,
