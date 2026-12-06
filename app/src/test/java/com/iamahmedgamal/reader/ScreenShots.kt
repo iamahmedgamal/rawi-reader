@@ -170,17 +170,45 @@ class ScreenShots {
         compose.onRoot().captureRoboImage("build/screenshots/reader-bar-long.png")
     }
 
-    // the chip row from the concept: the speed he is on, and the sleep timer as the ghost chip at the
-    // other end - the timer's only way in now, so the frame is its proof of life
+    // the chip row from the concept over the real reading surface: the chips existing is not the proof,
+    // the chips over a page without crowding the text is
     @Test fun readerChips() {
         compose.setContent {
             Frame(light) {
                 androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(20.dp)) {
                     com.iamahmedgamal.reader.ReaderChips("١٫٠×", {}, {})
+                    com.iamahmedgamal.reader.TextPageSurface(
+                        LONG, "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.", 4,
+                        Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
+                    )
                 }
             }
         }
         compose.onRoot().captureRoboImage("build/screenshots/reader-chips.png")
+    }
+
+    // the same row at 200% font: «قبل النوم» is a long label in a wide script, and two OutlinedButtons in
+    // one row is exactly the shape that squeezes silently
+    @Test fun readerChips200() {
+        compose.setContent {
+            Frame(light) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                        density = androidx.compose.ui.platform.LocalDensity.current.density,
+                        fontScale = 2f,
+                    ),
+                ) {
+                    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(20.dp)) {
+                        com.iamahmedgamal.reader.ReaderChips("١٫٧٥×", {}, {})
+                        com.iamahmedgamal.reader.TextPageSurface(
+                            LONG, "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.", 4,
+                            Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
+                        )
+                    }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/reader-chips-200.png")
     }
 
     // the smallest phone and the largest font: a column that only works at one size is not a reading surface
