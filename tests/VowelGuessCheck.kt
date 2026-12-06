@@ -62,7 +62,24 @@ fun main() {
     val ipa = ArabicG2P.phonemize(ArabicVowelGuess.guess("\u062C\u0644\u0633 \u0639\u0644\u0649 \u0627\u0644\u0645\u0642\u0639\u062F"))
     ck("phonemes carry vowels", ipa.count { it == 'a' || it == 'i' || it == 'u' } >= 6, ipa)
 
-    // 7. input that is not ours to touch
+    // 7. the word list is read by its bytes, not its file name: the build unpacked the .gz once, and an
+    //    empty list would have cost about nine points while looking perfectly healthy
+    val sample = listOf("\u0642\u064E\u0627\u0644\u064E", "\u0645\u064E\u0643\u0652\u062A\u064E\u0628\u064E\u0629", "\u0643\u064E\u0627\u0646\u064E")
+    val plain = sample.joinToString("\n").toByteArray(Charsets.UTF_8)
+    val gz = java.io.ByteArrayOutputStream().also { out ->
+        java.util.zip.GZIPOutputStream(out).use { it.write(plain) }
+    }.toByteArray()
+    val fromPlain = com.iamahmedgamal.reader.voice.LexiconReader.read(plain.inputStream())
+    val fromGz = com.iamahmedgamal.reader.voice.LexiconReader.read(gz.inputStream())
+    ck("plain list parses", fromPlain.size == sample.size, fromPlain.size.toString())
+    ck("gzipped list parses", fromGz.size == sample.size, fromGz.size.toString())
+    ck("both forms give the same readings", fromPlain == fromGz)
+    ck("gzip magic is detected whatever the name", com.iamahmedgamal.reader.voice.LexiconReader
+        .read(gz.inputStream())[ArabicVowelGuess.keyOf("\u0642\u0627\u0644")] != null)
+    ck("an empty stream is an empty list, not a crash",
+        com.iamahmedgamal.reader.voice.LexiconReader.read(ByteArray(0).inputStream()).isEmpty())
+
+    // 8. input that is not ours to touch
     ck("empty", ArabicVowelGuess.guess("") == "")
     ck("latin and digits untouched", ArabicVowelGuess.guess("hello 123") == "hello 123")
 

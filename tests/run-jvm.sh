@@ -106,7 +106,7 @@ run DiacritizerCheckKt diacritizer \
 run VoiceFallbackCheckKt voicefallback \
   $SRC/player/VoiceFallback.kt tests/VoiceFallbackCheck.kt
 run VowelGuessCheckKt vowels \
-  $SRC/voice/ArabicVowelGuess.kt $SRC/voice/ArabicG2P.kt tests/VowelGuessCheck.kt
+  $SRC/voice/ArabicVowelGuess.kt $SRC/voice/ArabicG2P.kt $SRC/voice/LexiconReader.kt tests/VowelGuessCheck.kt
 run VoiceGuardCheckKt voiceguard \
   "$SRC/player/VoiceGuard.kt" tests/VoiceGuardCheck.kt
 

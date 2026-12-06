@@ -27,26 +27,22 @@ class ArabicLexicon private constructor(private val map: HashMap<String, String>
     fun lookup(key: String): String? = map[key]
 
     companion object {
-        const val ASSET = "vowels/ar-lex.txt.gz"
+        /** The name the repository stores, and the name the build has been seen to rewrite it to. */
+        const val ASSET_GZ = "vowels/ar-lex.txt.gz"
+        const val ASSET_PLAIN = "vowels/ar-lex.txt"
 
         /**
-         * Reads the list once. 40k lines inflate and split in well under a second, but it is called
-         * from the render thread, never the main one.
+         * Reads the list once, off the render thread. Both asset names are tried, and the format is
+         * decided by the bytes (LexiconReader), because aapt unpacked the .gz when this APK was built:
+         * opening only the name the source uses produced an empty list and a silent nine-point loss.
          */
         fun load(context: Context): ArabicLexicon {
-            val map = HashMap<String, String>(1 shl 16)
-            runCatching {
-                context.assets.open(ASSET).use { raw ->
-                    java.util.zip.GZIPInputStream(raw).bufferedReader().useLines { lines ->
-                        for (line in lines) {
-                            if (line.isEmpty()) continue
-                            val k = ArabicVowelGuess.keyOf(line)
-                            if (k.isNotEmpty() && !map.containsKey(k)) map[k] = line
-                        }
-                    }
-                }
+            for (name in listOf(ASSET_GZ, ASSET_PLAIN)) {
+                val stream = runCatching { context.assets.open(name) }.getOrNull() ?: continue
+                val map = runCatching { LexiconReader.read(stream) }.getOrNull() ?: continue
+                if (map.isNotEmpty()) return ArabicLexicon(map)
             }
-            return ArabicLexicon(map)
+            return ArabicLexicon(HashMap())
         }
 
         /** An empty list, for tests and for a build that carries no asset. */
