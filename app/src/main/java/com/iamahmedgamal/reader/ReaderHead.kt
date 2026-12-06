@@ -43,14 +43,18 @@ internal fun ReaderBar(
     onBack: () -> Unit,
     onChapters: () -> Unit,
     onVoice: () -> Unit,
+    /** Where the title's cut landed, when a frame needs to report the index rather than guess it. */
+    onTitleFit: ((com.iamahmedgamal.reader.ui.WordFit.Cut) -> Unit)? = null,
 ) {
     TopAppBar(
         title = {
             Column {
                 // the title is the book's name, cleaned of its file name (ui/Titles.kt); a long one still runs
-                // past the icons, and is cut with an ellipsis rather than silently
-                Text(com.iamahmedgamal.reader.ui.Titles.show(bookTitle), maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                // past the icons, and FitText ends it at a space with the marker - the renderer's ellipsis
+                // would cut the last word in half, which in Arabic reads as a broken screen
+                com.iamahmedgamal.reader.ui.FitText(
+                    com.iamahmedgamal.reader.ui.Titles.show(bookTitle), maxLines = 1, onFit = onTitleFit,
+                )
                 // which chapter, and how far into the book, as one line of information under the title:
                 // a percentage in the icon cluster reads as a fourth control, and it is not one
                 val sub = listOfNotNull(

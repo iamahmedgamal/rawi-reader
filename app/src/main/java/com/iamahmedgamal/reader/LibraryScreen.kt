@@ -153,8 +153,15 @@ private fun BookCell(r: LibRow, onOpen: () -> Unit, onDelete: () -> Unit, onDrop
         // reading as the same line, and two lines with an ellipsis keep any length inside the card.
         // 15sp, the copy rule's floor for helper text, not 11.5: at 11.5 the hamza in «لأول» disappeared in the
         // render and the line read «لاول». A letter that vanishes is a copy defect, not a size preference.
-        Text(cellState(r), Modifier.fillMaxWidth().padding(end = 8.dp), fontSize = 15.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // FitText ends a long status at a space: the renderer's own ellipsis cuts the word in half, and half a
+        // word in Arabic reads as a broken screen.
+        com.iamahmedgamal.reader.ui.FitText(
+            cellState(r),
+            Modifier.fillMaxWidth().padding(end = 8.dp),
+            style = androidx.compose.ui.text.TextStyle(fontSize = 15.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant),
+            maxLines = 2,
+        )
     }
 }
 

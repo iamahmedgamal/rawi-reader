@@ -69,6 +69,9 @@ run LibraryViewCheckKt libview \
 run SleepTimerCheckKt sleeptimer \
   "$SRC/player/SleepTimer.kt" tests/SleepTimerCheck.kt
 
+run WordFitCheckKt wordfit \
+  "$SRC/ui/WordFit.kt" tests/WordFitCheck.kt
+
 run BidiCheckKt bidi \
   "$SRC/ui/Titles.kt" "$SRC/ui/LangTag.kt" tests/BidiCheck.kt
 

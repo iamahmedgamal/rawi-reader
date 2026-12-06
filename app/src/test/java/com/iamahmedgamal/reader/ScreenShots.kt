@@ -419,4 +419,43 @@ class ScreenShots {
     @Test fun readingAnchor100() = anchorFrame(1f, "reading-anchor-100.png")
 
     @Test fun readingAnchor200() = anchorFrame(2f, "reading-anchor-200.png")
+    // The title's cut, at the two widths a phone actually is, in both themes: a long title, a short one, and
+    // one whose cut lands at the end of the line. Each bar writes where its cut fell to a text file next to
+    // the frames, so a report can name the character index instead of describing it.
+    private val CUT_TITLES = listOf(
+        "long" to "أيام مع الباشا في القرية الصغيرة عند النهر",
+        "short" to "زقاق المدق",
+        "boundary" to (1..12).joinToString(" ") { "كلمة" },
+    )
+
+    private fun titleFitFrames(name: String, scheme: androidx.compose.material3.ColorScheme) {
+        val log = java.io.File("build/screenshots/title-fit.txt")
+        log.parentFile?.mkdirs()
+        compose.setContent {
+            Frame(scheme) {
+                androidx.compose.foundation.layout.Column {
+                    for ((label, title) in CUT_TITLES) {
+                        com.iamahmedgamal.reader.ReaderBar(title, 2, 12, 42, {}, {}, {},
+                            onTitleFit = { cut ->
+                                log.appendText("$name $label cutAt=${cut.cutAt} of ${title.length} text=${cut.text}\n")
+                            })
+                    }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+    }
+
+    @Config(sdk = [31], qualifiers = "ar-rEG-w360dp-h740dp-xxhdpi")
+    @Test fun titleFit360Light() = titleFitFrames("title-fit-360-light", light)
+
+    @Config(sdk = [31], qualifiers = "ar-rEG-w360dp-h740dp-xxhdpi")
+    @Test fun titleFit360Dark() = titleFitFrames("title-fit-360-dark", dark)
+
+    @Config(sdk = [31], qualifiers = "ar-rEG-w430dp-h932dp-xxhdpi")
+    @Test fun titleFit430Light() = titleFitFrames("title-fit-430-light", light)
+
+    @Config(sdk = [31], qualifiers = "ar-rEG-w430dp-h932dp-xxhdpi")
+    @Test fun titleFit430Dark() = titleFitFrames("title-fit-430-dark", dark)
+
 }
