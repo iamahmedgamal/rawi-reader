@@ -328,6 +328,20 @@ by someone who needs it. None of it has run on a phone.
    Pass: a short rust-coloured rule sits under the word being spoken and moves with the voice. It is the
    position marker, not a divider: it is under one word, not across the column.
 
+## The two states the screenshot set was missing (five minutes)
+
+4. **A failed import.**
+   Import a photo of a blank page, or a PDF with no text layer at all. Watch the library.
+   Pass: the book either does not enter the shelf or sits there with a plain-Arabic reason under it, the
+   app does not crash and does not sit on a spinner. The reason comes from ImportReason.kt, so the wording
+   should name something he can act on: no readable text, a locked file, a format the app cannot open.
+   A failure with no reason is a fail, and so is a reason that is a code or an English sentence.
+
+5. **The update prompt.**
+   This one cannot be reached by tapping: there is no update feed in the build, so the dialog exists in the
+   code and nothing triggers it. Skip it on the phone. It is listed here so that whoever reads the list
+   knows it was checked and found unreachable, rather than missed.
+
 ## Known limits that are not bugs
 
 - A phone photo of a page is not a scan: the OCR reads clean scans at 0.00 % word error and hard phone
