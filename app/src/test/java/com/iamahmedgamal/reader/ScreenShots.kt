@@ -458,4 +458,33 @@ class ScreenShots {
     @Config(sdk = [31], qualifiers = "ar-rEG-w430dp-h932dp-xxhdpi")
     @Test fun titleFit430Dark() = titleFitFrames("title-fit-430-dark", dark)
 
+    // The update prompt, forced. No build can reach it - there is no update feed - so a frame is the only
+    // place this state can be seen. It is a render, not a phone: the alert is a separate window and does not
+    // render in the harness, so the frame composes the same body on a dialog-shaped surface.
+    private fun updatePromptFrame(name: String, scheme: androidx.compose.material3.ColorScheme) {
+        compose.setContent {
+            Frame(scheme) {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(24.dp),
+                    contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    androidx.compose.material3.Surface(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                        color = scheme.surfaceContainerHigh,
+                        tonalElevation = 6.dp,
+                    ) {
+                        com.iamahmedgamal.reader.UpdatePrompt(
+                            versionName = "0.1.16",
+                            notes = "الاستئناف بقى من نفس الجملة بعد ما تقفل التطبيق، وصفحة القراءة بتكبر مع حجم الخط.",
+                            progress = -1, failed = false, onUpdate = {}, onLater = {},
+                        )
+                    }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+    }
+
+    @Test fun updatePromptLight() = updatePromptFrame("update-prompt-light", light)
+
+    @Test fun updatePromptDark() = updatePromptFrame("update-prompt-dark", dark)
+
 }

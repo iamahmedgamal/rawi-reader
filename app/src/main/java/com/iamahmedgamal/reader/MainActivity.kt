@@ -234,28 +234,22 @@ class MainActivity : ComponentActivity() {
             if (uri != null) importUri(uri, null)
         }
         val ocr by com.iamahmedgamal.reader.extract.Ocr.progress.collectAsStateWithLifecycle()
+        // the prompt is its own composable (UpdatePrompt.kt): no feed can reach it today, so a frame is the
+        // only place it can be seen, and a frame cannot compose a dialog body out of an Activity
         update?.let { u -> AlertDialog(onDismissRequest = { if (updateProgress < 0) update = null },
-            title = { Text(stringResource(R.string.update_title)) },
-            text = { Text(when {
-                updateFailed -> stringResource(R.string.update_failed_plain)
-                updateProgress >= 0 -> stringResource(R.string.update_downloading, updateProgress)
-                else -> buildString {
-                    append(stringResource(R.string.update_body, u.versionName))
-                    append("\n\n")
-                    // what changed belongs in the prompt: an update that does not say what it changes asks
-                    // him to take it on trust
-                    if (u.notes.isNotBlank()) {
-                        append(stringResource(R.string.update_whats_new)).append("\n").append(u.notes)
-                    } else append(stringResource(R.string.update_no_notes))
-                }
-            }) },
-            confirmButton = { if (updateProgress < 0) TextButton({ updateFailed = false; startUpdate(u) }) {
-                Text(stringResource(if (updateFailed) R.string.update_retry else R.string.update_now)) } },
-            dismissButton = { if (updateProgress < 0) TextButton({
-                // remember the version he said not to bother him about, not just this dialog
-                store.skippedUpdate = u.versionCode
-                update = null
-            }) { Text(stringResource(R.string.update_later)) } }) }
+            confirmButton = {},
+            text = { UpdatePrompt(
+                versionName = u.versionName,
+                notes = u.notes,
+                progress = updateProgress,
+                failed = updateFailed,
+                onUpdate = { updateFailed = false; startUpdate(u) },
+                onLater = {
+                    // remember the version he said not to bother him about, not just this dialog
+                    store.skippedUpdate = u.versionCode
+                    update = null
+                },
+            ) }) }
         errorMsg?.let { m -> AlertDialog(onDismissRequest = { errorMsg = null }, confirmButton = { TextButton({ errorMsg = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(m) }) }
         // one look at the list for a book whose scan is over 80 MB and has not been warned about yet
         // the chapter count on a scanned book's row changes as the OCR replaces the placeholder blocks,
