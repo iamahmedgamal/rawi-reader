@@ -209,4 +209,5 @@
     <string name="theme_black">Black</string>
     <string name="theme_note">The choice is saved and applies to every screen.</string>
     <string name="voice_bundled">The bundled voice, reads offline</string>
+    <string name="voice_fallback_notice">The bundled voice could not start, so the phone\'s voice is reading.</string>
 </resources>

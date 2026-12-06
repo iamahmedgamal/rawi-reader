@@ -648,6 +648,12 @@ class MainActivity : ComponentActivity() {
                 VoiceSampleButton(store)
                 // What reads the book: the bundled voice states itself, a build without one keeps the picker.
                 VoiceLine(bundledVoice, st.voiceName) { voice = true }
+                // The bundled voice could not speak: one plain sentence saying what happened. No choice is
+                // offered and there is nothing to dismiss; the phone's voices are not a menu.
+                if (st.voiceFallback) {
+                    Text(stringResource(R.string.voice_fallback_notice), Modifier.padding(top = 6.dp),
+                        style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                }
             }
         }
         if (chapters) {

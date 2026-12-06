@@ -150,10 +150,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "reader:tts").apply { setReferenceCounted(false) }
         channel()
         startFg()
-        // The phone's own voice is temporary and test-only: Ahmed ruled it out for the product. A release
-        // build has DEVICE_TTS false and constructs no engine at all, so there is nothing to speak with
-        // until the bundled voice lands. The test variant sets it true and is named as a test build.
-        if (!com.iamahmedgamal.reader.BuildConfig.DEVICE_TTS) return
+        // The phone's own voice is never the default and is never offered as a choice: it speaks only when
+        // the bundled voice cannot (VoiceFallback), and the screen says so in one sentence when it does.
+        // It is built in every variant anyway, because a phone whose TTS never initialises must not stop
+        // the bundled voice from playing at all.
         // read with Google's engine when the phone has it: its Arabic voice is the one worth having, and
         // the system default on One UI is Samsung's
         tts = TextToSpeech(this, this, if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else null)
@@ -377,7 +377,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private fun playNow() {
         if (doc == null) { openLast(); return }
-        if (!ttsReady) { pendingPlay = true; return }
+        // wait for the system engine only when there is nothing else to speak with
+        if (!ttsReady && speechEngine == null) { pendingPlay = true; return }
         if (!requestFocus()) return
         playing = true
         store.wasPlaying = true
@@ -570,6 +571,19 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             return
         }
         if (playing) holdAwake()
+        // Reaching here means the bundled voice did not speak this sentence: this build has none, or its
+        // render failed for this sentence. Latin text is not a failure, it is simply not its language.
+        val plan = VoiceFallback.plan(
+            bundled = when {
+                Text.arabicRatio(s) <= 0.3 -> VoiceFallback.Bundled.READY
+                speechEngine == null -> VoiceFallback.Bundled.ABSENT
+                else -> VoiceFallback.Bundled.FAILED
+            },
+            systemReady = ttsReady && tts != null,
+            alreadyAnnounced = Reader.state.value.voiceFallback,
+        )
+        if (plan.speaker == VoiceFallback.Speaker.NONE) return
+        if (plan.announce) Reader.state.value = Reader.state.value.copy(voiceFallback = true)
         val engine = tts ?: return
         val arabic = Text.arabicRatio(s) > 0.3
         // Egyptian Arabic first, then any Arabic the phone has, then the engine's default. This is only the
@@ -804,6 +818,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             }, rate = rate,
             voiceMissing = Reader.state.value.voiceMissing,
             voiceWrongLocale = Reader.state.value.voiceWrongLocale,
+            voiceFallback = Reader.state.value.voiceFallback,
             voiceName = readableVoiceName(),
             // a chapter that is still being read from the scan has nothing to speak yet: say so instead of
             // looking stuck, and carry the page progress so the reader can show it
