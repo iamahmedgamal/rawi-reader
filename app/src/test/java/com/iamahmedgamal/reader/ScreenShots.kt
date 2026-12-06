@@ -136,6 +136,25 @@ class ScreenShots {
         compose.onRoot().captureRoboImage("build/screenshots/reader-resume.png")
     }
 
+    // the reader's bar from the concept: the chapter under the title, how far he is at the far end,
+    // with the header below it for where the eye goes next
+    @Test fun readerBar() {
+        compose.setContent {
+            Frame(light) {
+                androidx.compose.foundation.layout.Column {
+                    com.iamahmedgamal.reader.ReaderBar("الأيام", 2, 12, 42, {}, {}, {}, {})
+                    androidx.compose.foundation.layout.Column(
+                        Modifier.padding(20.dp),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                    ) {
+                        com.iamahmedgamal.reader.ReaderHead("الفصل الثالث: العودة إلى البيت", false, false) {}
+                    }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/reader-bar.png")
+    }
+
     // the smallest phone and the largest font: a column that only works at one size is not a reading surface
     @Test
     @Config(sdk = [31], qualifiers = "ar-rEG-w320dp-h640dp-xhdpi")

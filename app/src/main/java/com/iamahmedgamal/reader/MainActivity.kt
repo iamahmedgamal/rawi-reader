@@ -509,14 +509,12 @@ class MainActivity : ComponentActivity() {
         }
         androidx.activity.compose.BackHandler { screen = "library"; docs = store.list() }
         Scaffold(topBar = {
-            TopAppBar(
-                title = { Text(com.iamahmedgamal.reader.ui.Titles.display(st.title), maxLines = 1) },
-                navigationIcon = { IconButton({ screen = "library"; docs = store.list() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
-                actions = {
-                    IconButton({ chapters = true }) { Icon(Icons.Default.List, stringResource(R.string.chapters)) }
-                    IconButton({ timer = true }) { Icon(Icons.Default.Bedtime, stringResource(R.string.sleep_timer)) }
-                    IconButton({ voice = true }) { Icon(Icons.Default.RecordVoiceOver, stringResource(R.string.voice_title)) }
-                })
+            ReaderBar(st.title, st.chapterIdx, st.chapterTitles.size,
+                if (st.sentCount > 0) (st.sentIdx + 1) * 100 / st.sentCount else -1,
+                onBack = { screen = "library"; docs = store.list() },
+                onChapters = { chapters = true },
+                onTimer = { timer = true },
+                onVoice = { voice = true })
         }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // where he is in the book belongs at the top, not next to the controls: it is the one
