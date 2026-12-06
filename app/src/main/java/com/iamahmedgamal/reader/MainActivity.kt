@@ -339,9 +339,12 @@ class MainActivity : ComponentActivity() {
                             scanTotal = if (ocrNow.docId == d.id) ocrNow.total else 0,
                             // the page-reading stop is the more urgent line: it is the reason the book is
                             // still being prepared, so it wins over a moved place
-                            note = store.ocrNote(d.id)?.let { getString(R.string.ocr_stopped, it) }
+                            // the card carries the statement and the chip asks the question, so the card
+                            // gets the full sentence; a shelf cell is a label under a cover, so it gets the
+                            // short one that fits there without wrapping a number onto its own line
+                            note = store.ocrNote(d.id)?.let { getString(R.string.ocr_stopped_short, it) }
                                 ?: store.clampNote(d.id),
-                            cellNote = store.ocrNote(d.id)?.let { getString(R.string.ocr_stopped_short, it) }
+                            cellNote = store.ocrNote(d.id)?.let { getString(R.string.ocr_stopped_cell, it) }
                                 ?: store.clampNote(d.id),
                             finished = store.finished(d.id),
                             coverPath = store.coverOf(d.id),

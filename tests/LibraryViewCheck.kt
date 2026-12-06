@@ -56,6 +56,35 @@ fun main() {
     ck("a scan that failed is not retried", "c" !in todo)
     ck("the limit is respected", Library.coversToRender(ids, { true }, { false }, { false }, 2).size == 2)
 
+    // One status per book: the cell line is chosen by one state machine, so a book can never show two
+    // states at once (the frame that started this read «...الصفحة ٤٢ خلصته») and never shows none.
+    ck("a finished book says finished even with a note and a page",
+        LibraryView.cellOf(true, LibraryView.Status.READING, true, "p42") == LibraryView.Cell.FINISHED)
+    ck("a note beats the bare position",
+        LibraryView.cellOf(false, LibraryView.Status.READING, true, "p42") == LibraryView.Cell.NOTE)
+    ck("a scanning book says preparing",
+        LibraryView.cellOf(false, LibraryView.Status.SCANNING, false, "p12") == LibraryView.Cell.SCANNING)
+    ck("a page position shows the page",
+        LibraryView.cellOf(false, LibraryView.Status.READING, false, "p42") == LibraryView.Cell.PAGE)
+    ck("a chapter position shows the chapter",
+        LibraryView.cellOf(false, LibraryView.Status.READING, false, "c3") == LibraryView.Cell.CHAPTER)
+    ck("a new book says not started",
+        LibraryView.cellOf(false, LibraryView.Status.NEW, false, "") == LibraryView.Cell.NEW)
+    ck("a started book with no position still says something",
+        LibraryView.cellOf(false, LibraryView.Status.READING, false, "") == LibraryView.Cell.READING)
+    // every combination of the four inputs lands on exactly one cell, and a finished book never shows a
+    // place: the two states that contradicted each other in the frame cannot be produced together
+    var combos = 0
+    var bad = 0
+    for (fin in listOf(true, false)) for (st in LibraryView.Status.values())
+        for (note in listOf(true, false)) for (pos in listOf("", "p1", "c2", "x")) {
+            val c = LibraryView.cellOf(fin, st, note, pos)
+            combos++
+            if (fin && c != LibraryView.Cell.FINISHED) bad++
+            if (!fin && c == LibraryView.Cell.FINISHED) bad++
+        }
+    ck("a finished book is never given a place, over all $combos combinations", bad == 0)
+
     println(if (failed == 0) "ALL PASS" else "FAILED $failed")
     if (failed != 0) kotlin.system.exitProcess(1)
 }

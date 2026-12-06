@@ -34,6 +34,27 @@ object LibraryView {
     }
 
     /**
+     * The one line under a shelf cell. A book has exactly one of these - never two, never none - and this
+     * function is the state machine that picks it, so the screen has no rule of its own to get wrong.
+     *
+     * Read to the end wins over everything: a book he finished cannot also be "stopped at page 42", and a
+     * stale note left in the store must not resurrect a place he has passed. Preparing comes next, because
+     * it is the reason the book is not playable yet. A note (a place that had to move, a scan that stopped)
+     * then explains the position it changed, and only after that is the plain position or "not started".
+     */
+    enum class Cell { FINISHED, SCANNING, NOTE, PAGE, CHAPTER, NEW, READING }
+
+    fun cellOf(finished: Boolean, status: Status, hasNote: Boolean, position: String): Cell = when {
+        finished -> Cell.FINISHED
+        status == Status.SCANNING -> Cell.SCANNING
+        hasNote -> Cell.NOTE
+        position.startsWith("p") -> Cell.PAGE
+        position.startsWith("c") -> Cell.CHAPTER
+        status == Status.NEW -> Cell.NEW
+        else -> Cell.READING
+    }
+
+    /**
      * How far in, as the live position: the page when the book has one, the chapter otherwise, and
      * nothing at all when neither is known. Never a made-up number.
      */

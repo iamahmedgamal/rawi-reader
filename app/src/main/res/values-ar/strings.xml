@@ -169,7 +169,7 @@
     <string name="chapter_seam">الفصل %1$d</string>
     <string name="chapter_seam_end">خلصت الكتاب</string>
     <string name="ocr_stopped_short">القراءة وقفت عند الصفحة %1$d</string>
-    <string name="ocr_stopped">القراءة وقفت عند الصفحة %1$d. تكمل من هنا؟</string>
+    <string name="ocr_stopped_cell">وقفت عند صفحة %1$d</string>
     <string name="lib_finished">خلصته</string>
     <string name="lib_start_over">إعادة من البداية</string>
     <string name="lib_status_new">لم تبدأ</string>

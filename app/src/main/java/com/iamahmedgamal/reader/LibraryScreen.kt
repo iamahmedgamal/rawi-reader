@@ -146,26 +146,32 @@ private fun BookCell(r: LibRow, onOpen: () -> Unit, onDelete: () -> Unit, onDrop
             Text(r.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 12.5.sp)
             RowMenu(onDelete = onDelete, onDropScan = if (showDrop) onDropScan else null)
         }
-        // a note is a sentence, not a label: one line clipped it mid-word, so the state line gets two when
-        // there is something to say and stays one line for the short states
-        Text(cellState(r), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = if (r.cellNote != null) 2 else 1)
+        // One status per book, and it stays inside its own card. Two things went wrong without this: a long
+        // status ran the full width of the card and sat on the same baseline as the next card's status, so
+        // the two read as one sentence («...الصفحة ٤٢ خلصته»); and a finished book that still carried a note
+        // showed the note instead of the end. The gap at the far edge keeps a neighbour's status from
+        // reading as the same line, and two lines with an ellipsis keep any length inside the card.
+        Text(cellState(r), Modifier.fillMaxWidth().padding(end = 8.dp), fontSize = 11.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** The state line under a cover: "لم تبدأ" for a book he has not opened, the position for one he has. */
+/**
+ * The state line under a cover: one sentence, chosen by LibraryView.cellOf. "لم تبدأ" for a book he has not
+ * opened, the position for one he has, and «خلصته» for one he read to the end whatever else the store kept.
+ */
 @Composable
-private fun cellState(r: LibRow): String = when {
-    // the note is the reason the book is where it is, so it is the state: a shelf cell has no room for a
-    // second line, and a note that only the resume card shows is a note most books never show
-    r.cellNote != null -> r.cellNote
-    r.finished -> stringResource(R.string.lib_finished)
-    r.status == LibraryView.Status.SCANNING -> stringResource(R.string.lib_status_scanning)
-    r.position.startsWith("p") -> stringResource(R.string.lib_page, r.position.drop(1).toIntOrNull() ?: 0)
-    r.position.startsWith("c") -> stringResource(R.string.lib_chapter_pos, r.position.drop(1).toIntOrNull() ?: 0)
-    r.status == LibraryView.Status.NEW -> stringResource(R.string.lib_status_new)
-    else -> stringResource(R.string.lib_status_reading)
-}
+private fun cellState(r: LibRow): String =
+    when (LibraryView.cellOf(r.finished, r.status, r.cellNote != null, r.position)) {
+        LibraryView.Cell.FINISHED -> stringResource(R.string.lib_finished)
+        LibraryView.Cell.SCANNING -> stringResource(R.string.lib_status_scanning)
+        // the note is the reason the book is where it is, so it is the state when there is one to give
+        LibraryView.Cell.NOTE -> r.cellNote.orEmpty()
+        LibraryView.Cell.PAGE -> stringResource(R.string.lib_page, r.position.drop(1).toIntOrNull() ?: 0)
+        LibraryView.Cell.CHAPTER -> stringResource(R.string.lib_chapter_pos, r.position.drop(1).toIntOrNull() ?: 0)
+        LibraryView.Cell.NEW -> stringResource(R.string.lib_status_new)
+        LibraryView.Cell.READING -> stringResource(R.string.lib_status_reading)
+    }
 
 /**
  * A book's cover, drawn from its title rather than imported: the same warm family as the app, a shade
@@ -304,9 +310,9 @@ private fun RowSupport(r: LibRow) {
         // what the file is and where he got to is support, not the point: secondary ink, so the title and
         // the note are the two things that read first
         Text(bits.joinToString(" · "), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // the chip «كمل» asks the question by existing, so the card carries the statement; the question
-        // form on top of the chip is the same sentence twice, and it wrapped a lone «هنا؟» onto its own line
-        r.cellNote?.let {
+        // the chip «كمل» asks the question by existing, so the card carries the statement: the question
+        // form on top of the chip was the same sentence twice, and it wrapped a lone «هنا؟» onto its own line
+        r.note?.let {
             Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (r.status == LibraryView.Status.SCANNING && r.scanTotal > 0) {
