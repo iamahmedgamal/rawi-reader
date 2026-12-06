@@ -76,3 +76,11 @@ keeps it a one-day change if that ever changes.
 implementation today; `NabraEngine` will be the next. Its `id` is part of every audio cache key, so a
 swap never replays another engine's audio. No model id, voice id or file name appears anywhere outside
 `VoiceCatalog` and the engine itself: adding a voice is one new file plus one line in the catalog.
+
+## What was tried for the phone and parked (6 Dec, 12:08)
+
+The ONNX export of Nabra-82M does not fit this 2 GB box: the dynamic-shape export and a fixed
+48-token export were both killed with exit 137 (out of memory). An export that needs a bigger machine
+is a scheduling problem, not a design one: it runs on any box with 8 GB, and the graph is a plain
+StyleTTS2 with `disable_complex=True`, so it is exportable. Until then Nabra runs on the host through
+PyTorch, and the app keeps CLArTTS behind the seam.
