@@ -66,9 +66,10 @@ The licence as written, where it is written, and whether it was run here.
 Ahmed's ruling removes the licence gate for choosing. It does not remove the record: this table is what
 we would point at if the voice ever had to be replaced.
 
-**The caveat to carry:** a non-commercial licence stops being fine the day Pro ships for money. Nothing
-in this app may depend on one. Nabra is Apache-2.0, so today that risk is zero; the seam below is what
-keeps it a one-day change if that ever changes.
+**The licence test, as Ahmed set it (6 Dec 12:08):** «سيب قصه البرو ... طالما الحاجه مش بدفع لها انا
+فلوس او تمنع الحاجه ان هي تنزل على جوجل بلاي كمل شغل عادي.» Two tests only: it costs him nothing, and
+it does not stop the app going on Google Play. A "Pro" tier is not a factor and the non-commercial
+caveat is withdrawn as a blocker. Nabra is Apache-2.0 and passes both outright.
 
 ## The seam, and the rule that protects it
 
