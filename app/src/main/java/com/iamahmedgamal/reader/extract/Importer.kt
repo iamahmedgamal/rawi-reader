@@ -112,7 +112,7 @@ class Importer(private val ctx: Context, private val store: Store) {
             var readable = 0
             var unreadable = 0
             Ocr.dropWatermarks(pageTexts, knownWords).forEachIndexed { i, t ->
-                var page = joinWrappedLines(ArabicFix.fix(Text.clean(Ocr.dropPageLines(t))))
+                var page = PageText.joinWrappedLines(ArabicFix.fix(Text.clean(Ocr.dropPageLines(t))))
                 // a page whose font has no Unicode map comes out as another alphabet: reading it aloud is worse than silence
                 if (ArabicFix.looksUnreadable(page)) { unreadable++; return@forEachIndexed }
                 if (page.isNotBlank()) readable++
@@ -125,20 +125,6 @@ class Importer(private val ctx: Context, private val store: Store) {
                 store.setUnreadable(id, unreadable, pages)
             }
         }
-    }
-
-    /** PDF lines wrap mid-sentence; merge them back unless the line ends a sentence. */
-    private fun joinWrappedLines(s: String): String {
-        val sb = StringBuilder()
-        for (line in s.lines()) {
-            val t = line.trim()
-            if (t.isEmpty()) { sb.append("\n\n"); continue }
-            if (Text.headingRx.matches(t)) { if (sb.isNotEmpty() && !sb.endsWith("\n")) sb.append("\n"); sb.append(t).append("\n"); continue }
-            if (sb.isNotEmpty() && !sb.endsWith("\n")) sb.append(' ')
-            sb.append(t)
-            if (Regex("[.!?؟:…]$").containsMatchIn(t) && t.length < 60) sb.append("\n")
-        }
-        return sb.toString()
     }
 
     private fun fromEpub(uri: Uri, title: String): Doc {
