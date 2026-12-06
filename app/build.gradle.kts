@@ -66,8 +66,11 @@ android {
                 // English one is 2 MB of dead weight in this test build
                 resources { excludes += "assets/tessdata/eng.traineddata" }
             }
-            // the file name says what it is: nobody should mistake this for a build for Ahmed
-            setProperty("archivesBaseName", "rawi-test-devicetts")
+            // Gradle already names this variant's file after its build type (app-devicetts.apk) and the
+            // applicationIdSuffix puts ".test" on the package, so it says what it is without help. A
+            // setProperty("archivesBaseName") here was project-wide, not per build type: it renamed the
+            // ordinary debug build to rawi-test-devicetts-debug.apk, so a file that was the normal build
+            // looked like the test build meant for a phone. Removed.
         }
         release {
             // Shrinking stays off by default so a plain release build is reproducible and fast; pass
