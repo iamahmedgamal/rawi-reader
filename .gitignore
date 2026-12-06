@@ -7,3 +7,9 @@ upload*.jks
 # the voice model is fetched, not committed (tools/fetch-model.sh)
 app/src/main/assets/piper/*.onnx
 app/src/main/assets/piper/*.onnx.json
+
+# Extracted pages from books published after 1950 stay out of git: one page is small, permanent and
+# public. The suite records their identifiers and scores and skips when the local file is absent.
+tests/fixtures/books/lamushe_gmail_20160928_2336.txt
+tests/fixtures/books/ateya_yahoo_20190603_2049.txt
+tests/fixtures/books/Taqreb_Taghleb_Raysouni_2.txt

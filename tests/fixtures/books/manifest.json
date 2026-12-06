@@ -1,0 +1,149 @@
+[
+ {
+  "id": "harris_073",
+  "date": "1852",
+  "page": 301,
+  "pages": 602,
+  "source": "https://archive.org/details/harris_073",
+  "band": "NOT_TEXT"
+ },
+ {
+  "id": "MokhtasarTawarekhAlArman",
+  "date": "1868",
+  "page": 185,
+  "pages": 370,
+  "source": "https://archive.org/details/MokhtasarTawarekhAlArman",
+  "band": "NORMAL"
+ },
+ {
+  "id": "AAlexandrina-166995",
+  "date": "1879",
+  "page": 271,
+  "pages": 542,
+  "source": "https://archive.org/details/AAlexandrina-166995",
+  "band": "APPROXIMATE"
+ },
+ {
+  "id": "AAlexandrina-200912",
+  "date": "1889",
+  "page": 83,
+  "pages": 166,
+  "source": "https://archive.org/details/AAlexandrina-200912",
+  "band": "NOT_TEXT"
+ },
+ {
+  "id": "Ar_MLDA",
+  "date": "1898",
+  "page": 266,
+  "pages": 533,
+  "source": "https://archive.org/details/Ar_MLDA",
+  "band": "NORMAL"
+ },
+ {
+  "id": "AldalilFeyMawaridAaleyAlneel",
+  "date": "1904",
+  "page": 392,
+  "pages": 784,
+  "source": "https://archive.org/details/AldalilFeyMawaridAaleyAlneel",
+  "band": "APPROXIMATE"
+ },
+ {
+  "id": "qararat-1912",
+  "date": "1915",
+  "page": 265,
+  "pages": 531,
+  "source": "https://archive.org/details/qararat-1912",
+  "band": "NORMAL"
+ },
+ {
+  "id": "allholalalsondasia02",
+  "date": "1936",
+  "page": 207,
+  "pages": 414,
+  "source": "https://archive.org/details/allholalalsondasia02",
+  "band": "APPROXIMATE"
+ },
+ {
+  "id": "MahkametAlShaab01",
+  "date": "1954",
+  "page": 365,
+  "pages": 730,
+  "source": "https://archive.org/details/MahkametAlShaab01",
+  "band": "NORMAL"
+ },
+ {
+  "id": "lamushe_gmail_20160928_2336",
+  "date": "1965",
+  "page": 57,
+  "pages": 114,
+  "source": "https://archive.org/details/lamushe_gmail_20160928_2336",
+  "band": "NOT_TEXT",
+  "local_only": true
+ },
+ {
+  "id": "ateya_yahoo_20190603_2049",
+  "date": "1984",
+  "page": 10,
+  "pages": 21,
+  "source": "https://archive.org/details/ateya_yahoo_20190603_2049",
+  "band": "NOT_TEXT",
+  "local_only": true
+ },
+ {
+  "id": "Taqreb_Taghleb_Raysouni_2",
+  "date": "1997",
+  "page": 257,
+  "pages": 515,
+  "source": "https://archive.org/details/Taqreb_Taghleb_Raysouni_2",
+  "band": "NOT_TEXT",
+  "local_only": true
+ },
+ {
+  "id": "h1",
+  "date": "typed",
+  "page": 188,
+  "pages": 376,
+  "source": "hindawi.org, open access: حساب الكون بالأرقام",
+  "band": "NORMAL"
+ },
+ {
+  "id": "h2",
+  "date": "typed",
+  "page": 146,
+  "pages": 292,
+  "source": "hindawi.org, open access: في الأدب الجاهلي",
+  "band": "NORMAL"
+ },
+ {
+  "id": "h3",
+  "date": "typed",
+  "page": 43,
+  "pages": 86,
+  "source": "hindawi.org, open access: لهجات العرب",
+  "band": "NORMAL"
+ },
+ {
+  "id": "h4",
+  "date": "typed",
+  "page": 208,
+  "pages": 416,
+  "source": "hindawi.org, open access: مصر",
+  "band": "NORMAL"
+ },
+ {
+  "id": "h5",
+  "date": "typed",
+  "page": 183,
+  "pages": 366,
+  "source": "hindawi.org, open access: القاهرة",
+  "band": "NORMAL"
+ },
+ {
+  "id": "short",
+  "date": "scan-1883-bukhala",
+  "page": 102,
+  "pages": 205,
+  "source": "https://archive.org/details/short",
+  "band": "NOT_TEXT"
+ }
+]
