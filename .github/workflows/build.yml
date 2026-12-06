@@ -21,6 +21,11 @@ concurrency:
 
 jobs:
   apk:
+    # Only a commit that asks for a build builds one. The marker is in the commit message because that is the
+    # one thing a push can carry: '[apk]' in the subject of the commit meant for the phone. A dispatch still
+    # works for a build asked for by hand. Without the marker the run is created and the job is skipped before
+    # a runner is assigned, which costs no runner minutes - the point of the gate.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk]')
     runs-on: ubuntu-latest
     permissions:
       contents: write
