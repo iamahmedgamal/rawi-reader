@@ -513,7 +513,6 @@ class MainActivity : ComponentActivity() {
                 if (st.sentCount > 0) (st.sentIdx + 1) * 100 / st.sentCount else -1,
                 onBack = { screen = "library"; docs = store.list() },
                 onChapters = { chapters = true },
-                onTimer = { timer = true },
                 onVoice = { voice = true })
         }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -622,10 +621,10 @@ class MainActivity : ComponentActivity() {
                     Text(stringResource(R.string.minutes, mins.toInt()), style = MaterialTheme.typography.labelMedium)
                 }
                 // One chip that says the speed he is on and opens the list, instead of eleven chips that
-                // turn the bottom of the reading screen into a control panel.
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.End) {
-                    OutlinedButton({ speed = true }) { Text(com.iamahmedgamal.reader.player.SpeedChoice.label(st.rate)) }
-                }
+                // turn the bottom of the reading screen into a control panel; the sleep timer sits at the
+                // other end as the ghost chip the concept gives it.
+                ReaderChips(com.iamahmedgamal.reader.player.SpeedChoice.label(st.rate),
+                    onSpeed = { speed = true }, onSleep = { timer = true })
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ Reader.send(this@MainActivity, Reader.ACTION_PREV) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, stringResource(R.string.previous), Modifier.size(36.dp)) }
                     FilledIconButton({ Reader.send(this@MainActivity, Reader.ACTION_TOGGLE) }, Modifier.size(72.dp)) {

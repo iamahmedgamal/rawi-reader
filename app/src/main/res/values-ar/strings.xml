@@ -28,6 +28,7 @@
     <string name="chapters">الفصول</string>
     <string name="speed">السرعة</string>
     <string name="sleep_timer">مؤقت النوم</string>
+    <string name="before_sleep">قبل النوم</string>
     <string name="timer_end_chapter">نهاية الفصل</string>
     <string name="timer_off">إيقاف</string>
     <string name="minutes">%1$d دقيقة</string>

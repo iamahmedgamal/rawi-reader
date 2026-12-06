@@ -136,23 +136,51 @@ class ScreenShots {
         compose.onRoot().captureRoboImage("build/screenshots/reader-resume.png")
     }
 
-    // the reader's bar from the concept: the chapter under the title, how far he is at the far end,
-    // with the header below it for where the eye goes next
+    // the reader's bar from the concept, above the real reading surface: a bar cannot be judged over a
+    // page that does not exist, so the frame carries the page the app would draw under it
     @Test fun readerBar() {
         compose.setContent {
             Frame(light) {
                 androidx.compose.foundation.layout.Column {
-                    com.iamahmedgamal.reader.ReaderBar("الأيام", 2, 12, 42, {}, {}, {}, {})
-                    androidx.compose.foundation.layout.Column(
-                        Modifier.padding(20.dp),
-                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-                    ) {
-                        com.iamahmedgamal.reader.ReaderHead("الفصل الثالث: العودة إلى البيت", false, false) {}
-                    }
+                    com.iamahmedgamal.reader.ReaderBar("الأيام", 2, 12, 42, {}, {}, {})
+                    com.iamahmedgamal.reader.TextPageSurface(
+                        LONG, "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.", 4,
+                        Modifier.fillMaxSize().padding(16.dp),
+                    )
                 }
             }
         }
         compose.onRoot().captureRoboImage("build/screenshots/reader-bar.png")
+    }
+
+    // the longest real title in the corpus: a mixed-script file name, which is exactly the title that
+    // gets destroyed next to a row of icons
+    @Test fun readerBarLong() {
+        compose.setContent {
+            Frame(light) {
+                androidx.compose.foundation.layout.Column {
+                    com.iamahmedgamal.reader.ReaderBar("k-أيام-مع-الباشا", 2, 12, 42, {}, {}, {})
+                    com.iamahmedgamal.reader.TextPageSurface(
+                        LONG, "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.", 4,
+                        Modifier.fillMaxSize().padding(16.dp),
+                    )
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/reader-bar-long.png")
+    }
+
+    // the chip row from the concept: the speed he is on, and the sleep timer as the ghost chip at the
+    // other end - the timer's only way in now, so the frame is its proof of life
+    @Test fun readerChips() {
+        compose.setContent {
+            Frame(light) {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(20.dp)) {
+                    com.iamahmedgamal.reader.ReaderChips("١٫٠×", {}, {})
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/reader-chips.png")
     }
 
     // the smallest phone and the largest font: a column that only works at one size is not a reading surface

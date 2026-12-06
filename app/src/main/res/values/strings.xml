@@ -28,6 +28,7 @@
     <string name="chapters">Chapters</string>
     <string name="speed">Speed</string>
     <string name="sleep_timer">Sleep timer</string>
+    <string name="before_sleep">Before sleep</string>
     <string name="timer_end_chapter">End of chapter</string>
     <string name="timer_off">Off</string>
     <string name="minutes">%1$d min</string>

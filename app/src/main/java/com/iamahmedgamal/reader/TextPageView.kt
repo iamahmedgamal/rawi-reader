@@ -69,9 +69,10 @@ class TextPageView(context: Context) : View(context) {
             canvas.drawRoundRect(RectF(box.left, box.bottom - h * 1.6f, box.right, box.bottom - h * 0.6f),
                 h / 2f, h / 2f, mark)
         }
-        // Latin digits, like every other number in the app: one digit system, and a page number is the
-        // number he would look for when he goes back to the paper book
-        canvas.drawText(p.number.toString(), width / 2f, height - m * 0.55f, number)
+        // The copy rule's digits (docs/ARABIC-COPY.md): Arabic-Indic in Arabic copy. The page number is
+        // the number he would look for when he goes back to the paper book, and it reads in the same
+        // digits as the chapter line and the speed chip.
+        canvas.drawText(com.iamahmedgamal.reader.ui.Digits.eastern(p.number), width / 2f, height - m * 0.55f, number)
     }
 
     companion object {
