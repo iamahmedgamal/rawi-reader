@@ -14,8 +14,13 @@ object Text {
 
     /** Split into sentences small enough for the TTS engine and for precise resume. */
     fun sentences(text: String, maxLen: Int = 280): List<String> {
+        // A page the guard could not read is a line in the text, never a sentence: it is shown on the page,
+        // and the voice must not read the notice out as if the book said it.
+        val spoken = if (text.any { it == '\u0001' })
+            // the guard's lines start with U+0001; Text stays free of PageText so a suite can compile it alone
+            text.lines().filterNot { it.trim().let { t -> t.isNotEmpty() && t[0] == '\u0001' } }.joinToString("\n") else text
         val out = ArrayList<String>()
-        for (raw in sentenceEnd.split(text)) {
+        for (raw in sentenceEnd.split(spoken)) {
             var s = raw.trim()
             if (s.isEmpty()) continue
             while (s.length > maxLen) {

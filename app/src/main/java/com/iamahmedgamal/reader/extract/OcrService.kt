@@ -47,6 +47,8 @@ class OcrService : Service() {
         val store = Store(this)
         // dictionary for the watermark rule's real-words rescue; keyed the way PageFlow keys line words
         val knownWords = OcrRepair.dictionary(this).keys.mapTo(HashSet()) { PageFlow.key(it) }
+        // the guard's word list is the plain one: the watermark rule keys words differently, the score does not
+        val dict = OcrRepair.dictionary(this).keys
         Ocr.Engine(this).use { engine ->
             for (id in store.pendingOcr()) {
                 val pdf = store.sourcePdf(id)
@@ -58,6 +60,7 @@ class OcrService : Service() {
                         val total = r.pageCount
                         var next = store.ocrNext(id) ?: 0
                         var anyText = false
+                        var unreadable = 0
                         var lastChapter = -1
                         while (next < total) {
                             val end = minOf(next + Ocr.PAGES_PER_CHAPTER, total)
@@ -97,7 +100,13 @@ class OcrService : Service() {
                             if (cleaned.any { it.isNotBlank() }) anyText = true
                             // real chapters where the scan has headings (الفصل/الباب/الجزء), fixed blocks where it
                             // has none; every chapter keeps its first page so the page view still finds its way
-                            val splits = Chaptering.of(cleaned, Ocr.PAGES_PER_CHAPTER) { a, b ->
+                            // the guard sees one page at a time, so a page it cannot read keeps its line
+                            // in the text and never reaches the voice
+                            val guarded = cleaned.mapIndexed { i, t ->
+                                if (PageText.quality(PageText.readableScore(t, dict)) == PageText.Quality.NOT_TEXT) unreadable++
+                                PageText.guardPage(t, dict, next + i + 1)
+                            }
+                            val splits = Chaptering.of(guarded, Ocr.PAGES_PER_CHAPTER) { a, b ->
                                 getString(R.string.pages_range, next + a, next + b)
                             }
                             store.appendChapters(id, splits.map {
@@ -107,6 +116,7 @@ class OcrService : Service() {
                             next = end
                             store.setOcrNext(id, if (next >= total) null else next)
                         }
+                        store.setUnreadable(id, unreadable, total)
                         if (!anyText && (store.ocrNext(id) ?: 0) == 0 && total > 0 && store.load(id)?.chapters?.all { it.text.trim().let { t -> t.isEmpty() || t == "." } } == true) store.updateChapter(id, 0, getString(R.string.ocr_no_text))
                     }
                 }

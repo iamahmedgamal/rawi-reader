@@ -34,7 +34,15 @@ object PageText {
     private fun isArabicLetter(c: Char): Boolean =
         c in '\u0600'..'\u06FF' || c in '\u0750'..'\u077F'
 
-    /** What to do with a page, decided by its [readableScore]. */
+    /**
+     * What to do with a page, decided by its [readableScore].
+     *
+     * A score exactly on a line belongs to the band above it: 0.45 is normal, because the comparison is
+     * >= for that band. The score is a heuristic over imperfect scans, and a good page wrongly called
+     * approximate is content the reader is told to distrust, while a page sitting on the line is by
+     * definition the least obviously bad page in the book. No other threshold moves to make a book land
+     * where a person expected it.
+     */
     enum class Quality {
         /** Not text at all: excluded from playback, and the page says so. */
         NOT_TEXT,
@@ -48,6 +56,47 @@ object PageText {
         score < 0.15 -> Quality.NOT_TEXT
         score < 0.45 -> Quality.APPROXIMATE
         else -> Quality.NORMAL
+    }
+
+    /**
+     * A page the guard could not read is still a page of the book, so it keeps its place in the text as a
+     * line of its own instead of vanishing: a missing page is a lie by omission, and a page that is
+     * silently gone moves every sentence after it. The line carries the page number and the band and
+     * nothing a person reads. The reader turns it into a sentence in the reader's language when it paints,
+     * so the wording lives in one copy file and changing it is a change of one line.
+     */
+    private const val MARK = '\u0001'
+    private const val APPROX = 'a'
+    private const val NO_TEXT = 'n'
+
+    fun markLine(page: Int, kind: Quality): String =
+        "$MARK" + (if (kind == Quality.APPROXIMATE) APPROX else NO_TEXT) + page
+
+    fun isMark(line: String): Boolean = line.isNotEmpty() && line[0] == MARK
+
+    fun markKind(line: String): Quality = if (line.getOrNull(1) == APPROX) Quality.APPROXIMATE else Quality.NOT_TEXT
+
+    fun markPage(line: String): Int = line.drop(2).filter { it.isDigit() }.toIntOrNull() ?: 0
+
+    /**
+     * One page through the guard. A page in the middle band keeps its text and gains a line saying the
+     * reading is approximate; a page below the bottom line keeps only the line, because there is nothing
+     * to play and pretending otherwise is the app speaking words the book does not contain.
+     */
+    fun guardPage(page: String, dict: Set<String>, pageNumber: Int): String =
+        when (val q = quality(readableScore(page, dict))) {
+            Quality.NORMAL -> page
+            Quality.APPROXIMATE -> markLine(pageNumber, q) + "\n" + page
+            Quality.NOT_TEXT -> markLine(pageNumber, q)
+        }
+
+    /** Replaces the guard's lines with the sentence a reader sees, in the reader's own language. */
+    fun withMarkNotices(text: String, notice: (Quality) -> String): String {
+        if (text.none { it == MARK }) return text
+        return text.lines().joinToString("\n") { line ->
+            val t = line.trim()
+            if (isMark(t)) notice(markKind(t)) else line
+        }
     }
 
     /** Removes lines that are only a page number ("12", "صفحة ١٢", "Page 4 of 20"). */

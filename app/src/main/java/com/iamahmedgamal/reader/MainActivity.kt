@@ -58,6 +58,9 @@ class MainActivity : ComponentActivity() {
     private var docs by mutableStateOf(emptyList<DocMeta>())
     private var busy by mutableStateOf(false)
     private var errorMsg by mutableStateOf<String?>(null)
+    // Said once, at import: how many pages of this book the app cannot read. A number the reader meets
+    // before he starts listening is a different thing from a page that quietly goes missing later.
+    private var unreadableMsg by mutableStateOf<String?>(null)
     private var screen by mutableStateOf("library")
     private var themeMode by mutableStateOf(0)
     private var update by mutableStateOf<com.iamahmedgamal.reader.data.Updater.Info?>(null)
@@ -199,6 +202,7 @@ class MainActivity : ComponentActivity() {
                 screen = "reader"
                 // the import is the moment to find out there is no Arabic voice on this phone
                 if (!com.iamahmedgamal.reader.player.VoiceCheck.hasArabicVoice(this@MainActivity)) pendingVoice = true
+                store.unreadable(doc.id)?.let { (bad, total) -> if (bad > 0) unreadableMsg = getString(R.string.import_unreadable_pages, bad, total) }
             }
                 // the reader gets a reason, not the exception's own text
                 .onFailure { errorMsg = getString(R.string.import_failed, getString(importReason(it))) }
@@ -251,6 +255,7 @@ class MainActivity : ComponentActivity() {
                 },
             ) }) }
         errorMsg?.let { m -> AlertDialog(onDismissRequest = { errorMsg = null }, confirmButton = { TextButton({ errorMsg = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(m) }) }
+        unreadableMsg?.let { m -> AlertDialog(onDismissRequest = { unreadableMsg = null }, confirmButton = { TextButton({ unreadableMsg = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(m) }) }
         // one look at the list for a book whose scan is over 80 MB and has not been warned about yet
         // the chapter count on a scanned book's row changes as the OCR replaces the placeholder blocks,
         // so the list is re-read when the reading moves on instead of showing a stale total

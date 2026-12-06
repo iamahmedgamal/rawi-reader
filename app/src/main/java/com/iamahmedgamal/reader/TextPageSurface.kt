@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.iamahmedgamal.reader.extract.PageText
 import com.iamahmedgamal.reader.pager.PageLayout
 
 /**
@@ -28,7 +29,13 @@ import com.iamahmedgamal.reader.pager.PageLayout
  */
 @Composable
 fun TextPageSurface(text: String, sentence: String, word: Int, modifier: Modifier = Modifier) {
-    if (text.isBlank()) {
+    // The guard's lines become the sentence a reader sees: the page keeps its place, the voice skips it.
+    val approxLine = stringResource(R.string.page_text_approximate)
+    val missingLine = stringResource(R.string.page_text_missing)
+    val shown = remember(text, approxLine, missingLine) {
+        PageText.withMarkNotices(text) { q -> if (q == PageText.Quality.APPROXIMATE) approxLine else missingLine }
+    }
+    if (shown.isBlank()) {
         Box(modifier, contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.page_none), style = MaterialTheme.typography.labelMedium)
         }
@@ -55,14 +62,14 @@ fun TextPageSurface(text: String, sentence: String, word: Int, modifier: Modifie
         val column = (with(density) { maxWidth.toPx() } - margin * 2).coerceAtLeast(120f)
         val lineHeight = with(density) { TextPageView.LINE_DP.dp.toPx() } * fontScale
         val lines = (with(density) { maxHeight.toPx() } / lineHeight).toInt() - 2
-        val spec = PageLayout.Spec(column, lineHeight, lines.coerceAtLeast(4), PageLayout.isRtl(text))
+        val spec = PageLayout.Spec(column, lineHeight, lines.coerceAtLeast(4), PageLayout.isRtl(shown))
         val paint = remember(density.density, fontScale) {
             TextPaint().apply {
                 textSize = TextPageView.BODY_SP * density.density * fontScale
                 typeface = Typeface.create("serif", Typeface.NORMAL)
             }
         }
-        val pages = remember(text, spec) { PageLayout.paginate(text, spec) { s -> paint.measureText(s) } }
+        val pages = remember(shown, spec) { PageLayout.paginate(shown, spec) { s -> paint.measureText(s) } }
         val pageNumber = remember(pages, sentence) { PageLayout.pageOf(pages, sentence) }
         val page = pages.getOrNull((pageNumber - 1).coerceAtLeast(0))
         val box = remember(page, sentence, word) {

@@ -196,4 +196,7 @@
     <string name="add_text">Pasted text</string>
     <string name="add_text_desc">What is in the clipboard</string>
     <string name="more_actions">Book options</string>
+    <string name="page_text_approximate">Reading this page is approximate, so expect mistakes</string>
+    <string name="page_text_missing">Its text is not clear</string>
+    <string name="import_unreadable_pages">%1$d of %2$d pages in this book have text that is not clear</string>
 </resources>

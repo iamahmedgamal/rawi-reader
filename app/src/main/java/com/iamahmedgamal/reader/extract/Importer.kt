@@ -105,18 +105,25 @@ class Importer(private val ctx: Context, private val store: Store) {
             }
             // running headers/footers (first or last lines repeating on 3+ pages) and bare page-number lines
             val knownWords = OcrRepair.dictionary(ctx).keys.mapTo(HashSet()) { PageFlow.key(it) }
+            // The guard runs page by page, before the pages are joined: after the join a page has no
+            // identity left, and a page the guard drops has to keep its place in the text as a line.
+            val dict = OcrRepair.dictionary(ctx).keys
             val raw = StringBuilder()
             var readable = 0
-            for (t in Ocr.dropWatermarks(pageTexts, knownWords)) {
-                val page = Ocr.dropPageLines(t)
+            var unreadable = 0
+            Ocr.dropWatermarks(pageTexts, knownWords).forEachIndexed { i, t ->
+                var page = joinWrappedLines(ArabicFix.fix(Text.clean(Ocr.dropPageLines(t))))
                 // a page whose font has no Unicode map comes out as another alphabet: reading it aloud is worse than silence
-                if (ArabicFix.looksUnreadable(page)) continue
+                if (ArabicFix.looksUnreadable(page)) { unreadable++; return@forEachIndexed }
                 if (page.isNotBlank()) readable++
-                raw.append(page).append("\n\n")
+                if (PageText.quality(PageText.readableScore(page, dict)) == PageText.Quality.NOT_TEXT) unreadable++
+                raw.append(PageText.guardPage(page, dict, i + 1)).append("\n\n")
             }
             if (readable == 0) throw ImportException("this PDF has no readable text")
-            val fixed = ArabicFix.fix(Text.clean(raw.toString()))
-            return store.add(title, Text.chapterize(joinWrappedLines(fixed), title), id).also { store.setKind(id, "pdf") }
+            return store.add(title, Text.chapterize(raw.toString(), title), id).also {
+                store.setKind(id, "pdf")
+                store.setUnreadable(id, unreadable, pages)
+            }
         }
     }
 

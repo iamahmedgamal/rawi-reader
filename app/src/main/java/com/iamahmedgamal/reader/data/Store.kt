@@ -34,6 +34,20 @@ class Store(private val ctx: Context) {
         f.writeText(j.toString())
     }
 
+    /** How many pages of this book the text path could not read, and how many pages it has. */
+    fun setUnreadable(id: String, unreadable: Int, pages: Int) {
+        runCatching {
+            val f = File(dir, "$id.meta")
+            val j = JSONObject(f.readText())
+            f.writeText(j.put("u", unreadable).put("pg", pages).toString())
+        }
+    }
+
+    fun unreadable(id: String): Pair<Int, Int>? = runCatching {
+        val j = JSONObject(File(dir, "$id.meta").readText())
+        if (j.has("u")) j.optInt("u") to j.optInt("pg") else null
+    }.getOrNull()
+
     fun ocrNext(id: String): Int? = prefs.getInt("ocr_$id", -1).takeIf { it >= 0 }
     fun setOcrNext(id: String, page: Int?) {
         prefs.edit().apply { if (page == null) remove("ocr_$id") else putInt("ocr_$id", page) }.apply()
