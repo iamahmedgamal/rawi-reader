@@ -375,11 +375,19 @@ class MainActivity : ComponentActivity() {
         when (dialog) {
             "link" -> InputDialog(stringResource(R.string.link_hint), false, { dialog = null }) { v, _ -> dialog = null; run(url_ = v.trim()) }
             "text" -> InputDialog(stringResource(R.string.text_hint), true, { dialog = null }) { v, t -> dialog = null; run(text_ = v, title = t) }
-            "settings" -> com.iamahmedgamal.reader.ui.SettingsSheet(
-                mode = themeMode,
-                onPick = { m -> themeMode = m; store.theme = m },
-                onDismiss = { dialog = null },
-            )
+            "settings" -> {
+                // the optional model's row: its state is read from the download itself, and a tap is the
+                // only thing that starts one
+                val dl = remember { com.iamahmedgamal.reader.player.DiacritizerDownload(this@MainActivity) }
+                var dstate by remember(dialog) { mutableStateOf(dl.status()) }
+                com.iamahmedgamal.reader.ui.SettingsSheet(
+                    mode = themeMode,
+                    onPick = { m -> themeMode = m; store.theme = m },
+                    onDismiss = { dialog = null },
+                    diacritizer = dstate,
+                    onDiacritizer = { dl.start(); dstate = dl.status() },
+                )
+            }
             "lang" -> LangDialog(
                 current = com.iamahmedgamal.reader.ui.LocaleChoice.stored(this@MainActivity),
                 dismiss = { dialog = null }

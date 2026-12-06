@@ -37,19 +37,30 @@ import com.iamahmedgamal.reader.R
  */
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-fun SettingsSheet(mode: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+fun SettingsSheet(
+    mode: Int,
+    onPick: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    diacritizer: com.iamahmedgamal.reader.player.Diacritizer.Status? = null,
+    onDiacritizer: () -> Unit = {},
+) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 0.dp,
         dragHandle = null,
-    ) { SettingsSheetBody(mode, onPick) }
+    ) { SettingsSheetBody(mode, onPick, diacritizer, onDiacritizer) }
 }
 
 /** The sheet's content, apart from the sheet that shows it, so a test frame renders what he sees. */
 @Composable
-internal fun SettingsSheetBody(mode: Int, onPick: (Int) -> Unit) {
+internal fun SettingsSheetBody(
+    mode: Int,
+    onPick: (Int) -> Unit,
+    diacritizer: com.iamahmedgamal.reader.player.Diacritizer.Status? = null,
+    onDiacritizer: () -> Unit = {},
+) {
     // the gesture bar is not in the harness, so the note is kept off the sheet's edge by the system inset
     // plus a small fixed margin: a one-line note clipped by a gesture bar is the kind of thing only a device
     // shows, and this makes the device and the frame agree
@@ -82,6 +93,26 @@ internal fun SettingsSheetBody(mode: Int, onPick: (Int) -> Unit) {
             Modifier.padding(start = 20.dp, end = 20.dp),
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // The optional model lives here and nowhere else: no prompt on launch, no badge, no nag. The
+        // line states the size before the tap, what it buys, and that the app reads without it.
+        if (diacritizer != null) {
+            HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            Column(Modifier.fillMaxWidth().clickable { onDiacritizer() }
+                .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 6.dp)) {
+                Text(stringResource(R.string.diacritizer_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    when (diacritizer.state) {
+                        com.iamahmedgamal.reader.player.Diacritizer.State.INSTALLED -> stringResource(R.string.diacritizer_installed)
+                        com.iamahmedgamal.reader.player.Diacritizer.State.DOWNLOADING ->
+                            stringResource(R.string.diacritizer_progress, (diacritizer.fraction * 100).toInt())
+                        com.iamahmedgamal.reader.player.Diacritizer.State.FAILED -> stringResource(R.string.diacritizer_failed)
+                        com.iamahmedgamal.reader.player.Diacritizer.State.ABSENT ->
+                            stringResource(R.string.diacritizer_line, com.iamahmedgamal.reader.player.Diacritizer.SIZE_LABEL)
+                    },
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

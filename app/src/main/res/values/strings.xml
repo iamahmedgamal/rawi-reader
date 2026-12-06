@@ -210,4 +210,9 @@
     <string name="theme_note">The choice is saved and applies to every screen.</string>
     <string name="voice_bundled">The bundled voice, reads offline</string>
     <string name="voice_fallback_notice">The bundled voice could not start, so the phone\'s voice is reading.</string>
+    <string name="diacritizer_title">More accurate reading</string>
+    <string name="diacritizer_line">Adds the diacritization model, %1$s, on Wi-Fi: it reads more words correctly. The app reads without it.</string>
+    <string name="diacritizer_progress">Downloading %1$d%%</string>
+    <string name="diacritizer_installed">Installed</string>
+    <string name="diacritizer_failed">The download did not finish. The app keeps reading as it is.</string>
 </resources>

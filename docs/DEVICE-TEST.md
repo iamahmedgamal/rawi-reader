@@ -337,19 +337,31 @@ by someone who needs it. None of it has run on a phone.
    should name something he can act on: no readable text, a locked file, a format the app cannot open.
    A failure with no reason is a fail, and so is a reason that is a code or an English sentence.
 
-5. **The phone's voice as a fallback, and the sentence that says so.**
-   This one needs a phone with no working TTS, so it is easiest with the Arabic voice data uninstalled
-   (Settings > General management > Text-to-speech, remove the Arabic voice) or with TTS disabled.
-   Open a book and press play.
-   Two cases, and they must not be confused. **A phone whose TTS engine is broken or disabled reads the
-   whole book with the bundled voice** - that is the pass, and it shows nothing about the phone.
-   **If the bundled
-   voice cannot speak (a build without the voice asset, or a sentence that fails to render), the phone's
-   voice reads it and one line appears under the controls: «تعذر تشغيل الصوت المضمن، فيقرأ الآن بصوت
-   الهاتف.» The line appears once, cannot be tapped, and no list of the phone's voices appears anywhere.
-   A silent voice change is a fail, and so is a phone's voice offered as a choice.
+5. **A phone whose TTS engine is broken or disabled.**
+   How to make it happen on purpose: Settings > General management > Text-to-speech (or Settings >
+   Accessibility > Text-to-speech output), then remove the Arabic voice data from the engine, or turn the
+   engine off. Open a book and press play, then let it read a whole page.
+   Pass: the book reads normally with the bundled voice, start to finish, and the screen says nothing at
+   all about the phone. This is the case the fallback exists to survive, and a silent, complete reading is
+   the correct result - not a message. A tester who expects a notice here is reporting a false bug.
 
-6. **The update prompt.**
+6. **The notice, when the bundled voice itself cannot speak.**
+   This one needs a build without the bundled voice asset (a debug build made without running
+   tools/fetch-model.sh), or a sentence whose render fails. Open a book and press play.
+   Pass: the phone's voice reads that sentence, and one line appears under the controls -
+   «تعذر تشغيل الصوت المضمن، فيقرأ الآن بصوت الهاتف.» It appears once, cannot be tapped, cannot be
+   dismissed, and no list of the phone's voices appears anywhere. A silent change of voice is a fail, and
+   so is the phone's voice offered as a choice.
+
+7. **The optional model row.**
+   Open settings. The row is there with the size stated before any tap, and it is nowhere else in the app:
+   not on first launch, not as a badge, not in the reading screen.
+   Pass: tapping it starts a download that is allowed only on Wi-Fi; leaving the app or losing the network
+   leaves the row saying the download did not finish, the book still reads, and nothing retries by itself.
+   A retry only ever happens on another tap. A download that completes but does not verify must also end as
+   "did not finish", never as installed.
+
+8. **The update prompt.**
    This one cannot be reached by tapping: there is no update feed in the build, so the dialog exists in the
    code and nothing triggers it. Skip it on the phone. It is listed here so that whoever reads the list
    knows it was checked and found unreachable, rather than missed.
