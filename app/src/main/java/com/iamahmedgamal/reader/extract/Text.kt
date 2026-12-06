@@ -43,7 +43,7 @@ object Text {
             for ((i, h) in heads.withIndex()) {
                 val end = if (i + 1 < heads.size) heads[i + 1] else lines.size
                 val body = lines.subList(h + 1, end).joinToString("\n").trim()
-                if (body.isNotEmpty()) res.addAll(chunk(body, lines[h].trim(), target * 3))
+                if (body.isNotEmpty()) res.addAll(chunk(body, lines[h].trim(), target))
             }
             if (res.isNotEmpty()) return res
         }

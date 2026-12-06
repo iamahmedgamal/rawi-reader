@@ -1,6 +1,6 @@
+#!/usr/bin/env bash
 # The push trigger on work branches watches tests/**: this file is the cheapest path in that list, so a
 # one-line change here is how the trigger is proved to fire without touching the app.
-#!/usr/bin/env bash
 # Evidence that can come from a previous run is not evidence.
 # Three greens tonight were artifacts rather than results: a render that lied about two words because
 # of its face and size, a guard that kept passing because the failure had changed shape, and a jar from
@@ -67,6 +67,9 @@ run UiCheckKt ui \
 
 run LibraryViewCheckKt libview \
   "$SRC/ui/LibraryView.kt" "$SRC/data/Library.kt" "$SRC/data/Doc.kt" tests/LibraryViewCheck.kt
+
+run FurnitureCheckKt furniture \
+  "$SRC/extract/PageFlow.kt" "$SRC/extract/ArabicFix.kt" "$SRC/extract/Text.kt" "$SRC/data/Doc.kt" tests/FurnitureCheck.kt
 
 run SleepTimerCheckKt sleeptimer \
   "$SRC/player/SleepTimer.kt" tests/SleepTimerCheck.kt

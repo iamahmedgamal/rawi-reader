@@ -85,22 +85,49 @@ object PageFlow {
      * garbled footers this rule exists for read as non-words or junk. The top edge never rescues:
      * a short line repeated there is a running header.
      */
-    fun dropWatermarks(pages: List<String>, knownWords: Set<String> = emptySet()): List<String> {
+    fun dropWatermarks(pages: List<String>, knownWords: Set<String> = emptySet(), window: Int = 40): List<String> {
         if (pages.isEmpty()) return pages
-        val lines = pages.map { pg -> pg.lines().map { it.trim() }.filter { it.isNotEmpty() } }
-        val need = maxOf(3, (pages.size * 2 + 4) / 5)
-        // a cluster keeps every reading of the line it has seen, so one bad reading cannot split it
-        class Cluster(val where: Int) {
-            val readings = ArrayList<List<String>>(); val pagesSeen = HashSet<Int>()
-            fun rescued(dict: Set<String>): Boolean =
-                where >= 2 && dict.isNotEmpty() &&
-                    readings.any { toks ->
-                        // junk footers are full of short dictionary hits (لا, نا); real lines have several real words of 3+ letters
-                        // and junk repeats one fragment (نان نان نان), where real text has different words
-                        val real = toks.filter { it.length >= 3 && it in dict }
-                        real.toSet().size >= 3 && real.size * 2 >= toks.size
-                    }
+        // Furniture is a property of a stretch of the book, not of the whole file: a book can change its
+        // running head at a part boundary, and a set learned once over 800 pages would keep the first and
+        // quietly drop the second. So it is learned per window and applied to that window. A batch smaller
+        // than the window - every fixture, and one OCR chapter - is one window and behaves exactly as before.
+        val out = ArrayList<String>(pages.size)
+        var start = 0
+        while (start < pages.size) {
+            val end = minOf(start + window.coerceAtLeast(1), pages.size)
+            out.addAll(dropWindow(pages.subList(start, end), knownWords))
+            start = end
         }
+        return out
+    }
+
+    /** The recurring lines a window would drop as furniture, so the rule can be inspected rather than trusted. */
+    fun learnedFurniture(pages: List<String>, knownWords: Set<String> = emptySet()): List<String> {
+        if (pages.isEmpty()) return emptyList()
+        val (clusters, _) = analyse(pages, knownWords)
+        val need = needFor(pages.size)
+        return clusters.filter { it.pagesSeen.size >= need && !it.rescued(knownWords) }
+            .map { c -> c.readings.firstOrNull()?.joinToString(" ") ?: "" }
+            .filter { it.isNotEmpty() }
+    }
+
+    /** How many pages of a batch a line must recur on before it counts as furniture. */
+    private fun needFor(size: Int): Int = maxOf(3, (size * 2 + 4) / 5)
+
+    private class Cluster(val where: Int) {
+        val readings = ArrayList<List<String>>(); val pagesSeen = HashSet<Int>()
+        fun rescued(dict: Set<String>): Boolean =
+            where >= 2 && dict.isNotEmpty() &&
+                readings.any { toks ->
+                    // junk footers are full of short dictionary hits (لا, نا); real lines have several real words of 3+ letters
+                    // and junk repeats one fragment (نان نان نان), where real text has different words
+                    val real = toks.filter { it.length >= 3 && it in dict }
+                    real.toSet().size >= 3 && real.size * 2 >= toks.size
+                }
+    }
+
+    private fun analyse(pages: List<String>, knownWords: Set<String>): Pair<ArrayList<Cluster>, ArrayList<MutableList<Cluster?>>> {
+        val lines = pages.map { pg -> pg.lines().map { it.trim() }.filter { it.isNotEmpty() } }
         val clusters = ArrayList<Cluster>()
         val perPage = ArrayList<MutableList<Cluster?>>()
         for ((pi, ls) in lines.withIndex()) {
@@ -117,6 +144,14 @@ object PageFlow {
             }
             perPage.add(row)
         }
+        return clusters to perPage
+    }
+
+    private fun dropWindow(pages: List<String>, knownWords: Set<String>): List<String> {
+        if (pages.isEmpty()) return pages
+        val lines = pages.map { pg -> pg.lines().map { it.trim() }.filter { it.isNotEmpty() } }
+        val need = needFor(pages.size)
+        val (clusters, perPage) = analyse(pages, knownWords)
         return lines.mapIndexed { pi, ls ->
             ls.filterIndexed { li, l ->
                 val c = perPage[pi][li]
