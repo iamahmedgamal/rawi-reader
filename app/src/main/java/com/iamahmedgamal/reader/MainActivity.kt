@@ -329,7 +329,7 @@ class MainActivity : ComponentActivity() {
                         val p = store.progress(d.id)
                         LibRow(
                             id = d.id,
-                            title = com.iamahmedgamal.reader.ui.Titles.display(d.title),
+                            title = com.iamahmedgamal.reader.ui.Titles.show(d.title),
                             kind = com.iamahmedgamal.reader.ui.LibraryView.kindOf(d.kind),
                             status = com.iamahmedgamal.reader.ui.LibraryView.statusOf(
                                 started = p.chapter > 0 || p.sentence > 0,

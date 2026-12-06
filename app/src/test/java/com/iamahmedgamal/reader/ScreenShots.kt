@@ -47,7 +47,8 @@ class ScreenShots {
     private val dark = com.iamahmedgamal.reader.ui.Palette.dark()
 
     private fun rows() = listOf(
-        // the same fact in both of its homes: statement on the cell, question on the card at the top
+        // one fact, one sentence: the card carries the statement and the «كمل» chip is its question,
+        // and the cell shows the same statement in its smaller type
         LibRow("a1", "الأيام", LibraryView.Kind.PDF, LibraryView.Status.READING, "c3", 0, 0,
             note = "القراءة وقفت عند الصفحة ٤٢. تكمل من هنا؟",
             cellNote = "القراءة وقفت عند الصفحة ٤٢",

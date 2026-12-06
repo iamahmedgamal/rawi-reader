@@ -304,7 +304,9 @@ private fun RowSupport(r: LibRow) {
         // what the file is and where he got to is support, not the point: secondary ink, so the title and
         // the note are the two things that read first
         Text(bits.joinToString(" · "), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        r.note?.let {
+        // the chip «كمل» asks the question by existing, so the card carries the statement; the question
+        // form on top of the chip is the same sentence twice, and it wrapped a lone «هنا؟» onto its own line
+        r.cellNote?.let {
             Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (r.status == LibraryView.Status.SCANNING && r.scanTotal > 0) {

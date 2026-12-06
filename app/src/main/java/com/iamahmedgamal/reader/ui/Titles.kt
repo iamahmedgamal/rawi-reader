@@ -15,4 +15,28 @@ object Titles {
         if (raw.first() == FSI && raw.last() == PDI) return raw
         return "$FSI$raw$PDI"
     }
+
+    private val EXT = Regex("""\.(pdf|epub|docx?|txt|mobi|azw3?|fb2)$""", RegexOption.IGNORE_CASE)
+    private val TRAILING_SITE = Regex("""[\s\-_]*[A-Za-z0-9][A-Za-z0-9\-]*(\.[A-Za-z]{2,})+\.?$""")
+    private val SEPARATORS = Regex("[-_]+")
+    private val SPACES = Regex("""\s+""")
+
+    /**
+     * A display title is derived, not the raw file name: the extension goes, a trailing site or domain
+     * the file was downloaded from goes ("أيام-مع-الباشا-kutub-pdf.net.pdf" carries the shop it came
+     * from, not part of the book's name), hyphens and underscores become spaces, and the whitespace is
+     * collapsed. "أيام-مع-الباشا-kutub-pdf.net.pdf" becomes «أيام مع الباشا», the book's actual name.
+     * The raw name stays in the data - this only decides what is drawn. When cleaning leaves nothing
+     * usable, the raw name stands and the bar's ellipsis does its job.
+     */
+    fun clean(raw: String): String {
+        var s = EXT.replace(raw.trim(), "")
+        s = TRAILING_SITE.replace(s, "")
+        s = SEPARATORS.replace(s, " ")
+        s = SPACES.replace(s.trim(), " ")
+        return s.ifEmpty { raw }
+    }
+
+    /** The title as the screen shows it: cleaned of its file-name baggage, then isolated for layout. */
+    fun show(raw: String): String = display(clean(raw))
 }

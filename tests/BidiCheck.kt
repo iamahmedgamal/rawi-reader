@@ -19,6 +19,15 @@ fun main() {
     ck("an empty title stays empty", Titles.display("") == "")
     ck("the letters of the title are untouched",
         Titles.display(title).replace("\u2068", "").replace("\u2069", "") == title)
+    // a display title is the book's name, not the file's: extension, source site and separators go
+    ck("a downloaded file name becomes the book's name",
+        Titles.clean("أيام-مع-الباشا-kutub-pdf.net.pdf") == "أيام مع الباشا")
+    ck("the extension goes", Titles.clean("مقدمة ابن خلدون.epub") == "مقدمة ابن خلدون")
+    ck("a plain title is untouched", Titles.clean("زقاق المدق") == "زقاق المدق")
+    ck("underscores are separators too", Titles.clean("رواية_الليل.txt") == "رواية الليل")
+    ck("a title that is only a year keeps it", Titles.clean("1984.epub") == "1984")
+    ck("cleaning that empties the name falls back to the raw one", Titles.clean("kutub-pdf.net") == "kutub-pdf.net")
+    ck("show cleans and isolates", Titles.show("أيام-مع-الباشا-kutub-pdf.net.pdf") == "\u2068أيام مع الباشا\u2069")
     ck("no language saved means Arabic", LangTag.normalise(null) == "ar")
     ck("an empty tag means Arabic", LangTag.normalise("  ") == "ar")
     ck("an unknown tag means Arabic", LangTag.normalise("fr") == "ar")

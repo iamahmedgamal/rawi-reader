@@ -14,6 +14,9 @@ correct Arabic looked broken in a render at review size, and a reader would have
 - **Render and check in the face Android actually falls back to for Arabic** (Noto Naskh Arabic UI), not in
   a geometric face you happen to like. Check the render at native resolution, cropped, before believing it.
 - Arabic-Indic digits (١٢٣) in Arabic copy, Latin digits in English copy.
+- A title on screen is the book's name, not the file's name: drop the extension, drop a trailing site or
+  domain the file came from, turn hyphens and underscores into spaces, collapse and trim. Cleaning that
+  leaves nothing falls back to the raw name, and a long name ellipsizes - it is never hard-clipped.
 
 ## Register
 
