@@ -81,11 +81,14 @@ class OrtRunner(context: Context, assetPath: String, private val threads: Int = 
  * (the system voice in a test build), which is exactly the behaviour before this existed.
  */
 object VoiceCatalog {
-    const val DIR = "voices/clartts"
+    /** The piper voice, fetched by tools/fetch-model.sh and never committed: 63 MB of weights. */
+    const val DIR = "piper"
+    const val MODEL = "ar_JO-clartts-medium.onnx"
+    const val CONFIG = "ar_JO-clartts-medium.onnx.json"
 
     fun engine(context: Context): PiperEngine? = runCatching {
         val cfg = JSONObject(
-            context.assets.open("$DIR/config.json").bufferedReader().use { it.readText() }
+            context.assets.open("$DIR/$CONFIG").bufferedReader().use { it.readText() }
         )
         val map = HashMap<String, Int>()
         val ids = cfg.getJSONObject("phoneme_id_map")
@@ -98,7 +101,7 @@ object VoiceCatalog {
             noiseScale = (inf?.optDouble("noise_scale", 0.5) ?: 0.5).toFloat(),
             lengthScale = (inf?.optDouble("length_scale", 1.0) ?: 1.0).toFloat(),
             noiseW = (inf?.optDouble("noise_w", 0.333) ?: 0.333).toFloat(),
-            runner = OrtRunner(context, "$DIR/model.onnx"),
+            runner = OrtRunner(context, "$DIR/$MODEL"),
         )
         PiperEngine(voice, "clartts")
     }.getOrNull()

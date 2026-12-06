@@ -81,7 +81,26 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
-    buildFeatures { buildConfig = true }
+    // The bundled voice is not in the repository: 63 MB of weights are fetched by tools/fetch-model.sh and
+// pinned by checksum there. A build that would ship therefore fails loudly when the voice is missing,
+// the same way the native app fails without its config; a debug build proceeds without it and reads
+// with no bundled voice, which is the old behaviour and never a silent release.
+val piperDir = layout.projectDirectory.dir("src/main/assets/piper")
+gradle.taskGraph.whenReady {
+    val ships = allTasks.any { it.name.contains("Release") || it.name.contains("Bundle") }
+    if (ships) {
+        val missing = listOf("ar_JO-clartts-medium.onnx", "ar_JO-clartts-medium.onnx.json")
+            .filter { !File(piperDir.asFile, it).isFile }
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "The bundled voice is missing (" + missing.joinToString(", ") + ") in " + piperDir.asFile +
+                    ": run tools/fetch-model.sh. A release build cannot ship a reader with no voice."
+            )
+        }
+    }
+}
+
+buildFeatures { buildConfig = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

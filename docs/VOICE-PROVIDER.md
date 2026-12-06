@@ -20,14 +20,26 @@ everything that reads asks the same questions of whatever implements it.
   through the same player cached clips use. A render that produces nothing falls back for that
   sentence only and cannot loop.
 
-## What ships, and what is not in the repo
+## Why the seam exists
 
-`app/src/main/assets/voices/clartts/` needs two files that are not committed (61 MB binary):
+The seam exists because of the phonemes. `ArabicG2P` is a clean-room, Apache-2.0 Arabic
+grapheme-to-phoneme written to match the symbol inventory the Piper Arabic models were trained on.
+That is what keeps espeak-ng (GPL-3.0) out of the app: before it, every Piper voice was
+unshippable however good it sounded, because the phonemiser was the licence problem, not the
+weights. With the phonemes ours, any future model that speaks IPA drops in behind the same seam
+without touching playback, and the GPL never comes back in through a dependency.
 
-- `model.onnx` — the CLArTTS Piper voice, CC BY 4.0 (model card).
-- `config.json` — its config, including `phoneme_id_map`, `audio.sample_rate`, `inference.*`.
+## What ships, and where the voice comes from
 
-Without them the app builds and runs exactly as before: `VoiceCatalog.engine` returns null.
+`app/src/main/assets/piper/` needs two files that are **not in the repository** (63 MB of weights):
+
+- `ar_JO-clartts-medium.onnx` — the CLArTTS Piper voice, CC BY 4.0 (model card).
+- `ar_JO-clartts-medium.onnx.json` — its config: `phoneme_id_map`, `audio.sample_rate`, `inference.*`.
+
+`tools/fetch-model.sh` fetches both from `rhasspy/piper-voices` and refuses a file whose SHA-256 has
+moved (model `51b34b7b…bc8a09`, config `45a33261…b189bd`). A **release** build fails loudly when they
+are absent; a **debug** build proceeds without them and reads with no bundled voice, which is the
+behaviour before any of this existed. Nobody ships a silent reader by accident.
 
 ## What is checked, and what is not
 
