@@ -1,7 +1,19 @@
 name: build
-# Batch mode: manual only — run for a batched build or a critical fix.
+# A push that changes the app builds an installable APK, so what Ahmed is asked to install is always the
+# tree that was just pushed rather than a build someone remembered to start. The paths filter is the
+# budget: an APK run is several runner minutes, and a change to tests or docs cannot change the APK, so
+# those pushes run the test workflow and leave this one alone. A manual dispatch still works for a
+# build of a commit that did not touch these paths.
 on:
   workflow_dispatch:
+  push:
+    branches: ['work/**']
+    paths:
+      - 'app/src/main/**'
+      - '**/*.gradle.kts'
+      - '**/*.gradle'
+      - 'gradle.properties'
+      - 'gradle/wrapper/**'
 # One run per ref: a superseded run is cancelled instead of billing twice. Actions minutes are the budget.
 concurrency:
   group: build-${{ github.ref }}
