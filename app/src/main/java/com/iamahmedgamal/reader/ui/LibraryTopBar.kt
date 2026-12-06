@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.iamahmedgamal.reader.BuildConfig
 import com.iamahmedgamal.reader.R
 
 /**
@@ -31,9 +32,13 @@ fun LibraryTopBar(
     TopAppBar(
         title = { Text(stringResource(R.string.library)) },
         actions = {
-            IconButton(onTools) { Icon(Icons.Default.Build, stringResource(R.string.tools_title)) }
-            IconButton(onLang) { Icon(Icons.Default.Translate, stringResource(R.string.lang_toggle)) }
-            IconButton(onReplacements) { Icon(Icons.Default.Edit, stringResource(R.string.replacements_title)) }
+            // Developer controls stay in debug builds. Tools, replacements and a language toggle are not
+            // things a reader should meet on the shelf; the settings gear is the only action that ships.
+            if (BuildConfig.DEBUG) {
+                IconButton(onTools) { Icon(Icons.Default.Build, stringResource(R.string.tools_title)) }
+                IconButton(onLang) { Icon(Icons.Default.Translate, stringResource(R.string.lang_toggle)) }
+                IconButton(onReplacements) { Icon(Icons.Default.Edit, stringResource(R.string.replacements_title)) }
+            }
             IconButton(onSettings) { Icon(Icons.Default.Settings, stringResource(R.string.settings_cd)) }
         },
     )

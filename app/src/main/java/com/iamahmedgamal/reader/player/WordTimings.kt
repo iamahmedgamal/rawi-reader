@@ -84,6 +84,24 @@ object WordTimings {
         return if (best < 0) ms else (best / perMs).toInt()
     }
 
+    /**
+     * The JSON shape the service writes beside a rendered sentence, and [parse] reads back. Pure, so the
+     * round trip is a JVM check rather than a hope: a timings file that does not parse is a mark that never
+     * moves, and it fails silently on a phone.
+     */
+    fun toJson(words: List<Word>): String {
+        fun esc(s: String) = s.replace("\\", "\\\\").replace("\"", "\\\"")
+        val b = StringBuilder(64 + words.size * 16)
+        b.append("{\"words\":[")
+        words.forEachIndexed { i, w -> if (i > 0) b.append(','); b.append('"').append(esc(w.text)).append('"') }
+        b.append("],\"starts\":[")
+        words.forEachIndexed { i, w -> if (i > 0) b.append(','); b.append(w.startMs) }
+        b.append("],\"ends\":[")
+        words.forEachIndexed { i, w -> if (i > 0) b.append(','); b.append(w.endMs) }
+        b.append("]}")
+        return b.toString()
+    }
+
     /** Index of the word being spoken at [elapsedMs], or -1 before the first word starts. */
     fun indexAt(words: List<Word>, elapsedMs: Int): Int {
         if (words.isEmpty() || elapsedMs < words[0].startMs) return -1

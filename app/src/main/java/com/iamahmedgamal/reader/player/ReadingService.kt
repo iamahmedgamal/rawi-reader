@@ -1001,9 +1001,21 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val text = spokenFor(s)
         val out = File(File(cacheRoot(), "ondevice/" + eng.id),
             AudioCache.key(eng.id, settingsFor(sentence), text) + ".wav")
+        val timingsFile = File(out.parentFile, out.name + ".timings.json")
         renderThread.execute {
-            val ok = (out.isFile && AudioFiles.usable(out.length())) ||
-                runCatching { eng.wav(text, out) }.getOrDefault(false)
+            // One render, two artefacts: the wav to play, and the word timings that move the mark. The model
+            // hands over no alignments (its ONNX graph has a single audio output), so the timings are
+            // estimated from the waveform: each word takes a share of the duration in proportion to its
+            // phoneme count, then each boundary snaps to the nearest real silence. A mark a little early or
+            // late is invisible; a whole sentence lighting up at once is not.
+            val cached = out.isFile && AudioFiles.usable(out.length()) && timingsFile.isFile
+            val ok = cached || runCatching {
+                val pcm = eng.render(text)
+                if (pcm.isEmpty()) false
+                else eng.wavOf(pcm, out).also { wrote ->
+                    if (wrote) writeTimings(timingsFile, WordTimings.estimate(text, pcm, eng.sampleRate))
+                }
+            }.getOrDefault(false)
             main.post {
                 if (!playing || sentence != sIdx) return@post
                 if (ok && playLocalWav(out, sentence)) return@post
@@ -1013,7 +1025,13 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
-    /** The cached-clip player, without timings: a rendered sentence has no word marks yet. */
+    /** Word timings beside a rendered sentence, in the shape [WordTimings.parse] reads back. */
+    private fun writeTimings(file: File, words: List<WordTimings.Word>) {
+        if (words.isEmpty()) return
+        runCatching { file.writeText(WordTimings.toJson(words)) }
+    }
+
+    /** The cached-clip player, with the word marks the render produced. */
     private fun playLocalWav(file: File, sentence: Int): Boolean {
         val mp = MediaPlayer()
         return try {
@@ -1028,7 +1046,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             mp.setOnErrorListener { _, _, _ -> main.post { onDeviceSkip = sentence; onClipFailed(sentence) }; true }
             mp.start()
             clipPlayer = mp
-            clipTimings = null
+            clipTimings = runCatching {
+                val tf = File(file.parentFile, file.name + ".timings.json")
+                if (tf.isFile) WordTimings.parse(tf.readText()) else null
+            }.getOrNull()
             clipWord = -1
             spokenText = sentences.getOrNull(sentence).orEmpty()
             spokenFrom = 0

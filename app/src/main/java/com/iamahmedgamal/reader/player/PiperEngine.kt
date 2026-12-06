@@ -36,6 +36,12 @@ class PiperEngine(private val voice: PiperVoice, private val name: String) : Spe
     fun wav(text: String, out: File): Boolean {
         val pcm = render(text)
         if (pcm.isEmpty()) return false
+        return wavOf(pcm, out)
+    }
+
+    /** The same file, from samples already rendered: the caller keeps them for the word timings. */
+    fun wavOf(pcm: ShortArray, out: File): Boolean {
+        if (pcm.isEmpty()) return false
         out.parentFile?.mkdirs()
         val part = File(out.parentFile, out.name + ".part")
         FileOutputStream(part).use { f ->

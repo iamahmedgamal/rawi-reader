@@ -48,6 +48,17 @@ fun main() {
     ck("digits count as a word", WordHighlight.words("صفحة 20") == 2)
     ck("an empty string has no words", WordHighlight.words("") == 0)
 
+    // ---- the timings file the bundled voice writes beside a rendered sentence must parse back exactly:
+    // a file that does not parse is a mark that never moves, and nothing on a phone says so
+    val twoSec = ShortArray(rate * 2) { if (it % 2000 < 1000) 0 else 3000 }
+    val est = WordTimings.estimate("ثم جاء الصباح", twoSec, rate)
+    val back = WordTimings.parse(WordTimings.toJson(est))
+    ck("timings round-trip through the written file", back != null && back!!.size == est.size)
+    ck("round-trip keeps the words", back?.map { it.text } == est.map { it.text })
+    ck("round-trip keeps the times", back?.map { it.startMs to it.endMs } == est.map { it.startMs to it.endMs })
+    val quoted = WordTimings.parse(WordTimings.toJson(listOf(WordTimings.Word("a\"b\\c", 0, 10))))
+    ck("a quote and a backslash do not break the file", quoted?.firstOrNull()?.text == "a\"b\\c")
+
     println(if (failed == 0) "ALL PASS" else "FAILED $failed")
     if (failed != 0) kotlin.system.exitProcess(1)
 }
