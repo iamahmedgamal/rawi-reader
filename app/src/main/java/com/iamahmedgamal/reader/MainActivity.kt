@@ -526,7 +526,6 @@ class MainActivity : ComponentActivity() {
                         Modifier.fillMaxWidth().height(3.dp), strokeCap = androidx.compose.ui.graphics.StrokeCap.Round)
                     Spacer(Modifier.height(10.dp))
                 }
-                Text(st.chapterTitle, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                 // resume is only a feature if the screen says it happened: a book that opens mid-way
                 // otherwise looks like it lost its beginning
                 var resumeSeen by remember(st.docId) { mutableStateOf(false) }
@@ -535,20 +534,8 @@ class MainActivity : ComponentActivity() {
                     if (!resumeSeen && !st.playing && st.sentIdx > 0) showResume = true
                     if (st.playing) { showResume = false; resumeSeen = true }
                 }
-                if (showResume) {
-                    Text(stringResource(R.string.resume_here), Modifier.padding(top = 4.dp),
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                }
-                if (voiceNotice && !st.voiceMissing) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(stringResource(R.string.import_no_voice), style = MaterialTheme.typography.labelMedium,
-                        textAlign = TextAlign.Center)
-                }
-                // one tap back to the first sentence, for when a book resumes somewhere in the middle
-                TextButton({ Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", 0) } }) {
-                    Icon(Icons.Default.FirstPage, contentDescription = null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.from_start), style = MaterialTheme.typography.labelLarge)
+                ReaderHead(st.chapterTitle, showResume, voiceNotice && !st.voiceMissing) {
+                    Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", 0) }
                 }
                 // a scanned chapter that is still being read from the scan has nothing to speak yet: say
                 // what is happening and how far the reading has got, so the screen never looks stuck

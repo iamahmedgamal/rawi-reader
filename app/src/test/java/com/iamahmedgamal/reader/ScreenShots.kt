@@ -1,6 +1,8 @@
 package com.iamahmedgamal.reader
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
@@ -8,7 +10,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.iamahmedgamal.reader.ui.LibraryView
@@ -42,13 +47,19 @@ class ScreenShots {
     private val dark = com.iamahmedgamal.reader.ui.Palette.dark()
 
     private fun rows() = listOf(
-        LibRow("a1", "الأيام", LibraryView.Kind.PDF, LibraryView.Status.READING, "c3", 0, 0),
+        // the same fact in both of its homes: statement on the cell, question on the card at the top
+        LibRow("a1", "الأيام", LibraryView.Kind.PDF, LibraryView.Status.READING, "c3", 0, 0,
+            note = "القراءة وقفت عند الصفحة ٤٢. تكمل من هنا؟",
+            cellNote = "القراءة وقفت عند الصفحة ٤٢",
+            // the string the app composes once a book has five minutes of measured listening behind it
+            timeLeft = "فاضل حوالي 50 دقيقة"),
         LibRow("a2", "مقدمة ابن خلدون", LibraryView.Kind.EPUB, LibraryView.Status.NEW, "", 0, 0),
         LibRow("a3", "حكايات مصرية", LibraryView.Kind.PDF, LibraryView.Status.SCANNING, "p12", 3, 20),
         LibRow("a4", "رسائل إلى ابنتي", LibraryView.Kind.TEXT, LibraryView.Status.NEW, "", 0, 0),
         // the two new states, so a frame can show them: a place that had to move, and a book read to its end
         LibRow("a5", "زقاق المدق", LibraryView.Kind.PDF, LibraryView.Status.READING, "p42", 0, 0,
-            note = "القراءة وقفت عند الصفحة ٤٢. تكمل من هنا؟"),
+            note = "القراءة وقفت عند الصفحة ٤٢. تكمل من هنا؟",
+            cellNote = "القراءة وقفت عند الصفحة ٤٢"),
         LibRow("a6", "بين القصرين", LibraryView.Kind.PDF, LibraryView.Status.READING, "c3", 0, 0, finished = true),
     )
 
@@ -88,6 +99,41 @@ class ScreenShots {
     @Test fun libraryWithBooksDark() {
         compose.setContent { Frame(dark) { LibraryScreen(rows(), false, {}, {}, {}, {}, {}, {}, { 0L }) } }
         compose.onRoot().captureRoboImage("build/screenshots/library-books-dark.png")
+    }
+
+    // the import sheet, with the line that says what happens to the file before he picks one
+    @Test
+    fun libraryAddSheet() {
+        // the sheet's own content in a frame: a dialog is a separate window and does not render here,
+        // so this is the sheet body at phone width, which is what the line's size and placement is about
+        compose.setContent {
+            Frame(light) {
+                androidx.compose.material3.Surface(Modifier.fillMaxSize().padding(24.dp)) {
+                    com.iamahmedgamal.reader.AddSheetBody({}, {}, {})
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/library-add-sheet.png")
+    }
+
+    // a book opened where he left it: the progress bar, the chapter, the line that says it resumed,
+    // and the way back to the start - the whole header, so crowding shows in the frame, not on his phone
+    @Test fun readerResume() {
+        compose.setContent {
+            Frame(light) {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.fillMaxSize().padding(20.dp),
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                ) {
+                    androidx.compose.material3.LinearProgressIndicator(progress = { 0.42f },
+                        Modifier.fillMaxWidth().height(3.dp),
+                        strokeCap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
+                    com.iamahmedgamal.reader.ReaderHead("الفصل الثالث: العودة إلى البيت", true, false) {}
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/reader-resume.png")
     }
 
     // the smallest phone and the largest font: a column that only works at one size is not a reading surface
@@ -137,10 +183,13 @@ class ScreenShots {
     @Test
     fun voicePicker() {
         val rows = listOf(
-            com.iamahmedgamal.reader.ui.VoiceRow("ar-eg-x-ism", "العربية (مصر)", "أنثى", false, true, true),
-            com.iamahmedgamal.reader.ui.VoiceRow("ar-sa-x-msa", "العربية (فصحى)", "ذكر", false, false, false),
-            com.iamahmedgamal.reader.ui.VoiceRow("ar-x-msa-local", "العربية (السعودية)", "ذكر", false, false, false),
-            com.iamahmedgamal.reader.ui.VoiceRow("en-us-x-sfg", "الإنجليزية (الولايات المتحدة)", "", true, false, false),
+            // comma names, as the picker now composes them from what each voice declares
+            com.iamahmedgamal.reader.ui.VoiceRow("ar-eg-x-ism", "العربية، مصر", "أنثى", false, true, true),
+            com.iamahmedgamal.reader.ui.VoiceRow("ar-sa-x-msa", "فصحى", "ذكر", false, false, false),
+            com.iamahmedgamal.reader.ui.VoiceRow("ar-x-msa-local", "العربية، السعودية", "ذكر", false, false, false),
+            // stays in the all-voices list, marked rather than hidden
+            com.iamahmedgamal.reader.ui.VoiceRow("en-us-x-sfg", "الإنجليزية، الولايات المتحدة", "", true, false, false,
+                readsBook = false),
         )
         compose.setContent {
             Frame(light) {
@@ -174,5 +223,62 @@ class ScreenShots {
             "وكان يجلس كل مساء على المقعد نفسه، ينتظر أن يمر به أحد فيسأله عن يومه. " +
                 "ولم يكن يعرف أن الوقت الذي يمر أمامه هو العمر كله، لا ساعة ولا ساعتين. " +
                 "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه."
+    }
+
+    // The shelf with the real thing: page 1 of a real scanned PDF, rendered by the app's own cover code,
+    // shown where the drawn placeholder used to be. If the renderer cannot run here the frame says so by
+    // showing the placeholder, which is also what a book without a cover looks like.
+    @Test fun libraryWithCovers() {
+        // The app's own renderer cannot run under Robolectric: PdfRenderer is native and returns nothing
+        // here, which is what COVER-RENDER made=null recorded. So the cover image for this frame is page 1
+        // of the same real PDF produced with pdftoppm, and the frame proves the display path - aspect,
+        // crop, legibility at cell size - not the renderer. The renderer needs a phone.
+        // two real pages, side by side on one shelf: a blank title page, and a page with ink on it
+        val blank = java.io.File("build/cover-test.jpg").takeIf { it.isFile }
+        val inked = java.io.File("build/cover-text.jpg").takeIf { it.isFile }
+        println("COVER-RENDER blank=" + blank + " inked=" + inked)
+        // The measured tone and the decision for each cover in the frame, so the frame can be checked
+        // against a number instead of an impression.
+        for (f in listOf(blank, inked)) {
+            val b = f?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) }
+            if (b == null) { println("PROBE " + f?.name + " bmp=null"); continue }
+            val w = b.width; val h = b.height
+            val stepX = (w / 20).coerceAtLeast(1); val stepY = (h / 20).coerceAtLeast(1)
+            val samples = ArrayList<Int>()
+            var y = 0
+            val row = IntArray(w)
+            while (y < h) {
+                b.getPixels(row, 0, w, 0, y, w, 1)
+                var x = 0
+                while (x < w) { samples.add(row[x]); x += stepX }
+                y += stepY
+            }
+            val tone = com.iamahmedgamal.reader.data.Covers.tone(samples.toIntArray())
+            println("PROBE " + f?.name + " bmp=" + w + "x" + h + " tone=" + tone +
+                " style=" + com.iamahmedgamal.reader.data.Covers.style(tone))
+        }
+        val withCover = rows().mapIndexed { i, r ->
+            when (i) {
+                1 -> blank?.let { r.copy(coverPath = it.absolutePath) } ?: r
+                2 -> inked?.let { r.copy(coverPath = it.absolutePath) } ?: r
+                else -> r
+            }
+        }
+        compose.setContent { Frame(light) { LibraryScreen(withCover, false, {}, {}, {}, {}, {}, {}, { 0L }) } }
+        compose.onRoot().captureRoboImage("build/screenshots/library-covers.png")
+    }
+
+    // The reading surface for a text book: the chapter paginated, the page holding the spoken sentence,
+    // and the word marked on it. This is the screen Ahmed asked to see the page on.
+    @Test fun readingPage() {
+        compose.setContent {
+            Frame(light) {
+                com.iamahmedgamal.reader.TextPageSurface(
+                    LONG, "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.", 4,
+                    Modifier.fillMaxSize().padding(16.dp),
+                )
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/reading-page.png")
     }
 }

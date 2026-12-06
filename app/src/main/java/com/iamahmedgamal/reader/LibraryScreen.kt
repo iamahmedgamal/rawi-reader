@@ -336,18 +336,22 @@ private fun FirstBook(busy: Boolean, onPick: () -> Unit) {
 private fun AddSheet(onDismiss: () -> Unit, onPick: () -> Unit, onLink: () -> Unit, onText: () -> Unit) {
     AlertDialog(onDismissRequest = onDismiss, confirmButton = {},
         title = { Text(stringResource(R.string.lib_add)) },
-        text = {
-            Column {
-                AddRow(Icons.Default.FileOpen, stringResource(R.string.add_file), stringResource(R.string.add_file_desc), onPick)
-                HorizontalDivider()
-                AddRow(Icons.Default.Link, stringResource(R.string.add_link), stringResource(R.string.add_link_desc), onLink)
-                HorizontalDivider()
-                AddRow(Icons.Default.ContentPaste, stringResource(R.string.add_text), stringResource(R.string.add_text_desc), onText)
-                // what happens to the file, before he picks it: where it goes, and that a scan is slow
-                Text(stringResource(R.string.add_note), Modifier.padding(top = 14.dp), fontSize = 15.sp,
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        })
+        text = { AddSheetBody(onPick, onLink, onText) })
+}
+
+/** The sheet's content, apart from the dialog that shows it, so it can be rendered in a test frame. */
+@Composable
+internal fun AddSheetBody(onPick: () -> Unit, onLink: () -> Unit, onText: () -> Unit) {
+    Column {
+        AddRow(Icons.Default.FileOpen, stringResource(R.string.add_file), stringResource(R.string.add_file_desc), onPick)
+        HorizontalDivider()
+        AddRow(Icons.Default.Link, stringResource(R.string.add_link), stringResource(R.string.add_link_desc), onLink)
+        HorizontalDivider()
+        AddRow(Icons.Default.ContentPaste, stringResource(R.string.add_text), stringResource(R.string.add_text_desc), onText)
+        // what happens to the file, before he picks it: where it goes, and that a scan is slow
+        Text(stringResource(R.string.add_note), Modifier.padding(top = 14.dp), fontSize = 15.sp,
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
