@@ -1,19 +1,12 @@
 name: build
-# A push that changes the app builds an installable APK, so what Ahmed is asked to install is always the
-# tree that was just pushed rather than a build someone remembered to start. The paths filter is the
-# budget: an APK run is several runner minutes, and a change to tests or docs cannot change the APK, so
-# those pushes run the test workflow and leave this one alone. A manual dispatch still works for a
-# build of a commit that did not touch these paths.
+# Standing rule from Ahmed, 2026-12-06: nothing builds on GitHub. No push trigger, no dispatch, no Actions
+# run of any kind, because the allowance is being spent on builds nobody asked to pay for. Every build
+# happens on the box, after the commit is pushed so a reset cannot lose the work.
+#
+# The push trigger and its '[apk]' marker are gone. What is left is a workflow file kept valid and
+# dispatchable by hand; dispatching it is still an Actions run, so the rule is: do not.
 on:
   workflow_dispatch:
-  push:
-    branches: ['work/**']
-    paths:
-      - 'app/src/main/**'
-      - '**/*.gradle.kts'
-      - '**/*.gradle'
-      - 'gradle.properties'
-      - 'gradle/wrapper/**'
 # One run per ref: a superseded run is cancelled instead of billing twice. Actions minutes are the budget.
 concurrency:
   group: build-${{ github.ref }}
@@ -21,11 +14,9 @@ concurrency:
 
 jobs:
   apk:
-    # Only a commit that asks for a build builds one. The marker is in the commit message because that is the
-    # one thing a push can carry: '[apk]' in the subject of the commit meant for the phone. A dispatch still
-    # works for a build asked for by hand. Without the marker the run is created and the job is skipped before
-    # a runner is assigned, which costs no runner minutes - the point of the gate.
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk]')
+    # No push reaches this job any more. The gate stays as a second lock: even if someone restores a push
+    # trigger, a commit without '[apk]' in its subject builds nothing, so a stray run costs no runner time.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message || '', '[apk]')
     runs-on: ubuntu-latest
     permissions:
       contents: write
