@@ -1647,3 +1647,16 @@ Local builds: `gradle :app:assembleDebug -Pnominify -Pvcode=<n> -Parm64=true`. `
 R8 alone runs longer than one command slice on the 2 GB box; it costs about 80 KB against the published
 shrunk file (24.99 MB against 24.91 MB), so a local build is a fair stand-in for install testing and is not
 the artifact to publish.
+
+## Test build 0.1.27 (6 Dec 12:23)
+
+- Built locally on the box, never on GitHub: `-Pnominify -Pvcode=27 -Parm64=true`.
+- Published as a GitHub release, because the Drive upload tool refuses anything over 25 MB:
+  https://github.com/iamahmedgamal/rawi-reader/releases/tag/v0.1.27-test
+- Asset `rawi-0.1.27-debug-arm64.apk`, 95,416,429 bytes,
+  sha256 `a2ea9c771330184d7f9ae08291743da6e429e10d375fa2159f65b0f7725989ba`, verified by downloading it back.
+- Contents: the app plus the bundled CLArTTS voice (63 MB, Stored not deflated) and onnxruntime 1.18 MB of
+  arm64 libs. Debug signing with the throwaway test key. Repo is private, so downloading needs a GitHub session.
+- Purpose: the twelve device checks in docs/DEVICE-TEST.md. Word highlighting during the bundled voice is
+  not in this build.
+- The tag and the release created no Actions run; all workflows are workflow_dispatch only.
