@@ -1660,3 +1660,12 @@ the artifact to publish.
 - Purpose: the twelve device checks in docs/DEVICE-TEST.md. Word highlighting during the bundled voice is
   not in this build.
 - The tag and the release created no Actions run; all workflows are workflow_dispatch only.
+
+## Two copy decisions, so they read as decisions
+
+- **Arabic-Indic digits** (٤٢، ٣، ٥٠) stay in the reader, even though Rafeeq went Latin digits on Ahmed's
+  instruction. The reason he gave for Latin was a font-spacing problem in Rafeeq, and for a reading app
+  the Arabic-Indic forms look native. Recorded here as a choice, not an oversight.
+- **voice_foreign_note** now reads «الأصوات غير العربية لا تنطق النص العربي، ولا يستخدمها في النص العربي.»
+  (was «... والبرنامج لا يستخدمها فيه.»). The «تأني» reported from the rendered frame is not in the
+  source: `values-ar/strings.xml` has «تأتي», and the re-rendered frame at 12:32 shows «تأتي».
