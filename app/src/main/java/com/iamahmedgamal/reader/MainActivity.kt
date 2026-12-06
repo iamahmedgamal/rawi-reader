@@ -130,14 +130,13 @@ class MainActivity : ComponentActivity() {
             update = found?.takeIf { it.versionCode != store.skippedUpdate }
         }
         setContent {
-            val dark = when (themeMode) {
-                1 -> false
-                2, 3 -> true
-                else -> androidx.compose.foundation.isSystemInDarkTheme()
-            }
+            // the mapping lives in ui/ThemeChoice so a JVM check can hold it, and the pure-black palette
+            // follows the same mode rather than being decided twice
+            val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val dark = com.iamahmedgamal.reader.ui.ThemeChoice.dark(themeMode, systemDark)
             // one palette, named in full: see ui/Palette.kt for why six slots was not enough
             val scheme = if (!dark) com.iamahmedgamal.reader.ui.Palette.light()
-            else com.iamahmedgamal.reader.ui.Palette.dark(themeMode == 3)
+            else com.iamahmedgamal.reader.ui.Palette.dark(com.iamahmedgamal.reader.ui.ThemeChoice.amoled(themeMode))
             MaterialTheme(colorScheme = scheme) {
                 Surface(Modifier.fillMaxSize()) { App() }
             }

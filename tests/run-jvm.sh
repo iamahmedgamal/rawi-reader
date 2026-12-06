@@ -104,6 +104,9 @@ run ArabicTextPrepCheckKt textprep \
 run VoiceGuardCheckKt voiceguard \
   "$SRC/player/VoiceGuard.kt" tests/VoiceGuardCheck.kt
 
+run ThemeChoiceCheckKt themechoice \
+  "$SRC/ui/ThemeChoice.kt" tests/ThemeChoiceCheck.kt
+
 run PiperCheckKt piper \
   "$SRC/player/PiperVoice.kt" "$SRC/voice/ArabicG2P.kt" tests/PiperCheck.kt
 

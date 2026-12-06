@@ -1669,3 +1669,10 @@ the artifact to publish.
 - **voice_foreign_note** now reads «الأصوات غير العربية لا تنطق النص العربي، ولا يستخدمها في النص العربي.»
   (was «... والبرنامج لا يستخدمها فيه.»). The «تأني» reported from the rendered frame is not in the
   source: `values-ar/strings.xml` has «تأتي», and the re-rendered frame at 12:32 shows «تأتي».
+
+## Frames on this box: run them in batches (6 Dec)
+
+The full `ScreenShots` class OOM-kills the test JVM here at 29 frames (`exit value 137`) even with the
+stated 640m heap; the box has 2 GB in total. Run by name, one or two tests at a time, e.g.
+`--tests "*ScreenShots.settingsSheet*"`. A bigger machine can use `-PtestHeap=2g`. Details and the
+current frame list: `docs/SCREENSHOTS.md`.
