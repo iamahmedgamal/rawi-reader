@@ -148,6 +148,21 @@ run SessionCheckKt session \
   "$SRC/extract/PageFlow.kt" "$SRC/extract/ArabicFix.kt" "$SRC/player/PlaybackPlan.kt" \
   "$SRC/player/Position.kt" "$SRC/player/SleepTimer.kt" tests/Known.kt tests/SessionCheck.kt
 
+# SessionCheck has a whole-book pass that only runs when it is handed a fixture directory, and a check
+# nobody passes an argument to is a check that never runs. This is the real-book end-to-end: 5 chapters,
+# 100 sentences, 28 paragraphs, one play per sentence, one fetch per paragraph, resume on the same sentence.
+case ",${SUITES:-all}," in
+  *,all,*|*,session,*)
+    if [ -f "$OUT/session.jar" ] && [ -d tests/fixtures/big/raw ]; then
+      if java -Dfile.encoding=UTF-8 -cp "$OUT/session.jar${JSOUP:+:$JSOUP}${PDFBOX:+:$PDFBOX}" \
+           SessionCheckKt tests/fixtures/big 2>&1 | tail -1 | grep -q "ALL PASS"; then
+        echo "session-book: ALL PASS"
+      else
+        echo "session-book: FAILED (whole-book pass)"; fails=$((fails+1))
+      fi
+    fi ;;
+esac
+
 run ChapteringCheckKt chaptering \
   "$SRC/data/Doc.kt" "$SRC/extract/Text.kt" "$SRC/extract/Chaptering.kt" \
   "$SRC/extract/ChapterPages.kt" tests/ChapteringCheck.kt
