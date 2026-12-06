@@ -61,12 +61,19 @@ fun main() {
 
     // the count the reader is told: pages with nothing to read, out of pages there are
     val pages = listOf(normal, approximate, nothing, normal, nothing)
-    var unreadable = 0
-    pages.forEachIndexed { i, p ->
-        if (PageText.quality(PageText.readableScore(p, dict)) == PageText.Quality.NOT_TEXT) unreadable++
-        PageText.guardPage(p, dict, i + 1)
-    }
-    check("the count is the pages with nothing to read", unreadable == 2, "count=$unreadable of ${pages.size}")
+    val run = PageText.guardPages(pages.map { PageText.Page(it) }, dict)
+    check("the count is the pages with nothing to read", run.unreadable == 2, "count=${run.unreadable} of ${pages.size}")
+    check("one guarded page per page in", run.pages.size == pages.size, "pages=${run.pages.size}")
+    check("the joined text is the pages in order", run.pages.joinToString("\n\n") == run.text)
+    check("the count matches the marks in the text",
+        run.text.lines().count { PageText.isMark(it.trim()) } == run.unreadable + run.approximate,
+        "marks=${run.text.lines().count { PageText.isMark(it.trim()) }} unreadable=${run.unreadable} approx=${run.approximate}")
+    // a page whose font lost its alphabet scores well in the wrong script: it must not pass as readable
+    val lost = PageText.guardPages(listOf(PageText.Page(nothing), PageText.Page(normal, alphabetLost = true)), dict)
+    check("an alphabet-lost page counts as unreadable", lost.unreadable == 2, "unreadable=${lost.unreadable}")
+    check("its line keeps the page number", lost.pages[1].trim().let { PageText.isMark(it) && PageText.markPage(it) == 2 },
+        "line=${lost.pages[1].trim()}")
+    check("it keeps no text of its own", !lost.pages[1].contains(normal.trim().take(30)))
 
     // a chapter keeps the mark where the page was, so the reader paints it in place
     val chapters = Text.chapterize(book, "كتاب")

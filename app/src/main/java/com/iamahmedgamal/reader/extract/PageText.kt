@@ -90,6 +90,36 @@ object PageText {
             Quality.NOT_TEXT -> markLine(pageNumber, q)
         }
 
+    /** One page as the extractor hands it over: its joined text, and whether its font lost the alphabet. */
+    data class Page(val text: String, val alphabetLost: Boolean = false)
+
+    /**
+     * A run of pages after the guard: each page's guarded text, the same pages joined for the chapterer,
+     * and how many pages the guard could not read. Both import paths count from here, so the number the
+     * reader is shown cannot drift between the PDF text layer and the OCR pass.
+     */
+    data class Guarded(val pages: List<String>, val text: String, val unreadable: Int, val approximate: Int)
+
+    /**
+     * Every page through one guard, in page order. A page whose font lost its alphabet has no text to
+     * score, and the scorer would call its other script readable: it keeps its line like any other page
+     * the guard cannot read.
+     */
+    fun guardPages(pages: List<Page>, dict: Set<String>, firstPage: Int = 1): Guarded {
+        var unreadable = 0
+        var approximate = 0
+        val out = pages.mapIndexed { i, p ->
+            val n = firstPage + i
+            if (p.alphabetLost) { unreadable++; markLine(n, Quality.NOT_TEXT) }
+            else when (val q = quality(readableScore(p.text, dict))) {
+                Quality.NORMAL -> p.text
+                Quality.APPROXIMATE -> { approximate++; markLine(n, q) + "\n" + p.text }
+                Quality.NOT_TEXT -> { unreadable++; markLine(n, q) }
+            }
+        }
+        return Guarded(out, out.joinToString("\n\n"), unreadable, approximate)
+    }
+
     /**
      * Replaces the guard's lines with the sentence a reader sees, in the reader's own language. The page
      * number goes with the band: a notice that only says the text is unclear leaves the reader wondering

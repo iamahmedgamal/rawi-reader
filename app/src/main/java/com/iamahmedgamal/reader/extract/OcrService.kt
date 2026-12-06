@@ -100,13 +100,11 @@ class OcrService : Service() {
                             if (cleaned.any { it.isNotBlank() }) anyText = true
                             // real chapters where the scan has headings (الفصل/الباب/الجزء), fixed blocks where it
                             // has none; every chapter keeps its first page so the page view still finds its way
-                            // the guard sees one page at a time, so a page it cannot read keeps its line
-                            // in the text and never reaches the voice
-                            val guarded = cleaned.mapIndexed { i, t ->
-                                if (PageText.quality(PageText.readableScore(t, dict)) == PageText.Quality.NOT_TEXT) unreadable++
-                                PageText.guardPage(t, dict, next + i + 1)
-                            }
-                            val splits = Chaptering.of(guarded, Ocr.PAGES_PER_CHAPTER) { a, b ->
+                            // the guard sees one page at a time, so a page it cannot read keeps its line in the
+                            // text and never reaches the voice; both import paths count it through the same call
+                            val guarded = PageText.guardPages(cleaned.map { PageText.Page(it) }, dict, next + 1)
+                            unreadable += guarded.unreadable
+                            val splits = Chaptering.of(guarded.pages, Ocr.PAGES_PER_CHAPTER) { a, b ->
                                 getString(R.string.pages_range, next + a, next + b)
                             }
                             store.appendChapters(id, splits.map {

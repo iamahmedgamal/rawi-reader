@@ -108,27 +108,21 @@ class Importer(private val ctx: Context, private val store: Store) {
             // The guard runs page by page, before the pages are joined: after the join a page has no
             // identity left, and a page the guard drops has to keep its place in the text as a line.
             val dict = OcrRepair.dictionary(ctx).keys
-            val raw = StringBuilder()
             var readable = 0
-            var unreadable = 0
-            Ocr.dropWatermarks(pageTexts, knownWords).forEachIndexed { i, t ->
-                var page = PageText.joinWrappedLines(ArabicFix.fix(Text.clean(Ocr.dropPageLines(t))))
-                // a page whose font has no Unicode map comes out as another alphabet: reading it aloud is worse
-                // than silence, but silence is not the same as absence. The page keeps its line like any other
-                // page the guard cannot read, or every sentence after it moves up and the book quietly lies
-                if (ArabicFix.looksUnreadable(page)) {
-                    unreadable++
-                    raw.append(PageText.markLine(i + 1, PageText.Quality.NOT_TEXT)).append("\n\n")
-                    return@forEachIndexed
-                }
-                if (page.isNotBlank()) readable++
-                if (PageText.quality(PageText.readableScore(page, dict)) == PageText.Quality.NOT_TEXT) unreadable++
-                raw.append(PageText.guardPage(page, dict, i + 1)).append("\n\n")
+            val pageList = Ocr.dropWatermarks(pageTexts, knownWords).map { t ->
+                val page = PageText.joinWrappedLines(ArabicFix.fix(Text.clean(Ocr.dropPageLines(t))))
+                // a page whose font has no Unicode map comes out as another alphabet: reading it aloud is
+                // worse than silence, but silence is not the same as absence, so it keeps its line
+                val lost = ArabicFix.looksUnreadable(page)
+                if (page.isNotBlank() && !lost) readable++
+                PageText.Page(page, alphabetLost = lost)
             }
             if (readable == 0) throw ImportException("this PDF has no readable text")
-            return store.add(title, Text.chapterize(raw.toString(), title), id).also {
+            // one run of pages through the shared guard: the text with its marks, and the count the reader is told
+            val guarded = PageText.guardPages(pageList, dict)
+            return store.add(title, Text.chapterize(guarded.text, title), id).also {
                 store.setKind(id, "pdf")
-                store.setUnreadable(id, unreadable, pages)
+                store.setUnreadable(id, guarded.unreadable, pages)
             }
         }
     }
