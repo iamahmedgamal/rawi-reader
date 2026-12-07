@@ -47,3 +47,32 @@ The same audio encoded as Opus came back "No speech detected" twice while the WA
 render transcribed fine. Any comparison built on the compressed file can therefore read as a zero
 that is not there. Every number above was measured from WAV. Re-run the baseline from WAV before
 believing a regression.
+
+## The optional model, running
+
+`player/CattDiacritizer.kt` runs the two ONNX graphs the download carries: one encoder pass, then one
+decoder step per letter. `voice/CattTokenizer.kt` is the alphabet and the Buckwalter round trip the
+graphs were trained on. `voice/CattChunker.kt` cuts the page before either runs.
+
+Why the cut: the encoder's positional table holds 1,024 tokens. A page of book text fed straight in
+throws inside the graph - measured, not assumed: a broadcast of 1,024 against 2,615 on a 2,600
+character page. Pieces are cut at about 120 characters, pushed at most to 220 to land on a boundary a
+reader would recognise, and never inside a word. The pieces join back to exactly the text they came
+from.
+
+Measured on 2026-12-07, host, 1 CPU, the same two graphs the phone downloads:
+
+- the port reproduces the reference implementation exactly: 459 characters of prose in 4 pieces,
+  90 words out of both, zero differing words;
+- 5.7 s for those 459 characters, about 12 ms per character on this box. A 1,500 character page is
+  roughly 20 s here. **Nothing has been timed on a phone;**
+- punctuation and digits do not survive, because the model's own normalisation drops them. The output
+  is speech text with the same words in the same order, not a copy of the page.
+
+What that means for the table above: the 94.2% / 96.7% row was measured on CATT's own output, and the
+ported code produces that same output word for word, so the row carries over. It is still a
+host-rendered, machine-transcribed number.
+
+The checks that need no model: `tests/CattCheck.kt` (`SUITES=catt`) - alphabet sizes, the
+normalisation, a shadda printed before and after its haraka, the round trip, the lam-alef ligature the
+reference implementation cannot encode, and the cutter's four guarantees.
