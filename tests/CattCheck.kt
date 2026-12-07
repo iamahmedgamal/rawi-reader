@@ -98,6 +98,42 @@ fun main() {
     ck("empty text is no pieces", CattChunker.chunks("").isEmpty())
     ck("short text is one piece", CattChunker.chunks("\u0643\u0627\u0646").size == 1)
 
+    // the archive: two graphs out of the zip the download lands, and nothing left behind when it fails
+    val tmp = java.io.File(System.getProperty("java.io.tmpdir"), "catt-archive-check")
+    tmp.deleteRecursively(); tmp.mkdirs()
+    val big = ByteArray((com.iamahmedgamal.reader.voice.CattArchive.MIN_BYTES + 10).toInt()) { 7 }
+    fun zipOf(name: String, entries: Map<String, ByteArray>): java.io.File {
+        val f = java.io.File(tmp, name)
+        java.util.zip.ZipOutputStream(f.outputStream()).use { z ->
+            for ((n, b) in entries) { z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(b); z.closeEntry() }
+        }
+        return f
+    }
+    val good = zipOf("good.zip", mapOf("ed_model/encoder.onnx" to big, "ed_model/decoder.onnx" to big))
+    val dirA = java.io.File(tmp, "a")
+    val got = com.iamahmedgamal.reader.voice.CattArchive.extract(good, dirA)
+    ck("both graphs come out of the archive",
+        got != null && got.first.length() == big.size.toLong(), got?.first?.length().toString())
+    ck("and are found again without reopening the archive",
+        com.iamahmedgamal.reader.voice.CattArchive.present(dirA) != null)
+    ck("extracting twice gives the same two files",
+        com.iamahmedgamal.reader.voice.CattArchive.extract(good, dirA)?.first?.length() == big.size.toLong())
+
+    val half = zipOf("half.zip", mapOf("ed_model/encoder.onnx" to big))
+    val dirB = java.io.File(tmp, "b")
+    ck("an archive missing the decoder is no model",
+        com.iamahmedgamal.reader.voice.CattArchive.extract(half, dirB) == null)
+    ck("and leaves nothing that looks like one",
+        com.iamahmedgamal.reader.voice.CattArchive.present(dirB) == null)
+
+    val dirC = java.io.File(tmp, "c"); dirC.mkdirs()
+    java.io.File(dirC, "encoder.onnx").writeBytes(ByteArray(10))
+    java.io.File(dirC, "decoder.onnx").writeBytes(ByteArray(10))
+    ck("a tiny file is not a graph", com.iamahmedgamal.reader.voice.CattArchive.present(dirC) == null)
+    ck("no archive at all is no model",
+        com.iamahmedgamal.reader.voice.CattArchive.extract(java.io.File(tmp, "nope.zip"), java.io.File(tmp, "d")) == null)
+    tmp.deleteRecursively()
+
     if (failed > 0) { println("FAILED $failed"); kotlin.system.exitProcess(1) }
     println("ALL PASS")
 }

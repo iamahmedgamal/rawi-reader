@@ -111,6 +111,7 @@ object VoiceCatalog {
         // The word list loads on the first render, never on the main thread: a book carries no
         // harakat, and without them the phonemiser emits a consonant skeleton the voice cannot say.
         val lexicon = java.util.concurrent.atomic.AtomicReference<com.iamahmedgamal.reader.voice.ArabicLexicon?>(null)
+        val catt = CattHolder()
         val voice = PiperVoice(
             idMap = map,
             sampleRate = audio?.optInt("sample_rate") ?: 22050,
@@ -119,11 +120,44 @@ object VoiceCatalog {
             noiseW = (inf?.optDouble("noise_w", 0.333) ?: 0.333).toFloat(),
             runner = OrtRunner(context, "$DIR/$MODEL"),
             vowelize = { text ->
-                val lex = lexicon.get()
-                    ?: com.iamahmedgamal.reader.voice.ArabicLexicon.load(context).also { lexicon.set(it) }
-                com.iamahmedgamal.reader.voice.ArabicVowelGuess.guess(text, lex::lookup)
+                val rules = {
+                    val lex = lexicon.get()
+                        ?: com.iamahmedgamal.reader.voice.ArabicLexicon.load(context).also { lexicon.set(it) }
+                    com.iamahmedgamal.reader.voice.ArabicVowelGuess.guess(text, lex::lookup)
+                }
+                // The optional harakat model, if it was installed. It is tried once per process, so a
+                // download that finishes while the app is open is picked up on the next launch rather
+                // than in the middle of a sentence, and a model that fails to load costs one attempt
+                // and then never again: the rules keep reading either way.
+                val model = catt.get(context)
+                if (model == null) rules() else runCatching { model.diacritize(text) }.getOrElse { rules() }
             },
         )
         PiperEngine(voice, "clartts")
     }.getOrNull()
+}
+
+/**
+ * The optional harakat model, loaded at most once per process and only when the download is
+ * installed. First touched from a render rather than at startup, and a load that fails is not retried
+ * until the next launch.
+ */
+private class CattHolder {
+    @Volatile private var tried = false
+    @Volatile private var model: CattDiacritizer? = null
+
+    fun get(context: android.content.Context): CattDiacritizer? {
+        if (!tried) synchronized(this) {
+            if (!tried) {
+                tried = true
+                model = runCatching {
+                    val download = DiacritizerDownload(context)
+                    if (download.status().state == Diacritizer.State.INSTALLED) {
+                        CattDiacritizer.open(download.file(), File(context.filesDir, "diacritizer"))
+                    } else null
+                }.getOrNull()
+            }
+        }
+        return model
+    }
 }

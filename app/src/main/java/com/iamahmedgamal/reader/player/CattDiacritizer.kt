@@ -19,6 +19,7 @@ package com.iamahmedgamal.reader.player
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import com.iamahmedgamal.reader.voice.CattArchive
 import com.iamahmedgamal.reader.voice.CattChunker
 import com.iamahmedgamal.reader.voice.CattTokenizer
 import java.io.File
@@ -134,5 +135,16 @@ class CattDiacritizer(
     override fun close() {
         runCatching { encoderSession.close() }
         runCatching { decoderSession.close() }
+    }
+
+    companion object {
+        /**
+         * The model out of the downloaded archive, or null. Never throws and never half-loads: a
+         * caller that gets null keeps reading with the rules, which is the whole failure rule.
+         */
+        fun open(zip: File, dir: File, threads: Int = 2): CattDiacritizer? = runCatching {
+            val graphs = CattArchive.present(dir) ?: CattArchive.extract(zip, dir) ?: return null
+            CattDiacritizer(graphs.first, graphs.second, threads)
+        }.getOrNull()
     }
 }

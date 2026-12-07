@@ -104,7 +104,7 @@ run ArabicTextPrepCheckKt textprep \
 run DiacritizerCheckKt diacritizer \
   $SRC/player/Diacritizer.kt tests/DiacritizerCheck.kt
 run CattCheckKt catt \
-  $SRC/voice/CattTokenizer.kt $SRC/voice/CattChunker.kt tests/CattCheck.kt
+  $SRC/voice/CattTokenizer.kt $SRC/voice/CattChunker.kt $SRC/voice/CattArchive.kt tests/CattCheck.kt
 run VoiceFallbackCheckKt voicefallback \
   $SRC/player/VoiceFallback.kt tests/VoiceFallbackCheck.kt
 run VowelGuessCheckKt vowels \
