@@ -76,3 +76,21 @@ host-rendered, machine-transcribed number.
 The checks that need no model: `tests/CattCheck.kt` (`SUITES=catt`) - alphabet sizes, the
 normalisation, a shadda printed before and after its haraka, the round trip, the lam-alef ligature the
 reference implementation cannot encode, and the cutter's four guarantees.
+## Stress
+
+`ArabicStress` writes the primary stress mark into our own phonemes. The rule in it was fitted on a
+host, not taken from a grammar: two passages of ordinary prose (62 sentences of Kalila wa-Dimna)
+were diacritized, phonemized by `ArabicG2P`, syllabified the same way the file does, and the
+reference's stress position was counted back from the end of each word. 558 words survived the
+alignment check and the rule agrees with the reference on 96.4% of them, 95.9% and 96.7% on
+sentences held out of the fit. The reference is a measuring instrument here, never a dependency:
+the arithmetic and the exceptions are ours.
+
+What it found is not the textbook rule. The reference stresses the antepenult wherever it can, takes
+the penult in heavy-heavy-light three-syllable words where the textbook takes the antepenult, and
+puts secondary stress on a final light syllable, which we do not write at all.
+
+The check that needs no model: `tests/StressCheck.kt` - named shapes, the article, a diphthong, an
+emphatic dot that must not count as a syllable, and then every word in
+`tests/fixtures/stress-words.txt` replayed through the Kotlin rule against the position the
+reference gave. That number is a host measurement of stress placement, not of speech.
