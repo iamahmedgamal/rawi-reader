@@ -24,12 +24,6 @@ android {
             storeFile = file("keys/test.jks"); storePassword = "testpass123"; keyAlias = "test"; keyPassword = "testpass123"
         }
     }
-    // A test-only flag that can never be turned on for release: the build fails here, at configuration
-    // time, before anything is produced. A comment would not stop it; this does.
-    if (project.hasProperty("deviceTts") && gradle.startParameter.taskNames.any { it.contains("Release", true) }) {
-        error("deviceTts is a test-only flag: the phone's own TTS must never be in a release build")
-    }
-
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("test")
@@ -41,36 +35,13 @@ android {
             buildConfigField("boolean", "DEVICE_TTS", "false")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             testProguardFiles("proguard-rules.pro")
-        }
-        // A test-only variant that may use the phone's own TTS, which Ahmed ruled out for the product.
-        // The artifact says "test" in its name and the release variant refuses to configure with the flag on,
-        // so the device voice cannot reach a build that ships.
-        create("devicetts") {
-            initWith(getByName("debug"))
-            applicationIdSuffix = ".test"
-            versionNameSuffix = "-test"  // the artifact says what it is
-            isMinifyEnabled = false
-            isShrinkResources = false
-            // the signing config comes from initWith(debug): the same throwaway key, so it installs over
-            // the debug build without an uninstall
-            matchingFallbacks += listOf("debug", "release")
-            buildConfigField("boolean", "DEVICE_TTS", "true")
-            // arm64 only: this is a test build for a real phone, and the x86 system images and
-            // the 32-bit libs are dead weight that push the file past Drive's 25 MB upload cap
-            ndk { abiFilters += listOf("arm64-v8a") }
-            // the native libs are packed compressed so the whole file fits Drive's 25 MB upload cap;
-            // the platform unpacks them at install, which is the normal behaviour for this packaging mode
-            packaging {
-                jniLibs { useLegacyPackaging = true }
-                // the app only ever loads the Arabic OCR model (Ocr.kt, OcrTool.kt: "ara"), so the
-                // English one is 2 MB of dead weight in this test build
-                resources { excludes += "assets/tessdata/eng.traineddata" }
-            }
-            // Gradle already names this variant's file after its build type (app-devicetts.apk) and the
-            // applicationIdSuffix puts ".test" on the package, so it says what it is without help. A
-            // setProperty("archivesBaseName") here was project-wide, not per build type: it renamed the
-            // ordinary debug build to rawi-test-devicetts-debug.apk, so a file that was the normal build
-            // looked like the test build meant for a phone. Removed.
+            // Native libraries stay packed compressed, which is how every test build so far was made:
+            // the file fits inside what a private share can carry, and the platform unpacks them at
+            // install. This used to arrive from the removed test-only variant, whose packaging block
+            // applied to every variant; with the variant gone it is stated here, so the shape of a
+            // build is explicit rather than a side effect. Removing it costs 15 MB of download and
+            // buys nothing at install time.
+            packaging { jniLibs { useLegacyPackaging = true } }
         }
         release {
             // Shrinking stays off by default so a plain release build is reproducible and fast; pass
