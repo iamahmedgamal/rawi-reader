@@ -142,7 +142,7 @@ object VoiceCatalog {
  * installed. First touched from a render rather than at startup, and a load that fails is not retried
  * until the next launch.
  */
-private class CattHolder {
+internal class CattHolder {
     @Volatile private var tried = false
     @Volatile private var model: CattDiacritizer? = null
 

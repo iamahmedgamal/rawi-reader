@@ -13,7 +13,7 @@ import java.io.FileOutputStream
  * Rendering is synchronous and slow (a second or two for a sentence on a phone): callers run it off
  * the main thread.
  */
-class PiperEngine(private val voice: PiperVoice, private val name: String) : SpeechEngine {
+class PiperEngine(private val voice: BundledVoice, private val name: String) : SpeechEngine {
 
     override val id: String = "piper-$name-v1"
     override val voices: VoiceMap = SingleVoiceMap(name)

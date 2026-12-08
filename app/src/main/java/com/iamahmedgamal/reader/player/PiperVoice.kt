@@ -15,7 +15,7 @@ import com.iamahmedgamal.reader.voice.ArabicG2P
  */
 class PiperVoice(
     private val idMap: Map<String, Int>,
-    val sampleRate: Int,
+    override val sampleRate: Int,
     private val noiseScale: Float,
     private val lengthScale: Float,
     private val noiseW: Float,
@@ -26,7 +26,7 @@ class PiperVoice(
      * with the word list behind it.
      */
     private val vowelize: (String) -> String = { it },
-) {
+) : BundledVoice {
     /** The model, wrapped. Returns raw float audio in [-1, 1]. */
     interface Runner {
         fun infer(ids: LongArray, scales: FloatArray): FloatArray
@@ -64,7 +64,7 @@ class PiperVoice(
     }
 
     /** One sentence of 16-bit mono audio at [sampleRate]. Empty when the voice has nothing to say. */
-    fun pcm(text: String): ShortArray = pcmForIds(ids(text))
+    override fun pcm(text: String): ShortArray = pcmForIds(ids(text))
 
     fun pcmForIds(ids: LongArray): ShortArray {
         if (ids.size < 3) return ShortArray(0)
