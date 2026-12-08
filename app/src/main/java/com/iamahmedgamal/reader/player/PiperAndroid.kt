@@ -95,11 +95,17 @@ object VoiceCatalog {
      * this to decide whether a list of the phone's voices belongs on the screen, and building an ONNX
      * session to answer a question about a menu would cost more than the menu.
      */
-    fun installed(context: Context): Boolean = runCatching {
-        context.assets.list(DIR)?.any { it == MODEL } == true
-    }.getOrDefault(false)
+    fun installed(context: Context): Boolean =
+        TinyVoca.installed(context) || runCatching {
+            context.assets.list(DIR)?.any { it == MODEL } == true
+        }.getOrDefault(false)
 
-    fun engine(context: Context): PiperEngine? = runCatching {
+    /**
+     * The voice that reads: the tiny-voca model when it is in the APK, the piper voice otherwise. One
+     * place decides, so the reading path asks the same question of either engine and never learns which
+     * one answered.
+     */
+    fun engine(context: Context): PiperEngine? = TinyVoca.engine(context) ?: runCatching {
         val cfg = JSONObject(
             context.assets.open("$DIR/$CONFIG").bufferedReader().use { it.readText() }
         )
