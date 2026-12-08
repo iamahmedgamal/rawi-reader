@@ -92,6 +92,9 @@ run NotificationTextCheckKt notiftext \
 run VoiceLabelCheckKt voicelabel \
   "$SRC/player/VoiceLabel.kt" tests/VoiceLabelCheck.kt
 
+run TinyVocaCheckKt tinyvoca \
+  "$SRC/player/BundledVoice.kt" "$SRC/player/TinyVoca.kt" "$SRC/voice/ArabicG2P.kt" "$SRC/voice/ArabicStress.kt" tests/TinyVocaCheck.kt
+
 run ImportReasonCheckKt importreason \
   "$SRC/extract/ImportReason.kt" tests/ImportReasonCheck.kt
 

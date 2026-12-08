@@ -57,6 +57,39 @@ fun main(args: Array<String>) {
     ck("stress lands somewhere", r.stress.sum() >= 3, "sum " + r.stress.sum())
     ck("every stress flag sits on a vowel (real text)", flagsOnVowels(r))
 
+    // the same stream written for v2.1: no length-marked consonants, ɑ in place of a, and its own
+    // punctuation table (no quotes, brackets or dash)
+    val short = setOf("a", "i", "u")
+    val v21 = symbols.filterNot { it.length > 1 && it.endsWith("\u02D0") && it.dropLast(1) !in short }
+        .filterNot { it in setOf("\"", "'", "(", ")", "—") }
+        .toMutableSet() + setOf("lˤ", "ɑ", "ɑː")
+    val f = TinyVocaPhonemes.fit(t, v21)
+    println("v2.1 tokens: " + f.symbols.joinToString(" "))
+    println("v2.1 stress: " + f.stress.joinToString(""))
+    ck("v2.1 geminate is the letter twice", f.symbols.windowed(2).any { it[0] == "r" && it[1] == "r" }, f.symbols.joinToString(" "))
+    ck("no length-marked consonant survives", f.symbols.none { it.length > 1 && it.endsWith("\u02D0") && it.dropLast(1) !in short })
+    ck("a after an emphatic is ɑ", f.symbols[2] == "ɑ", f.symbols.joinToString(" "))
+    ck("a after a plain consonant stays a", f.symbols[4] == "a", f.symbols.joinToString(" "))
+    ck("a after r is ɑ", f.symbols[8] == "ɑ", f.symbols.joinToString(" "))
+    val fw = TinyVocaPhonemes.fit(
+        TinyVocaPhonemes.Tokens(listOf("<bos>", "a", "ðˤ", "<eos>"), listOf(0, 0, 0, 0)), v21,
+    )
+    ck("a before an emphatic is ɑ", fw.symbols[1] == "ɑ", fw.symbols.joinToString(" "))
+    ck("stress survives the rewrite", f.stress.sum() == t.stress.sum(), "before " + t.stress.sum() + " after " + f.stress.sum())
+    ck("every v2.1 symbol is in its own table", f.symbols.all { it in v21 })
+    val dropped = TinyVocaPhonemes.fit(
+        TinyVocaPhonemes.Tokens(listOf("<bos>", "\"", "b", "<eos>"), listOf(0, 0, 0, 0)), v21,
+    )
+    ck("a symbol the model lacks is dropped, not sent as <unk>", dropped.symbols.none { it == "\"" }, dropped.symbols.joinToString(" "))
+
+    // the whole path for the benchmark pair, written for v2.1, printed so the mapping can be spoken
+    // through the model and transcribed: tests/run-jvm.sh tinyvoca | grep FIT21
+    val two = "ثُمَّ جَاءَ الصَّبَاحُ كَمَا جَاءَ غَيْرُهُ. وَكَانَ يَجْلِسُ كُلَّ مَسَاءٍ عَلَى الْمَقْعَدِ نَفْسِهِ، يَنْتَظِرُ أَنْ يَمُرَّ بِهِ أَحَدٌ فَيَسْأَلُهُ عَنْ يَوْمِهِ."
+    val two21 = TinyVocaPhonemes.fit(TinyVocaPhonemes.tokensOf(two, known), v21)
+    ck("the v2.1 stream has no symbol outside its table", two21.symbols.all { it in v21 })
+    ck("the v2.1 stream keeps a stress per word", two21.stress.sum() >= 5, "sum " + two21.stress.sum())
+    println("FIT21: " + two21.symbols.joinToString(" "))
+
     println(if (failed == 0) "ALL PASS" else "FAILURES: $failed")
     if (failed > 0) kotlin.system.exitProcess(1)
 }

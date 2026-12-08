@@ -105,6 +105,13 @@ object TinyVoca {
     const val MODEL = "model.onnx"
     const val CONFIG = "model.json"
 
+    /**
+     * Which voice design in the model reads. Named, not an index: v2.1 ships eight voices and their
+     * order belongs to the model file, so an index would change the voice silently when the file does.
+     * A model that does not carry this name falls back to its first voice.
+     */
+    const val VOICE = "pm2"
+
     /** True when the model is in the APK. Cheap: no session is built to answer a menu question. */
     fun installed(context: Context): Boolean = runCatching {
         context.assets.list(DIR)?.contains(MODEL) == true
@@ -122,6 +129,11 @@ object TinyVoca {
         val map = HashMap<String, Int>(symbols.length() * 2)
         for (i in 0 until symbols.length()) map[symbols.getString(i)] = i
         val rate = cfg.optInt("sample_rate", 24000)
+        val voices = cfg.optJSONArray("voices")
+        var voiceIndex = 0
+        if (voices != null) {
+            for (i in 0 until voices.length()) if (voices.optString(i) == VOICE) voiceIndex = i
+        }
 
         // The harakat the book does not print: the word list first, the harakat model when installed.
         val lexicon = java.util.concurrent.atomic.AtomicReference<com.iamahmedgamal.reader.voice.ArabicLexicon?>(null)
@@ -129,7 +141,7 @@ object TinyVoca {
         val voice = TinyVocaVoice(
             ids = map,
             sampleRate = rate,
-            voiceIndex = 0,
+            voiceIndex = voiceIndex,
             runner = TinyVocaOrtRunner(context, "$DIR/$MODEL"),
             vowelize = { text ->
                 val rules = {
@@ -141,6 +153,6 @@ object TinyVoca {
                 if (model == null) rules() else runCatching { model.diacritize(text) }.getOrElse { rules() }
             },
         )
-        PiperEngine(voice, "tinyvoca")
+        PiperEngine(voice, "tinyvoca-$VOICE")
     }.getOrNull()
 }

@@ -46,7 +46,7 @@ class TinyVocaVoice(
     }
 
     override fun pcm(text: String): ShortArray {
-        val t = TinyVocaPhonemes.tokensOf(vowelize(text), ids.keys)
+        val t = TinyVocaPhonemes.fit(TinyVocaPhonemes.tokensOf(vowelize(text), ids.keys), ids.keys)
         if (t.symbols.size < 3) return ShortArray(0)
         val tokens = LongArray(t.symbols.size) { ids[t.symbols[it]]?.toLong() ?: UNK }
         val stress = LongArray(t.stress.size) { t.stress[it].toLong() }
@@ -86,6 +86,15 @@ object TinyVocaPhonemes {
     private val PAIRS = listOf("dʒ", "sˤ", "dˤ", "tˤ", "ðˤ")
     private val EMPHATIC = mapOf("s" to "sˤ", "d" to "dˤ", "t" to "tˤ", "ð" to "ðˤ")
     private val PUNCT = setOf('.', ',', '?', '!', ';', ':', '،', '؟')
+
+    /** Word edges, so the backing rule never reaches across a space or a full stop. */
+    private val BOUNDARY = setOf("<bos>", "<eos>", "<sp>", ".", ",", "?", "!", ";", ":", "…")
+
+    /** Emphatics, q, and the dark l: a / aː next to these is backed to ɑ / ɑː. */
+    private val EMPHATIC_BACK = setOf("sˤ", "dˤ", "tˤ", "ðˤ", "q", "lˤ")
+
+    /** a / aː after these is backed too. */
+    private val BACKING = setOf("x", "ɣ", "r")
 
     /** One sentence in, the model's token list and its stress flags out. */
     fun tokensOf(text: String, known: Set<String>): Tokens =
@@ -168,5 +177,63 @@ object TinyVocaPhonemes {
         if (out.last() != "." && "." in known) emit(".")
         emit("<eos>")
         return Tokens(out, stress)
+    }
+
+    /**
+     * The same token stream, written in whatever symbol table the loaded model declares.
+     *
+     * The two tiny-voca generations spell the same sounds differently. v2 writes a geminate as one
+     * length-marked symbol (rː) and its short a as `a`; v2.1 has no length-marked consonants at all
+     * (the letter twice is the geminate) and no plain `a`, only `ɑ`. Everything else is shared, so the
+     * stream is rewritten rather than re-derived, and a symbol the model does not have is dropped here
+     * instead of reaching the model as <unk>.
+     */
+    fun fit(t: Tokens, known: Set<String>): Tokens {
+        val out = ArrayList<String>(t.symbols.size + 8)
+        val stress = ArrayList<Int>(t.symbols.size + 8)
+        fun put(sym: String, stressed: Boolean) {
+            out.add(sym)
+            stress.add(if (stressed) 1 else 0)
+        }
+        for (i in t.symbols.indices) {
+            val s = t.symbols[i]
+            val stressed = t.stress[i] == 1
+            if (s.length > 1 && s.endsWith("\u02D0") && s !in known) {
+                val base = s.dropLast(1)
+                if (base in known) {
+                    put(base, false)
+                    put(base, false)
+                    continue
+                }
+            }
+            val mapped = when {
+                s in known -> s
+                s == "a" && "ɑ" in known -> "ɑ"
+                s == "a\u02D0" && "ɑ\u02D0" in known -> "ɑ\u02D0"
+                else -> null
+            }
+            if (mapped != null) put(mapped, stressed)
+        }
+        // the same backing the model's own front end does, and only where the model has the back vowel
+        if ("ɑ" in known) back(out)
+        return Tokens(out, stress)
+    }
+
+    /**
+     * Back a / aː next to an emphatic (sˤ dˤ tˤ ðˤ q lˤ) or after x ɣ r.
+     *
+     * The model's own front end writes ɑ in exactly those places and plain a everywhere else, and it was
+     * trained on that split, so the same rule is applied here to the stream our phonemiser produces.
+     */
+    private fun back(list: MutableList<String>) {
+        for (k in list.indices) {
+            val s = list[k]
+            if (s != "a" && s != "a\u02D0") continue
+            val prev = if (k > 0 && list[k - 1] !in BOUNDARY) list[k - 1] else ""
+            val next = if (k + 1 < list.size && list[k + 1] !in BOUNDARY) list[k + 1] else ""
+            if (prev in EMPHATIC_BACK || prev in BACKING || next in EMPHATIC_BACK) {
+                list[k] = if (s == "a") "ɑ" else "ɑ\u02D0"
+            }
+        }
     }
 }
