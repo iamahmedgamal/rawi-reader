@@ -46,7 +46,13 @@ object NumberWords {
     private val digitsMap = "٠١٢٣٤٥٦٧٨٩"
     private fun ascii(s: String) = s.map { c -> val i = digitsMap.indexOf(c); if (i >= 0) ('0' + i) else c }.joinToString("")
     private val timeRx = Regex("(?<![0-9٠-٩])([01]?[0-9]|2[0-3])[:٫]([0-5][0-9])(?![0-9٠-٩])")
-    private val rx = Regex("([0-9٠-٩]+)(?:[.٫,]([0-9٠-٩]+))?\\s?([%٪])?")
+    // The space is not part of a number. An earlier version matched it and replaced it with the word,
+    // so "9 ديسمبر" came out "تسعةديسمبر": one word, read as one word, and the number disappeared into
+    // the noun after it. The space is only eaten when a percent sign follows, where it belongs to the sign.
+    private val rx = Regex("([0-9٠-٩]+)(?:[.٫,]([0-9٠-٩]+))?(?:\\s*([%٪]))?")
+    // "بـ10" carries a tatweel between the letter and the digit: "بعشرة" is how it is said, and the
+    // tatweel is not a letter, so it goes before the digits are spelled.
+    private val tatweelBeforeDigits = Regex("ـ(?=\\s?[0-9٠-٩])")
 
     /** True when the sentence holds digits or is Arabic: only then is spelling numbers worth it. */
     fun shouldSpell(s: String): Boolean = Text.arabicRatio(s) > 0.3 || s.any { it in digitsMap }
@@ -71,7 +77,8 @@ object NumberWords {
         return if (egyNumbers) egyptian(spelled) else spelled
     }
 
-    private fun applyStandard(s: String): String = rx.replace(timeRx.replace(ascii(s)) { t ->
+    private fun applyStandard(s: String): String = rx.replace(
+        timeRx.replace(tatweelBeforeDigits.replace(ascii(s), "")) { t ->
         val h = spell(t.groupValues[1].toLong()); val m = t.groupValues[2].toInt()
         when (m) { 0 -> h; 15 -> "$h والربع"; 30 -> "$h والنصف"; else -> "$h و${spell(m.toLong())} دقيقة" }
     }) { m ->

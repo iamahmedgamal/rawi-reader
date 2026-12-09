@@ -98,6 +98,9 @@ run TinyVocaCheckKt tinyvoca \
 run ImportReasonCheckKt importreason \
   "$SRC/extract/ImportReason.kt" tests/ImportReasonCheck.kt
 
+run NumberWordsCheckKt numberwords \
+  "$SRC/extract/NumberWords.kt" "$SRC/extract/Text.kt" "$SRC/data/Doc.kt" tests/NumberWordsCheck.kt
+
 # PdfTools is the one file in the app that speaks the PDF library directly (merge, split, unlock,
 # compress), and it had a suite nobody ran: PdfToolsCheck was in the tree, in no run line, and written
 # against a jar this machine did not have. It runs now, against Apache PDFBox 2.0.27 in tests/lib, the
