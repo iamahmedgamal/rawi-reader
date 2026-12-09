@@ -39,6 +39,8 @@ class EdgeTts(
         val done = CountDownLatch(1)
         val failure = java.util.concurrent.atomic.AtomicReference<String?>(null)
         val blocked = java.util.concurrent.atomic.AtomicBoolean(false)
+        val kind = java.util.concurrent.atomic.AtomicReference("other")
+        val retryAfter = java.util.concurrent.atomic.AtomicReference<Long?>(null)
 
         val request = Request.Builder()
             .url(url)
@@ -73,6 +75,14 @@ class EdgeTts(
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 val code = response?.code ?: 0
                 blocked.set(code == 401 || code == 403 || code == 429 || code >= 500)
+                kind.set(
+                    when {
+                        code == 403 || code == 401 -> "refused"
+                        code == 429 -> "rate"
+                        else -> "other"
+                    }
+                )
+                retryAfter.set(response?.header("Retry-After")?.trim()?.toLongOrNull())
                 failure.set("http $code ${t.message ?: t::class.java.simpleName}")
                 done.countDown()
             }
@@ -81,10 +91,12 @@ class EdgeTts(
         val finished = done.await(timeoutSeconds, TimeUnit.SECONDS)
         if (!finished) {
             socket.cancel()
-            return NeuralSynth.Failed("timed out", false)
+            return NeuralSynth.Failed("timed out", false, "timeout")
         }
         val bytes = audio.toByteArray()
-        if (bytes.isEmpty()) return NeuralSynth.Failed(failure.get() ?: "no audio", blocked.get())
+        if (bytes.isEmpty()) {
+            return NeuralSynth.Failed(failure.get() ?: "no audio", blocked.get(), kind.get(), retryAfter.get())
+        }
         return NeuralSynth.Ok(bytes)
     }
 

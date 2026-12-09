@@ -739,9 +739,55 @@ class MainActivity : ComponentActivity() {
                 VoiceLine(bundledVoice, st.voiceName) { voice = true }
                 // The bundled voice could not speak: one plain sentence saying what happened. No choice is
                 // offered and there is nothing to dismiss; the phone's voices are not a menu.
+                // The voice has three states and each one says what is true: the good voice reading (nothing
+                // to show), the good voice unavailable with the reason and a button that offers the phone's
+                // voice, and the phone's voice reading because someone pressed that button. The phone's voice
+                // is never reached on its own: it is the voice he rejected.
                 if (st.voiceFallback) {
-                    Text(stringResource(R.string.voice_fallback_notice), Modifier.padding(top = 6.dp),
-                        style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                    Column(Modifier.padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(R.string.voice_phone_reading),
+                            style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                        TextButton({
+                            store.phoneVoiceChosen = false
+                            store.neuralOn = true
+                            Reader.send(this@MainActivity, Reader.ACTION_RETRY_VOICE)
+                        }) { Text(stringResource(R.string.voice_back_to_neural)) }
+                    }
+                } else if (st.voiceNeedsNetwork) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.padding(top = 8.dp).fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(R.string.voice_needs_network_title),
+                                style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+                            Text(
+                                stringResource(
+                                    when (st.voiceNeedsNetworkReason) {
+                                        "refused", "rate" -> R.string.voice_needs_network_busy
+                                        "paragraph" -> R.string.voice_needs_network_paragraph
+                                        else -> R.string.voice_needs_network_offline
+                                    }
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(top = 4.dp)
+                            ) {
+                                Button({
+                                    store.phoneVoiceChosen = true
+                                    Reader.send(this@MainActivity, Reader.ACTION_VOICE)
+                                }) { Text(stringResource(R.string.voice_use_phone)) }
+                                TextButton({
+                                    Reader.send(this@MainActivity, Reader.ACTION_RETRY_VOICE)
+                                }) { Text(stringResource(R.string.voice_retry)) }
+                            }
+                        }
+                    }
                 }
             }
         }

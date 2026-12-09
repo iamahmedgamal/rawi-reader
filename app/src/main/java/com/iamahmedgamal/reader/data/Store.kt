@@ -303,6 +303,14 @@ class Store(private val ctx: Context) {
         get() = prefs.getBoolean("neural_on", true)
         set(v) { prefs.edit().putBoolean("neural_on", v).apply() }
 
+    /**
+     * Whether the person pressed the button that reads with the phone's own voice. Off by default: that
+     * voice is the one he rejected, so the app never reaches for it on its own.
+     */
+    var phoneVoiceChosen: Boolean
+        get() = prefs.getBoolean("phone_voice_chosen", false)
+        set(v) { prefs.edit().putBoolean("phone_voice_chosen", v).apply() }
+
     var favVoices: Set<String>
         get() = prefs.getStringSet("fav_voices", emptySet()) ?: emptySet()
         set(v) { prefs.edit().putStringSet("fav_voices", HashSet(v)).apply() }

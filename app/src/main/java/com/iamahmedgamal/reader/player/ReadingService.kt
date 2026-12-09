@@ -72,6 +72,64 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
      * did not arrive, the next attempt reads it with another voice instead of stalling in silence.
      */
     private var neuralWaitFor = -1
+
+    /** Nothing is asked of the endpoint before this moment. Set from what it answered, not from a guess. */
+    private var neuralBlockedUntil = 0L
+
+    /** Consecutive rate refusals: the backoff doubles per strike, capped at the same 15 minutes. */
+    private var neuralStrikes = 0
+
+    /** How many times each paragraph has been tried, so one bad paragraph cannot stop a whole book. */
+    private val paraAttempts = HashMap<String, Int>()
+
+    /** Paragraphs that failed twice: read with the chosen fallback instead of asked for again. */
+    private val paraImpossible = HashSet<String>()
+
+    private fun neuralAllowed(): Boolean = System.currentTimeMillis() >= neuralBlockedUntil
+
+    /** Why the last attempt failed, as the screen says it: "offline", "refused", "rate" or "paragraph". */
+    private var neuralFailReason = ""
+
+    /**
+     * The person asked for the good voice again. The wait the app set for itself is dropped, this
+     * sentence's two strikes are cleared, and it is tried once more. Only a press does this: nothing
+     * here polls the endpoint.
+     */
+    private fun retryNeural() {
+        neuralBlockedUntil = 0L
+        neuralStrikes = 0
+        neuralFailReason = ""
+        neuralWaitFor = -1
+        pendingPlay = false
+        val text = sentences.getOrNull(sIdx).orEmpty()
+        if (text.isNotBlank()) {
+            val key = AudioCache.key(store.neuralVoice, settingsFor(sIdx), text)
+            paraImpossible.remove(key)
+            paraAttempts.remove(key)
+        }
+        store.phoneVoiceChosen = false
+        Reader.state.value = Reader.state.value.copy(voiceNeedsNetwork = false, voiceNeedsNetworkReason = "")
+        if (playing) speakCurrent() else playNow()
+    }
+
+    /** One place that puts the "needs a connection" state on screen, with the reason that caused it. */
+    private fun markNeedsNetwork(reason: String) {
+        neuralFailReason = reason
+        Reader.state.value = Reader.state.value.copy(
+            voiceNeedsNetwork = true,
+            voiceNeedsNetworkReason = reason,
+        )
+    }
+
+    /**
+     * The wait before the next attempt, from what the endpoint actually said: its own Retry-After when it
+     * gives one, fifteen minutes when it refuses the token outright, and a doubling minute otherwise.
+     */
+    private fun backoffMs(kind: String, retryAfterSeconds: Long?): Long = when {
+        kind == "refused" -> 15 * 60_000L
+        retryAfterSeconds != null && retryAfterSeconds > 0 -> minOf(15 * 60_000L, retryAfterSeconds * 1000)
+        else -> minOf(15 * 60_000L, 60_000L shl minOf(neuralStrikes, 4))
+    }
     private var gen = 0
     private var waitingForOcr = false
     /** The answer to "does this phone really have an Arabic voice", measured once per service start. */
@@ -294,6 +352,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             )
             Reader.ACTION_RATE -> setRate(intent.getFloatExtra("rate", 1f))
             Reader.ACTION_TIMER -> setTimer(intent.getIntExtra("min", 0))
+            Reader.ACTION_RETRY_VOICE -> retryNeural()
             Reader.ACTION_VOICE -> applyVoice()
             Reader.ACTION_STOP -> stopAll()
         }
@@ -569,13 +628,23 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (clip != null && playClip(clip)) return
         // The neural voice is the voice he chose: wait for this sentence's audio rather than read it in a
         // voice he rejected. A refusal or a spent quota falls through to the bundled voice, never silence.
-        if (neuralReady() && neuralWaitFor != sIdx &&
-            ProviderPolicy.retryOnlineAfter(onlineFailures, lastOnlineFailureMs, System.currentTimeMillis())
-        ) {
-            neuralWaitFor = sIdx
-            pendingPlay = true
-            prefetchAround(sIdx)
-            return
+        if (neuralReady()) {
+            val text = sentences.getOrNull(sIdx).orEmpty()
+            val key = AudioCache.key(store.neuralVoice, settingsFor(sIdx), text)
+            // a paragraph that already failed twice, or a wait the endpoint asked for, means this sentence
+            // is not asked for now. It is read with the phone's voice only if the person pressed the
+            // button that names it; otherwise the screen says what happened and offers that button.
+            val stopped = key in paraImpossible || !neuralAllowed()
+            if (stopped && !store.phoneVoiceChosen) {
+                markNeedsNetwork(if (key in paraImpossible) "paragraph" else neuralFailReason.ifBlank { "offline" })
+                return
+            }
+            if (!stopped && neuralWaitFor != sIdx) {
+                neuralWaitFor = sIdx
+                pendingPlay = true
+                prefetchAround(sIdx)
+                return
+            }
         }
         val source = ProviderPolicy.sourceFor(
             lang = if (Text.arabicRatio(s) > 0.3) LangSplit.Lang.AR else LangSplit.Lang.LATIN,
@@ -589,7 +658,15 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (source.kind == ProviderPolicy.Kind.ONLINE_CACHED && source.needsNetwork) prefetchAround(sIdx)
         // the bundled voice is the product: render the sentence here and play it through the same player
         // the cached clips use, so speed, pause, resume and "next sentence" behave exactly as they do now
-        if (source.kind == ProviderPolicy.Kind.ON_DEVICE && sIdx != onDeviceSkip) {
+        // The bundled voice is skipped when the person pressed the button that asks for the phone's own
+        // voice: otherwise the button would say "phone voice" and tiny-voca would read, which is the
+        // kind of quiet lie this screen exists to remove.
+        if (VoiceChoice.useBundled(
+                onDeviceChosen = source.kind == ProviderPolicy.Kind.ON_DEVICE,
+                skippedThisSentence = sIdx == onDeviceSkip,
+                phoneVoiceChosen = store.phoneVoiceChosen,
+            )
+        ) {
             speakOnDevice(sIdx, s)
             return
         }
@@ -606,7 +683,14 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             alreadyAnnounced = Reader.state.value.voiceFallback,
         )
         if (plan.speaker == VoiceFallback.Speaker.NONE) return
-        if (plan.announce) Reader.state.value = Reader.state.value.copy(voiceFallback = true)
+        // The phone's own voice is the one he rejected. It reads only because a person pressed the button
+        // that says so; without that press the screen explains why nothing is being read.
+        if (!store.phoneVoiceChosen) {
+            markNeedsNetwork(neuralFailReason.ifBlank { "offline" })
+            return
+        }
+        if (plan.announce) Reader.state.value = Reader.state.value.copy(
+            voiceFallback = true, voiceNeedsNetwork = false, voiceNeedsNetworkReason = "")
         val engine = tts ?: return
         val arabic = Text.arabicRatio(s) > 0.3
         // Egyptian Arabic first, then any Arabic the phone has, then the engine's default. This is only the
@@ -971,13 +1055,41 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         fetching = true
         Thread {
             val outcome = runCatching {
-                NeuralCache(root, { text -> neural.synthesize(text, voice) })
-                    .fill(batch.map { it.id to it.text }, voice, settings)
+                NeuralCache(root, { text ->
+                    val key = AudioCache.key(voice, settings, text)
+                    val tries = paraAttempts[key] ?: 0
+                    if (tries >= 2) {
+                        paraImpossible.add(key)
+                        NeuralSynth.Failed("gave up after two tries", false, "given-up")
+                    } else {
+                        paraAttempts[key] = tries + 1
+                        neural.synthesize(text, voice)
+                    }
+                }).fill(batch.map { it.id to it.text }, voice, settings)
             }.getOrNull()
             val blocked = outcome == null || outcome.blocked
             main.post {
                 fetching = false
-                if (blocked) { onlineFailures++; lastOnlineFailureMs = System.currentTimeMillis() } else onlineFailures = 0
+                if (blocked) {
+                    onlineFailures++
+                    lastOnlineFailureMs = System.currentTimeMillis()
+                    neuralStrikes++
+                    neuralBlockedUntil = System.currentTimeMillis() +
+                        backoffMs(outcome?.blockKind ?: "other", outcome?.retryAfterSeconds)
+                    markNeedsNetwork(
+                        when (outcome?.blockKind) {
+                            "refused" -> "refused"
+                            "rate" -> "rate"
+                            else -> "offline"
+                        }
+                    )
+                } else {
+                    onlineFailures = 0
+                    neuralStrikes = 0
+                    neuralFailReason = ""
+                    Reader.state.value = Reader.state.value.copy(
+                        voiceNeedsNetwork = false, voiceNeedsNetworkReason = "")
+                }
                 // the sentence that was waiting now has its audio, or it does not and reads another way
                 if (pendingPlay) { pendingPlay = false; playNow() }
             }

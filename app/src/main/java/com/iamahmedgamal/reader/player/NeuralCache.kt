@@ -5,8 +5,18 @@ import java.io.File
 /** What a neural render produced, in the only shape the cache cares about. */
 sealed class NeuralSynth {
     class Ok(val mp3: ByteArray) : NeuralSynth()
-    /** [blocked] means stop asking: a refused token, a rate limit or a spent quota. */
-    class Failed(val reason: String, val blocked: Boolean) : NeuralSynth()
+
+    /**
+     * [blocked] means stop asking for now. [kind] says what to do about it: "rate" backs off and tries
+     * again later, "refused" means the endpoint will not talk to this app at all for a while, anything
+     * else is a one-off. [retryAfterSeconds] is the endpoint's own answer when it gives one.
+     */
+    class Failed(
+        val reason: String,
+        val blocked: Boolean,
+        val kind: String = "other",
+        val retryAfterSeconds: Long? = null,
+    ) : NeuralSynth()
 }
 
 /**
@@ -24,9 +34,20 @@ class NeuralCache(
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
     private val gapMs: Long = 350,
 ) {
-    data class Item(val paraId: String, val key: String, val stored: Boolean, val reason: String)
+    data class Item(
+        val paraId: String,
+        val key: String,
+        val stored: Boolean,
+        val reason: String,
+        val kind: String = "",
+    )
 
-    data class Outcome(val items: List<Item>, val blocked: Boolean) {
+    data class Outcome(
+        val items: List<Item>,
+        val blocked: Boolean,
+        val blockKind: String = "",
+        val retryAfterSeconds: Long? = null,
+    ) {
         val stored: Int get() = items.count { it.stored }
         val cached: Int get() = items.count { it.reason == "cached" }
     }
@@ -35,6 +56,8 @@ class NeuralCache(
     fun fill(paras: List<Pair<String, String>>, voice: String, settings: String): Outcome {
         val items = ArrayList<Item>(paras.size)
         var blocked = false
+        var blockKind = ""
+        var retryAfter: Long? = null
         for ((index, para) in paras.withIndex()) {
             val (id, text) = para
             val key = AudioCache.key(voice, settings, text)
@@ -56,14 +79,16 @@ class NeuralCache(
                     )
                 }
                 is NeuralSynth.Failed -> {
-                    items.add(Item(id, key, false, r.reason))
+                    items.add(Item(id, key, false, r.reason, r.kind))
                     if (r.blocked) {
                         blocked = true
+                        blockKind = r.kind
+                        retryAfter = r.retryAfterSeconds
                         break
                     }
                 }
             }
         }
-        return Outcome(items, blocked)
+        return Outcome(items, blocked, blockKind, retryAfter)
     }
 }

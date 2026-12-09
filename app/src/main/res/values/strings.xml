@@ -238,6 +238,14 @@
     <string name="theme_note">The choice is saved and applies to every screen.</string>
     <string name="voice_bundled">The bundled voice, reads offline</string>
     <string name="voice_fallback_notice">The bundled voice could not start, so the phone\'s voice is reading.</string>
+    <string name="voice_needs_network_title">The natural voice needs a connection</string>
+    <string name="voice_needs_network_offline">There is no internet right now, and the natural voice needs it.</string>
+    <string name="voice_needs_network_busy">The voice service did not answer. It needs internet and will be tried again.</string>
+    <string name="voice_needs_network_paragraph">This paragraph could not be fetched. You can read it in the phone voice if you choose.</string>
+    <string name="voice_use_phone">Read with the phone voice</string>
+    <string name="voice_retry">Try again</string>
+    <string name="voice_phone_reading">The phone voice is reading now.</string>
+    <string name="voice_back_to_neural">Back to the natural voice</string>
     <string name="diacritizer_title">More accurate reading</string>
     <string name="diacritizer_line">Adds the diacritization model, %1$s, on Wi-Fi: it reads more words correctly. The app reads without it.</string>
     <string name="diacritizer_progress">Downloading %1$d%%</string>

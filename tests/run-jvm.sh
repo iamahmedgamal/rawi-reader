@@ -139,6 +139,8 @@ run VoiceFallbackCheckKt voicefallback \
   $SRC/player/VoiceFallback.kt tests/VoiceFallbackCheck.kt
 
 # The offline promise: render once, store, replay from disk with no network. Pure by construction.
+run com.iamahmedgamal.reader.player.VoiceChoiceCheckKt voicechoice \
+  "$SRC/player/VoiceChoice.kt" tests/VoiceChoiceCheck.kt
 run com.iamahmedgamal.reader.player.NeuralCacheCheckKt neuralcache \
   "$SRC/player/NeuralCache.kt" "$SRC/player/AudioCache.kt" "$SRC/player/AudioFiles.kt" tests/NeuralCacheCheck.kt
 run VowelGuessCheckKt vowels \

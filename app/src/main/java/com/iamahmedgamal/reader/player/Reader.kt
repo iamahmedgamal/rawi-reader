@@ -25,6 +25,14 @@ data class PlayState(
      * screen says so in one sentence; the phone's voices are never offered as a choice.
      */
     val voiceFallback: Boolean = false,
+    /**
+     * The neural voice could not fetch this sentence: the network is down, the endpoint refused, or the
+     * paragraph has already failed twice. The screen says so and offers the phone voice as a choice;
+     * nothing is read in a voice the person did not pick.
+     */
+    val voiceNeedsNetwork: Boolean = false,
+    /** Why the neural voice could not fetch: "offline", "refused", "rate" or "paragraph". */
+    val voiceNeedsNetworkReason: String = "",
     /** 1-based PDF page for the sentence being read; 0 when this book has no page view. */
     val page: Int = 0,
     /** Word of the current sentence being spoken, -1 when the engine gives no position. */
@@ -59,6 +67,9 @@ object Reader {
     const val ACTION_VOICE = "reader.VOICE"
     const val ACTION_STOP = "reader.STOP"
     const val ACTION_REFIX = "reader.REFIX"
+
+    /** The person asked for the good voice again, so the wait the app set for itself is dropped. */
+    const val ACTION_RETRY_VOICE = "reader.RETRY_VOICE"
 
     fun send(ctx: Context, action: String, build: Intent.() -> Unit = {}) {
         val i = Intent(ctx, ReadingService::class.java).setAction(action).apply(build)

@@ -238,6 +238,14 @@
     <string name="theme_note">الاختيار بيتحفظ، وبيتطبق على كل الشاشات.</string>
     <string name="voice_bundled">صوت راوي، يقرأ بدون إنترنت</string>
     <string name="voice_fallback_notice">تعذر تشغيل الصوت المضمن، فيقرأ الآن بصوت الهاتف.</string>
+    <string name="voice_needs_network_title">الصوت الطبيعي يحتاج إلى إنترنت</string>
+    <string name="voice_needs_network_offline">لا يوجد اتصال بالإنترنت الآن، والصوت الطبيعي يحتاج إليه.</string>
+    <string name="voice_needs_network_busy">خدمة الصوت لم تستجب. تحتاج إلى إنترنت وسيجري إعادة المحاولة.</string>
+    <string name="voice_needs_network_paragraph">تعذر تنزيل هذه الفقرة. يمكنك قراءتها بصوت الهاتف إن اخترت ذلك.</string>
+    <string name="voice_use_phone">اقرأ بصوت الهاتف</string>
+    <string name="voice_retry">حاول مرة أخرى</string>
+    <string name="voice_phone_reading">يقرأ الآن بصوت الهاتف.</string>
+    <string name="voice_back_to_neural">العودة إلى الصوت الطبيعي</string>
     <string name="diacritizer_title">قراءة أدق</string>
     <string name="diacritizer_line">يضيف نموذج التشكيل، %1$s، عبر الواي فاي: يقرأ كلمات أكثر صحة. والتطبيق يقرأ بدونه.</string>
     <string name="diacritizer_progress">جاري التنزيل %1$d%%</string>
