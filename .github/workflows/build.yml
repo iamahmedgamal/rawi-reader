@@ -5,6 +5,9 @@ name: build
 #
 # The push trigger and its '[apk]' marker are gone. What is left is a workflow file kept valid and
 # dispatchable by hand; dispatching it is still an Actions run, so the rule is: do not.
+# PREPARED, NOT DISPATCHED (2026-12-09): this file is ready for one dispatch of the 0.1.35 build at commit
+# 5f41afb, with the version pinned to 35 and Gradle at 8.10.2. It has NOT been dispatched: the standing rule
+# above is Ahmed's, and only he lifts it. Nothing here builds by itself - there is still no push trigger.
 on:
   workflow_dispatch:
 # One run per ref: a superseded run is cancelled instead of billing twice. Actions minutes are the budget.
@@ -28,9 +31,12 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.9
+          # 8.10.2 is what the box builds with: a dispatch that fails on a Gradle difference costs a run
+          gradle-version: 8.10.2
       - name: Build debug APK
-        run: gradle :app:assembleDebug -Parm64=true -Pvcode=${{ github.run_number }} --no-daemon --stacktrace
+        # vcode is pinned, not the run number: this build has to be versionCode 35 so it is the same build
+        # the box makes, and so it installs over the test builds already out there
+        run: gradle :app:assembleDebug -Parm64=true -Pvcode=35 --no-daemon --stacktrace
       # The file name is Gradle's to choose, not the workflow's: the last run built fine and the step after it
       # failed on a hard-coded app-debug.apk. Find what was built, say what it is, and copy that.
       - name: Collect the APK
@@ -53,4 +59,4 @@ jobs:
           name: Latest build
           files: reader-debug.apk
           prerelease: true
-          body: "vcode=${{ github.run_number }} sha=${{ github.sha }}"
+          body: "vcode=35 sha=${{ github.sha }}"
