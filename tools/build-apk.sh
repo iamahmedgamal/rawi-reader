@@ -33,8 +33,12 @@ if [ "$VC" -le "$used" ]; then
 fi
 echo "versionCode $VC is above the highest shipped ($used)"
 
+# --no-daemon still forks a single-use daemon when the JVM arguments on the command line differ from
+# the launcher's, and that forked process is what gets killed when the parent shell goes away. Put the
+# same arguments in the environment instead, so the whole build stays in this process.
+export GRADLE_OPTS="-Xmx1100m -Dfile.encoding=UTF-8"
 "$GRADLE" :app:assembleRelease -Parm64 -Pvcode="$VC" --no-daemon --console=plain --max-workers=1 \
-  -Dorg.gradle.jvmargs="-Xmx1100m -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process
+  -Pkotlin.compiler.execution.strategy=in-process
 
 UNSIGNED=app/build/outputs/apk/release/app-release-unsigned.apk
 OUT=/downloads/rawi-0.1.$VC.apk
