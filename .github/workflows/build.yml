@@ -55,8 +55,10 @@ jobs:
       - name: Publish rolling release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: Latest build
+          # the same release the box publishes to, not a rolling `latest`: one experiment should not
+          # move a tag in the reader's repo
+          tag_name: v0.1.35-test
+          name: 0.1.35 test build
           files: reader-debug.apk
           prerelease: true
           body: "vcode=35 sha=${{ github.sha }}"
