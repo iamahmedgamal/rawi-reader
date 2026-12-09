@@ -8,6 +8,7 @@ import com.iamahmedgamal.reader.data.Doc
 import com.iamahmedgamal.reader.data.Store
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import net.dankito.readability4j.Readability4J
 import org.jsoup.Jsoup
@@ -51,6 +52,10 @@ class Importer(private val ctx: Context, private val store: Store) {
             mime.contains("wordprocessingml") || lower.endsWith(".docx") -> fromDocx(uri, title)
             mime.startsWith("text/") || lower.endsWith(".txt") || lower.endsWith(".md") ->
                 fromText(TextDecoding.decode(open(uri).use { it.readBytes() }), title)
+            // The old Word format is not a corrupt .docx and not an unknown file: it is a format he can convert
+            // in one step, so it gets its own sentence instead of the generic "unsupported".
+            mime.contains("msword") || lower.endsWith(".doc") ->
+                throw ImportException("the old .doc format is not supported")
             else -> throw ImportException("unsupported file type ($mime)")
         }
     }
@@ -70,7 +75,15 @@ class Importer(private val ctx: Context, private val store: Store) {
         val id = java.util.UUID.randomUUID().toString().take(12)
         val copy = store.sourcePdf(id)
         open(uri).use { i -> copy.outputStream().use { o -> i.copyTo(o) } }
-        val pdf = try { PDDocument.load(copy) } catch (e: Exception) { copy.delete(); throw ImportException("cannot open this PDF") }
+        // A locked PDF is not a broken one: "it has a password" tells the reader what to do, "we could not open
+        // it" only tells him the app failed. PDFBox throws InvalidPasswordException for exactly that case.
+        val pdf = try {
+            PDDocument.load(copy)
+        } catch (e: InvalidPasswordException) {
+            copy.delete(); throw ImportException("this PDF is locked with a password")
+        } catch (e: Exception) {
+            copy.delete(); throw ImportException("cannot open this PDF")
+        }
         pdf.use { d ->
             val pages = d.numberOfPages
             val stripper = PDFTextStripper().apply { sortByPosition = true }

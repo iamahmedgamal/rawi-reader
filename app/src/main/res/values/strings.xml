@@ -18,6 +18,8 @@
     <string name="import_reason_unreadable">No readable text in that file</string>
     <string name="import_reason_empty">That file is empty</string>
     <string name="import_reason_cannot_open">Couldn\'t open that file</string>
+    <string name="import_reason_locked">That file is locked with a password</string>
+    <string name="import_reason_old_doc">That is the old .doc format, save it as .docx</string>
     <string name="import_reason_other">Something went wrong and we can\'t tell why</string>
     <string name="import_no_voice">There is no Arabic voice on this phone. Pick one from the list so the book can be read.</string>
     <string name="add_note">The file stays on your phone, and scanned books take a while to read.</string>
@@ -28,7 +30,7 @@
     <string name="chapters">Chapters</string>
     <string name="speed">Speed</string>
     <string name="sleep_timer">Sleep timer</string>
-    <string name="before_sleep">Before sleep</string>
+    <string name="before_sleep">Sleep timer</string>
     <string name="timer_end_chapter">End of chapter</string>
     <string name="timer_off">Off</string>
     <string name="minutes">%1$d min</string>
@@ -64,8 +66,8 @@
     <string name="intro_import">Import a PDF, an EPUB, a Word file or plain text. A book that already has text inside it is ready the moment it lands in the library.</string>
     <string name="intro_scan_title">Scanned books take a little longer</string>
     <string name="intro_scan">A scanned book has no text inside it, so Rawi reads its pages one by one. A big scanned book takes about half a minute before its first part can be played, and the page counter moves the whole time: page 12 of 645. Any part that is already read can be played while the rest is still being read, and the reading keeps going while you are on another screen.</string>
-    <string name="intro_voice_title">The voice</string>
-    <string name="intro_voice">The reading uses an Arabic voice. If it sounds wrong, open Voice in the reader and change it.</string>
+    <string name="intro_voice_title">The voice is built in</string>
+    <string name="intro_voice">Rawi comes with its own voice, and the reading starts right away. There is nothing to choose or set up.</string>
     <string name="intro_battery_title">Reading with the screen off</string>
     <string name="intro_battery">Allow Rawi to run without battery limits, so the reading does not stop when the screen goes dark.</string>
     <string name="intro_start">Start</string>

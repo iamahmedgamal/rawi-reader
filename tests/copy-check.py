@@ -11,7 +11,7 @@ import sys
 EN = 'app/src/main/res/values/strings.xml'
 AR = 'app/src/main/res/values-ar/strings.xml'
 HARAKAT = re.compile('[\u064B-\u0652\u0670]')
-ALLOWED_LATIN = {'PDF', 'EPUB', 'OCR', 'TXT', 'DOCX', 'MB', 'KB'}
+ALLOWED_LATIN = {'PDF', 'EPUB', 'OCR', 'TXT', 'DOCX', 'DOC', 'MB', 'KB'}
 # A licence attribution is the one kind of Arabic copy that must carry Latin words: the source list and the
 # licence have to be named exactly as their authors name them, or the credit is not a credit. It is per key,
 # not a general exemption, so any other string that starts speaking Latin still fails here.

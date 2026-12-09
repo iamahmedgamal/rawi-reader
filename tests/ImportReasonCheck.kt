@@ -24,6 +24,8 @@ fun main() {
     ck("epub with no text", ImportReason.of(Exception("no readable text in EPUB")) == ImportReason.UNREADABLE)
     ck("empty text", ImportReason.of(Exception("empty text")) == ImportReason.EMPTY)
     ck("empty document", ImportReason.of(Exception("empty document")) == ImportReason.EMPTY)
+    ck("locked pdf", ImportReason.of(Exception("this PDF is locked with a password")) == ImportReason.LOCKED)
+    ck("old doc", ImportReason.of(Exception("the old .doc format is not supported")) == ImportReason.OLD_DOC)
     ck("cannot open", ImportReason.of(Exception("cannot open this PDF")) == ImportReason.CANNOT_OPEN)
     ck("cannot open file", ImportReason.of(Exception("cannot open file")) == ImportReason.CANNOT_OPEN)
 

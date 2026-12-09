@@ -179,6 +179,8 @@ class MainActivity : ComponentActivity() {
         com.iamahmedgamal.reader.extract.ImportReason.UNREADABLE -> R.string.import_reason_unreadable
         com.iamahmedgamal.reader.extract.ImportReason.EMPTY -> R.string.import_reason_empty
         com.iamahmedgamal.reader.extract.ImportReason.CANNOT_OPEN -> R.string.import_reason_cannot_open
+        com.iamahmedgamal.reader.extract.ImportReason.LOCKED -> R.string.import_reason_locked
+        com.iamahmedgamal.reader.extract.ImportReason.OLD_DOC -> R.string.import_reason_old_doc
         else -> R.string.import_reason_other
     }
 
@@ -200,7 +202,10 @@ class MainActivity : ComponentActivity() {
                 Reader.open(this@MainActivity, doc.id, play = false)
                 screen = "reader"
                 // the import is the moment to find out there is no Arabic voice on this phone
-                if (!com.iamahmedgamal.reader.player.VoiceCheck.hasArabicVoice(this@MainActivity)) pendingVoice = true
+                // Only a build with no bundled voice has anything to ask. With the bundled voice in the APK the
+                // sheet would offer the phone's robotic voices and nothing else, which is the one menu he refused.
+                if (!com.iamahmedgamal.reader.player.VoiceCatalog.installed(this@MainActivity) &&
+                    !com.iamahmedgamal.reader.player.VoiceCheck.hasArabicVoice(this@MainActivity)) pendingVoice = true
                 store.unreadable(doc.id)?.let { (bad, total) -> if (bad > 0) unreadableMsg = resources.getQuantityString(R.plurals.import_unreadable_pages, bad, bad, total) }
             }
                 // the reader gets a reason, not the exception's own text
@@ -357,8 +362,11 @@ class MainActivity : ComponentActivity() {
                     rows = rows,
                     busy = busy,
                     onPick = {
+                        // msword is here so an old .doc shows up and gets told to convert, instead of being
+                        // invisible in the picker with no explanation
                         picker.launch(arrayOf("application/pdf", "application/epub+zip",
-                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"))
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            "application/msword", "text/plain"))
                     },
                     onLink = { dialog = "link" },
                     onText = { dialog = "text" },

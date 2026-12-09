@@ -14,7 +14,7 @@ import java.net.UnknownHostException
  * anything unrecognised to "something went wrong and we cannot tell why" rather than to raw text.
  */
 enum class ImportReason {
-    NETWORK, UNSUPPORTED, NOT_ARTICLE, UNREADABLE, EMPTY, CANNOT_OPEN, OTHER;
+    NETWORK, UNSUPPORTED, NOT_ARTICLE, UNREADABLE, EMPTY, CANNOT_OPEN, LOCKED, OLD_DOC, OTHER;
 
     companion object {
         /** The reason behind [t], from its own type first and its message second. */
@@ -38,6 +38,8 @@ enum class ImportReason {
                 m.contains("no readable article text") -> NOT_ARTICLE
                 m.contains("no readable text") -> UNREADABLE
                 m.contains("empty text") || m.contains("empty document") -> EMPTY
+                m.contains("locked with a password") -> LOCKED
+                m.contains("old .doc format") -> OLD_DOC
                 m.contains("cannot open") -> CANNOT_OPEN
                 t is IOException -> NETWORK
                 else -> OTHER

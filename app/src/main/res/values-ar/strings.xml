@@ -18,6 +18,8 @@
     <string name="import_reason_unreadable">مفيش نص مقروء في الملف</string>
     <string name="import_reason_empty">الملف فاضي</string>
     <string name="import_reason_cannot_open">مقدرناش نفتح الملف</string>
+    <string name="import_reason_locked">الملف مقفول بكلمة سر</string>
+    <string name="import_reason_old_doc">دي صيغة .doc القديمة، حولها لـ.docx</string>
     <string name="import_reason_other">حصلت مشكلة ومقدرناش نعرف سببها</string>
     <string name="import_no_voice">مفيش صوت عربي على الموبايل. اختار صوت من القائمة عشان الكتاب يتقرا.</string>
     <string name="add_note">الملف بيفضل على الموبايل، والكتب الممسوحة بتاخد وقت في التعرف على النص.</string>
@@ -28,7 +30,7 @@
     <string name="chapters">الفصول</string>
     <string name="speed">السرعة</string>
     <string name="sleep_timer">مؤقت النوم</string>
-    <string name="before_sleep">قبل النوم</string>
+    <string name="before_sleep">مؤقت النوم</string>
     <string name="timer_end_chapter">نهاية الفصل</string>
     <string name="timer_off">إيقاف</string>
     <string name="minutes">%1$d دقيقة</string>
@@ -64,8 +66,8 @@
     <string name="intro_import">استورد PDF أو EPUB أو ملف وورد أو نص عادي. الكتاب اللي جواه نص بيبقى جاهز أول ما يدخل المكتبة.</string>
     <string name="intro_scan_title">الكتب الممسوحة بتاخد شوية وقت</string>
     <string name="intro_scan">الكتاب الممسوح مفيش جواه نص، فراوي بيقرا صفحاته صفحة صفحة. الكتاب الممسوح الكبير بياخد في حدود نص دقيقة قبل ما أول جزء يبقى جاهز، وعداد الصفحات ماشي طول الوقت: صفحة ١٢ من ٦٤٥. أي جزء خلص تقدر تسمعه والباقي بيتقرا، والقراية بتكمل وانت على شاشة تانية.</string>
-    <string name="intro_voice_title">الصوت</string>
-    <string name="intro_voice">القراية بتشتغل بصوت عربي. لو الصوت مش عاجبك، افتح «الصوت» جوه القارئ وغيره.</string>
+    <string name="intro_voice_title">الصوت جاهز</string>
+    <string name="intro_voice">راوي بيجي بصوته الجاهز، والقراية بتشتغل على طول من غير ما تختار صوت ولا تظبط إعدادات.</string>
     <string name="intro_battery_title">القراية والشاشة مقفولة</string>
     <string name="intro_battery">خلي راوي يشتغل من غير حدود البطارية، عشان القراية متقفش لما الشاشة تقفل.</string>
     <string name="intro_start">يلا بينا</string>
