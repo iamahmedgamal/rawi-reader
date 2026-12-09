@@ -44,10 +44,10 @@ internal fun ReaderBar(
     pct: Int,
     onBack: () -> Unit,
     onChapters: () -> Unit,
-    /** Search inside the book. Null only in a frame that has no book to search. */
-    onSearch: (() -> Unit)? = null,
     /** Null when a bundled voice ships: then there is no list of the phone voices to open. */
     onVoice: (() -> Unit)?,
+    /** Search inside the book. Null only in a frame that has no book to search. */
+    onSearch: (() -> Unit)? = null,
     /** Where the title's cut landed, when a frame needs to report the index rather than guess it. */
     onTitleFit: ((com.iamahmedgamal.reader.ui.WordFit.Cut) -> Unit)? = null,
 ) {

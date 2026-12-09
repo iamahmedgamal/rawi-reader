@@ -874,42 +874,21 @@ class MainActivity : ComponentActivity() {
                 },
             )
         }
-        // A locked PDF asks for its password here. The field is masked, the password is not stored, and a
-        // wrong one comes back to the same field with a sentence instead of closing the dialog.
+        // A locked PDF asks for its password. The prompt is its own composable (PdfPasswordPrompt.kt) so a
+        // frame can render it: a masked field and an error line is the shape that breaks unseen.
         lockedUri?.let { u ->
             var pw by remember(u) { mutableStateOf("") }
-            AlertDialog(
-                onDismissRequest = { lockedUri = null; lockedTried = false },
-                title = { Text(stringResource(R.string.pdf_password_title)) },
-                text = {
-                    Column {
-                        Text(stringResource(R.string.pdf_password_body), style = MaterialTheme.typography.bodyMedium)
-                        OutlinedTextField(
-                            pw, { pw = it },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                        )
-                        if (lockedTried) {
-                            Text(stringResource(R.string.pdf_password_wrong),
-                                Modifier.padding(top = 8.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.error)
-                        }
-                    }
+            PdfPasswordPrompt(
+                password = pw,
+                wrong = lockedTried,
+                onPassword = { pw = it },
+                onOpen = {
+                    val given = pw
+                    lockedUri = null
+                    lockedTried = true
+                    run(uri_ = u, mime = lockedMime, password = given)
                 },
-                confirmButton = {
-                    TextButton({
-                        val given = pw
-                        lockedUri = null
-                        lockedTried = true
-                        run(uri_ = u, mime = lockedMime, password = given)
-                    }) { Text(stringResource(R.string.pdf_password_open)) }
-                },
-                dismissButton = {
-                    TextButton({ lockedUri = null; lockedTried = false }) { Text(stringResource(R.string.cancel)) }
-                },
+                onCancel = { lockedUri = null; lockedTried = false },
             )
         }
         if (timer) AlertDialog(onDismissRequest = { timer = false }, confirmButton = {},

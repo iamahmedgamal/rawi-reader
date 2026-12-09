@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.iamahmedgamal.reader.ui.LibraryView
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -382,6 +383,58 @@ class ScreenShots {
             }
         }
         compose.onRoot().captureRoboImage("build/screenshots/text-chips-320-large.png")
+    }
+
+    // The dialog's body in a card at dialog width. The dialog's own window is a second window that this
+    // renderer cannot see, so what is drawn here is the part that breaks: a masked field, and the error
+    // line under it once a password was refused.
+    @androidx.compose.runtime.Composable
+    private fun PasswordCard(password: String, wrong: Boolean) {
+        androidx.compose.material3.Surface(
+            Modifier.fillMaxWidth().padding(24.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp,
+        ) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(24.dp)) {
+                androidx.compose.material3.Text(
+                    androidx.compose.ui.res.stringResource(com.iamahmedgamal.reader.R.string.pdf_password_title),
+                    style = MaterialTheme.typography.titleLarge)
+                androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+                PdfPasswordBody(password, wrong) {}
+                androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+                ) {
+                    androidx.compose.material3.TextButton({}) {
+                        androidx.compose.material3.Text(
+                            androidx.compose.ui.res.stringResource(com.iamahmedgamal.reader.R.string.cancel))
+                    }
+                    androidx.compose.material3.TextButton({}) {
+                        androidx.compose.material3.Text(
+                            androidx.compose.ui.res.stringResource(com.iamahmedgamal.reader.R.string.pdf_password_open))
+                    }
+                }
+            }
+        }
+    }
+
+    // The password field of a locked PDF, in both states: empty, and after a password that was refused.
+    // A masked field with a message under it is the shape that breaks quietly - no room for the line, or
+    // a field so narrow the dots run past it.
+    @Test
+    @Config(qualifiers = "ar-rEG-w360dp-h780dp-xxhdpi")
+    fun pdfPasswordEmpty() {
+        compose.setContent { Frame(light) { PasswordCard("", false) } }
+        compose.onRoot().captureRoboImage("build/screenshots/pdf-password-empty.png")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rEG-w360dp-h780dp-xxhdpi")
+    fun pdfPasswordWrong() {
+        compose.setContent { Frame(light) { PasswordCard("12345678", true) } }
+        compose.onRoot().captureRoboImage("build/screenshots/pdf-password-wrong.png")
     }
 
     // the smallest phone and the largest font: a column that only works at one size is not a reading surface
