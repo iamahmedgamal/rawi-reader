@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         return com.iamahmedgamal.reader.data.Library.minutesLeft(wordsLeft, wordsHeard, listenedMs)
-            ?.let { getString(R.string.lib_time_left, it) }
+            ?.let { String.format(java.util.Locale.US, getString(R.string.lib_time_left), it) }
     }
 
     override fun attachBaseContext(newBase: android.content.Context) {
@@ -563,6 +563,7 @@ class MainActivity : ComponentActivity() {
         var textPct by remember { mutableStateOf(com.iamahmedgamal.reader.ui.TextSizePrefs.size(this@MainActivity)) }
         var leadPct by remember { mutableStateOf(com.iamahmedgamal.reader.ui.TextSizePrefs.lead(this@MainActivity)) }
         var spacing by remember { mutableStateOf(false) }
+        var search by remember { mutableStateOf(false) }
         LaunchedEffect(pendingVoice) {
             if (pendingVoice) { pendingVoice = false; voice = true; voiceNotice = true }
         }
@@ -572,6 +573,7 @@ class MainActivity : ComponentActivity() {
                 if (st.sentCount > 0) (st.sentIdx + 1) * 100 / st.sentCount else -1,
                 onBack = { screen = "library"; docs = store.list() },
                 onChapters = { chapters = true },
+                onSearch = { search = true },
                 onVoice = if (bundledVoice) null else ({ voice = true }))
         }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -820,6 +822,58 @@ class MainActivity : ComponentActivity() {
                     }) { Text(stringResource(R.string.text_more)) }
                 }
             } })
+        // Search inside the book: the whole book, not the chapter on screen, because "where does he say
+        // this" is a question about the book. A hit moves the reader to its chapter; the sentence inside
+        // the chapter is shown so the reader knows what he is being moved to.
+        if (search) {
+            val id = st.docId
+            val chapters by androidx.compose.runtime.produceState(emptyList<String>(), search, id) {
+                value = withContext(Dispatchers.IO) {
+                    id?.let { d -> store.load(d)?.chapters?.map { c -> c.text } }.orEmpty()
+                }
+            }
+            var q by remember { mutableStateOf("") }
+            val hits = remember(q, chapters) {
+                com.iamahmedgamal.reader.extract.SearchBook.find(chapters, q)
+            }
+            val enough = q.trim().length >= com.iamahmedgamal.reader.extract.SearchBook.MIN_QUERY
+            AlertDialog(
+                onDismissRequest = { search = false },
+                confirmButton = { TextButton({ search = false }) { Text(stringResource(R.string.cancel)) } },
+                title = { Text(stringResource(R.string.search_book)) },
+                text = {
+                    Column {
+                        OutlinedTextField(q, { q = it }, singleLine = true,
+                            label = { Text(stringResource(R.string.search_hint)) },
+                            modifier = Modifier.fillMaxWidth())
+                        if (enough) {
+                            Text(java.lang.String.format(java.util.Locale.US,
+                                    stringResource(R.string.search_results), hits.size),
+                                Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
+                        }
+                        if (enough && hits.isEmpty()) {
+                            Text(stringResource(R.string.search_none), Modifier.padding(top = 8.dp),
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
+                        LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                            items(hits.size) { i ->
+                                val h = hits[i]
+                                ListItem(
+                                    headlineContent = {
+                                        Text(st.chapterTitles.getOrNull(h.chapter).orEmpty(), maxLines = 1)
+                                    },
+                                    supportingContent = { Text(h.text, maxLines = 2) },
+                                    modifier = Modifier.clickable {
+                                        search = false
+                                        Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", h.chapter) }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                },
+            )
+        }
         // A locked PDF asks for its password here. The field is masked, the password is not stored, and a
         // wrong one comes back to the same field with a sentence instead of closing the dialog.
         lockedUri?.let { u ->

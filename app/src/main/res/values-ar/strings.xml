@@ -40,6 +40,10 @@
     <string name="text_larger">أ+</string>
     <string name="text_spacing">تباعد</string>
     <string name="text_spacing_hint">المسافة بين السطور. حجم الخط من أ- وأ+ تحت شريط القراءة.</string>
+    <string name="search_book">البحث في الكتاب</string>
+    <string name="search_hint">اكتب كلمة</string>
+    <string name="search_none">مفيش نتائج</string>
+    <string name="search_results">%1$d نتيجة</string>
     <string name="pdf_password_title">الملف مقفول</string>
     <string name="pdf_password_body">اكتب كلمة سر الملف عشان نفتحه. مش بنحفظها.</string>
     <string name="pdf_password_open">افتح</string>

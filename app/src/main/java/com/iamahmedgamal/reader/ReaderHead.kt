@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FirstPage
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +44,8 @@ internal fun ReaderBar(
     pct: Int,
     onBack: () -> Unit,
     onChapters: () -> Unit,
+    /** Search inside the book. Null only in a frame that has no book to search. */
+    onSearch: (() -> Unit)? = null,
     /** Null when a bundled voice ships: then there is no list of the phone voices to open. */
     onVoice: (() -> Unit)?,
     /** Where the title's cut landed, when a frame needs to report the index rather than guess it. */
@@ -74,6 +77,7 @@ internal fun ReaderBar(
         navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         actions = {
             IconButton(onChapters) { Icon(Icons.Default.List, stringResource(R.string.chapters)) }
+            if (onSearch != null) IconButton(onSearch) { Icon(Icons.Default.Search, stringResource(R.string.search_book)) }
             if (onVoice != null) IconButton(onVoice) { Icon(Icons.Default.RecordVoiceOver, stringResource(R.string.voice_title)) }
         })
 }

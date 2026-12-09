@@ -106,6 +106,11 @@ run NumberWordsCheckKt numberwords \
 run com.iamahmedgamal.reader.TextSizeCheck textsize \
   "$SRC/ui/TextSize.kt" tests/TextSizeCheck.kt
 
+# Search inside a book: the fold that makes a voweled word match a plain one, the floor under a query,
+# and the chapter and sentence a hit points at.
+run SearchBookCheckKt searchbook \
+  "$SRC/extract/SearchBook.kt" "$SRC/extract/Text.kt" "$SRC/data/Doc.kt" tests/SearchBookCheck.kt
+
 # PdfTools is the one file in the app that speaks the PDF library directly (merge, split, unlock,
 # compress), and it had a suite nobody ran: PdfToolsCheck was in the tree, in no run line, and written
 # against a jar this machine did not have. It runs now, against Apache PDFBox 2.0.27 in tests/lib, the

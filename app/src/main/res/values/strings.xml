@@ -40,6 +40,10 @@
     <string name="text_larger">A+</string>
     <string name="text_spacing">Spacing</string>
     <string name="text_spacing_hint">Space between lines. Text size is the A- and A+ buttons under the reading bar.</string>
+    <string name="search_book">Search this book</string>
+    <string name="search_hint">Type a word</string>
+    <string name="search_none">No results</string>
+    <string name="search_results">%1$d results</string>
     <string name="pdf_password_title">This file is locked</string>
     <string name="pdf_password_body">Type the password for this file to open it. It is not saved.</string>
     <string name="pdf_password_open">Open</string>
