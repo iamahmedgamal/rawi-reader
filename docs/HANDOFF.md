@@ -174,6 +174,18 @@ which is why it is written down rather than done at the end of a run.
 
 ## Open items (rewritten 2026-12-05 15:12)
 
+- **Search lands on the chapter, not the sentence** (found 2026-12-09, from the search that shipped in
+  0.1.35). `SearchBook.find` returns the chapter AND the sentence, and the list shows the sentence, but the
+  tap sends `Reader.ACTION_CHAPTER` with `idx` only - `goChapter(idx)` calls `loadChapter(idx, 0)`. A reader
+  who searches for a word lands at the top of a long chapter and has to find it by hand, which is most of
+  the work the search was supposed to do. Fix: an `intExtra("sent")` on ACTION_CHAPTER, `goChapter(idx,
+  sent)` -> `loadChapter(idx, sent)`, and the search list passes `h.sentence`. Then check on a device that
+  the sentence index the search computed is the one the service lands on (both use `Text.sentences`, but
+  the service drops guard lines).
+- **The password prompt's real window has no frame** (2026-12-09). `PdfPasswordPrompt` is split into the
+  dialog and `PdfPasswordBody`; the frames draw the body in a card because a dialog is a second window this
+  renderer cannot capture. What is unproven is the dialog's own size and shadow on a phone.
+
 - **Where reading starts.** A fresh import starts at chapter 0, sentence 0 (`Store.add` writes progress
   0:0), and the reader restores the saved position of the last document and plays it, which is why a book
   reopened mid-listen shows the middle of the book. Front matter inside the first 8 pages is dropped now, and

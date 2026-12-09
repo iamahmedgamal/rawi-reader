@@ -407,11 +407,12 @@ class ScreenShots {
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
                 ) {
+                    // the same two components the dialog uses, or the frame proves the wrong thing
                     androidx.compose.material3.TextButton({}) {
                         androidx.compose.material3.Text(
                             androidx.compose.ui.res.stringResource(com.iamahmedgamal.reader.R.string.cancel))
                     }
-                    androidx.compose.material3.TextButton({}) {
+                    androidx.compose.material3.Button({}) {
                         androidx.compose.material3.Text(
                             androidx.compose.ui.res.stringResource(com.iamahmedgamal.reader.R.string.pdf_password_open))
                     }
