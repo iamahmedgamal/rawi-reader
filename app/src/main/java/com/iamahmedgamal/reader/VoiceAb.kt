@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
  */
 object VoiceAb {
     /** The comparison screen. Off in a normal build; the flag is the only thing that turns it on. */
-    const val ENABLED = true
+    const val ENABLED = false
 }
 
 @Composable
