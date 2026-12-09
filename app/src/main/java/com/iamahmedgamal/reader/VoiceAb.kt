@@ -32,7 +32,11 @@ import androidx.compose.ui.unit.dp
  *
  * It sits behind [ENABLED] because it is a question for one person, not a screen the app offers. Both
  * clips are the app's own phonemiser and the model's own graph, rendered on a host and shipped as assets,
- * so what he hears is the same audio the listening files carry.
+ * so what he heard was the same audio the listening files carried.
+ *
+ * The question was answered, so the clips are out of the build: assets/ab is gone and this is off.
+ * Turning it on without putting the two files back leaves two buttons that play nothing - the copies
+ * are in /downloads/listen3 (1.mp3 is the shipped voice, 4.mp3 is the new one).
  */
 object VoiceAb {
     /** The comparison screen. Off in a normal build; the flag is the only thing that turns it on. */
