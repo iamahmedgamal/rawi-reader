@@ -98,6 +98,20 @@ run TinyVocaCheckKt tinyvoca \
 run ImportReasonCheckKt importreason \
   "$SRC/extract/ImportReason.kt" tests/ImportReasonCheck.kt
 
+# PdfTools is the one file in the app that speaks the PDF library directly (merge, split, unlock,
+# compress), and it had a suite nobody ran: PdfToolsCheck was in the tree, in no run line, and written
+# against a jar this machine did not have. It runs now, against Apache PDFBox 2.0.27 in tests/lib, the
+# version tom_roush's Android port mirrors. The port itself cannot run on a JVM (android.util.Log).
+PDFLIB="tests/lib/pdfbox-2.0.27.jar:tests/lib/fontbox-2.0.27.jar:tests/lib/commons-logging-1.2.jar"
+if [ -f tests/lib/pdfbox-2.0.27.jar ]; then
+  CP="$PDFLIB" run PdfToolsCheckKt pdftools \
+    "$SRC/tools/PdfTools.kt" "$SRC/tools/TextTools.kt" "$SRC/extract/NumberWords.kt" \
+    "$SRC/extract/ArabicFix.kt" "$SRC/extract/Text.kt" "$SRC/data/Doc.kt" \
+    tests/PdfJvmAliases.kt tests/PdfToolsCheck.kt
+else
+  echo "pdftools: SKIPPED, tests/lib jars missing (run tools/fetch-test-jars.sh)"
+fi
+
 run ArabicFixCheckKt arabicfix \
   "$SRC/extract/ArabicFix.kt" "$SRC/extract/Text.kt" "$SRC/data/Doc.kt" tests/ArabicFixCheck.kt
 

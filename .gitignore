@@ -13,3 +13,6 @@ app/src/main/assets/piper/*.onnx.json
 tests/fixtures/books/lamushe_gmail_20160928_2336.txt
 tests/fixtures/books/ateya_yahoo_20190603_2049.txt
 tests/fixtures/books/Taqreb_Taghleb_Raysouni_2.txt
+
+# The JVM PDF suite's jars: fetched by tools/fetch-test-jars.sh, never committed.
+tests/lib/
