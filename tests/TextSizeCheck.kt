@@ -1,0 +1,75 @@
+package com.iamahmedgamal.reader
+
+import com.iamahmedgamal.reader.ui.TextSize
+
+/**
+ * The reader's size and leading arithmetic, without a phone.
+ *
+ * The two things worth pinning: the buttons stop at the ends of the range instead of wrapping, and what
+ * is stored is already inside the range, so a preferences file written by an older build (or by hand)
+ * cannot hand a surface a size it was never measured at.
+ */
+object TextSizeCheck {
+
+    @JvmStatic
+    fun main(args: Array<String>) {
+        var bad = 0
+        fun ok(name: String, cond: Boolean) {
+            println((if (cond) "PASS " else "FAIL ") + name)
+            if (!cond) bad++
+        }
+
+        // the range itself
+        ok("size 50 clamps to 85", TextSize.size(50) == 85)
+        ok("size 100 stays 100", TextSize.size(100) == 100)
+        ok("size 300 clamps to 200", TextSize.size(300) == 200)
+        ok("leading 50 clamps to 100", TextSize.lead(50) == 100)
+        ok("leading 130 stays 130", TextSize.lead(130) == 130)
+        ok("leading 999 clamps to 160", TextSize.lead(999) == 160)
+
+        // one press is one step, and the ends hold
+        ok("size up from 100 is 115", TextSize.step(100, 1) == 115)
+        ok("size down from 100 is 85", TextSize.step(100, -1) == 85)
+        ok("size up from 185 stops at 200", TextSize.step(185, 1) == 200)
+        ok("size up from 200 stays 200", TextSize.step(200, 1) == 200)
+        ok("size down from 85 stays 85", TextSize.step(85, -1) == 85)
+        ok("size down from 115 is 100", TextSize.step(115, -1) == 100)
+
+        // leading moves in its own smaller steps
+        ok("leading up from 100 is 110",
+            TextSize.step(100, 1, TextSize.LEAD_MIN, TextSize.LEAD_MAX, TextSize.LEAD_STEP) == 110)
+        ok("leading up from 150 stops at 160",
+            TextSize.step(150, 1, TextSize.LEAD_MIN, TextSize.LEAD_MAX, TextSize.LEAD_STEP) == 160)
+        ok("leading down from 100 stays 100",
+            TextSize.step(100, -1, TextSize.LEAD_MIN, TextSize.LEAD_MAX, TextSize.LEAD_STEP) == 100)
+
+        // what a surface multiplies by
+        ok("scale of 115 is 1.15", kotlin.math.abs(TextSize.scale(115) - 1.15f) < 1e-6f)
+        ok("leading of 120 is 1.2", kotlin.math.abs(TextSize.leading(120) - 1.2f) < 1e-6f)
+        ok("scale of 999 is the largest size, not a bigger one",
+            kotlin.math.abs(TextSize.scale(999) - 2f) < 1e-6f)
+
+        // walking the whole range: every press lands in range, and the top is reachable
+        var p = TextSize.MIN
+        var steps = 0
+        var inRange = true
+        while (p < TextSize.MAX && steps < 100) {
+            p = TextSize.step(p, 1)
+            steps++
+            if (p < TextSize.MIN || p > TextSize.MAX) inRange = false
+        }
+        ok("pressing up from the smallest reaches the largest", p == TextSize.MAX)
+        ok("no press leaves the range on the way", inRange)
+        ok("the range is reachable in a handful of presses (8), got $steps", steps == 8)
+
+        // what the chip shows is what is stored: a clamped value never drifts
+        ok("size is idempotent", TextSize.size(TextSize.size(999)) == TextSize.size(999))
+        ok("leading is idempotent", TextSize.lead(TextSize.lead(999)) == TextSize.lead(999))
+
+        if (bad > 0) {
+            println("$bad FAILED")
+            kotlin.system.exitProcess(1)
+        }
+        println("ALL PASS")
+    }
+}

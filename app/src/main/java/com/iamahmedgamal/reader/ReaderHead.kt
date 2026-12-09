@@ -112,6 +112,47 @@ internal fun ReaderChips(rateLabel: String, onSpeed: () -> Unit, onSleep: () -> 
     }
 }
 
+// The text controls, on their own line under the speed and the timer: a reader changes the size while
+// reading, not in a settings screen three taps away, and the size and the leading have to be one glance
+// apart because they are the same decision made twice. The percentage between the two buttons is the size
+// itself, so a press that did nothing visible still shows it registered.
+@Composable
+internal fun TextChips(
+    sizePct: Int,
+    onSmaller: () -> Unit,
+    onLarger: () -> Unit,
+    onSpacing: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedButton(
+            onClick = onSmaller,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+        ) { Text(stringResource(R.string.text_smaller), style = MaterialTheme.typography.titleMedium) }
+        Text(
+            stringResource(R.string.pct, sizePct),
+            Modifier.padding(horizontal = 8.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(
+            onClick = onLarger,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+        ) { Text(stringResource(R.string.text_larger), style = MaterialTheme.typography.titleMedium) }
+        Spacer(Modifier.width(10.dp))
+        OutlinedButton(
+            onClick = onSpacing,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+        ) {
+            Text(stringResource(R.string.text_spacing), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 // The top of the reader: the chapter he is in, whether the book resumed where he left it, any voice
 // notice, and the way back to the first sentence. Extracted from MainActivity.ReaderScreen so a frame
 // can render it without a running service; the screen keeps the state, this keeps the layout.

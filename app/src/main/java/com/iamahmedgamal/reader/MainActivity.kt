@@ -531,6 +531,12 @@ class MainActivity : ComponentActivity() {
         // The bundled voice is the voice. When it is in the APK there is nothing to choose, so the list of the
         // phone voices is not offered at all: a menu of voices beside a bundled one is a menu with no meaning.
         val bundledVoice = remember { com.iamahmedgamal.reader.player.VoiceCatalog.installed(this@MainActivity) }
+        // The reading size and leading belong to the reader, not to the phone's system text size: he sets
+        // them while reading, and they are the same on the next book. Percentages, stored, applied by both
+        // reading surfaces - the sentence column and the paginated page.
+        var textPct by remember { mutableStateOf(com.iamahmedgamal.reader.ui.TextSizePrefs.size(this@MainActivity)) }
+        var leadPct by remember { mutableStateOf(com.iamahmedgamal.reader.ui.TextSizePrefs.lead(this@MainActivity)) }
+        var spacing by remember { mutableStateOf(false) }
         LaunchedEffect(pendingVoice) {
             if (pendingVoice) { pendingVoice = false; voice = true; voiceNotice = true }
         }
@@ -648,9 +654,15 @@ class MainActivity : ComponentActivity() {
                     // spoken marked on it. The sentence column stays for a chapter that cannot be
                     // paginated at all, because a blank page would be worse than a line of text.
                     if (chapterText.isBlank()) {
-                        SentenceColumn(chapterText, st.sentence, st.word, Modifier.weight(1f).fillMaxWidth())
+                        SentenceColumn(chapterText, st.sentence, st.word,
+                            scale = com.iamahmedgamal.reader.ui.TextSize.scale(textPct),
+                            leading = com.iamahmedgamal.reader.ui.TextSize.leading(leadPct),
+                            modifier = Modifier.weight(1f).fillMaxWidth())
                     } else {
-                        TextPageSurface(chapterText, st.sentence, st.word, Modifier.weight(1f).fillMaxWidth())
+                        TextPageSurface(chapterText, st.sentence, st.word,
+                            scale = com.iamahmedgamal.reader.ui.TextSize.scale(textPct),
+                            leading = com.iamahmedgamal.reader.ui.TextSize.leading(leadPct),
+                            modifier = Modifier.weight(1f).fillMaxWidth())
                     }
                 }
                 if (st.timerEndsAt < 0) Text(stringResource(R.string.timer_end_chapter), style = MaterialTheme.typography.labelMedium)
@@ -663,6 +675,19 @@ class MainActivity : ComponentActivity() {
                 // other end as the ghost chip the concept gives it.
                 ReaderChips(com.iamahmedgamal.reader.player.SpeedChoice.label(st.rate),
                     onSpeed = { speed = true }, onSleep = { timer = true })
+                // size and leading under it: the two things he sets while reading, one press each, no screen
+                com.iamahmedgamal.reader.TextChips(
+                    sizePct = textPct,
+                    onSmaller = {
+                        val v = com.iamahmedgamal.reader.ui.TextSize.step(textPct, -1)
+                        textPct = v; com.iamahmedgamal.reader.ui.TextSizePrefs.setSize(this@MainActivity, v)
+                    },
+                    onLarger = {
+                        val v = com.iamahmedgamal.reader.ui.TextSize.step(textPct, 1)
+                        textPct = v; com.iamahmedgamal.reader.ui.TextSizePrefs.setSize(this@MainActivity, v)
+                    },
+                    onSpacing = { spacing = true },
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ Reader.send(this@MainActivity, Reader.ACTION_PREV) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, stringResource(R.string.previous), Modifier.size(36.dp)) }
                     FilledIconButton({ Reader.send(this@MainActivity, Reader.ACTION_TOGGLE) }, Modifier.size(72.dp)) {
@@ -733,6 +758,31 @@ class MainActivity : ComponentActivity() {
                             Text(com.iamahmedgamal.reader.player.SpeedChoice.label(r), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
+                }
+            } })
+        if (spacing) AlertDialog(onDismissRequest = { spacing = false },
+            confirmButton = { TextButton({ spacing = false }) { Text(stringResource(R.string.ok)) } },
+            title = { Text(stringResource(R.string.text_spacing)) },
+            text = { Column {
+                Text(stringResource(R.string.text_spacing_hint), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton({
+                        val v = com.iamahmedgamal.reader.ui.TextSize.step(leadPct, -1,
+                            com.iamahmedgamal.reader.ui.TextSize.LEAD_MIN,
+                            com.iamahmedgamal.reader.ui.TextSize.LEAD_MAX,
+                            com.iamahmedgamal.reader.ui.TextSize.LEAD_STEP)
+                        leadPct = v; com.iamahmedgamal.reader.ui.TextSizePrefs.setLead(this@MainActivity, v)
+                    }) { Text(stringResource(R.string.text_less)) }
+                    Text(stringResource(R.string.pct, leadPct), Modifier.padding(horizontal = 14.dp),
+                        style = MaterialTheme.typography.labelLarge)
+                    TextButton({
+                        val v = com.iamahmedgamal.reader.ui.TextSize.step(leadPct, 1,
+                            com.iamahmedgamal.reader.ui.TextSize.LEAD_MIN,
+                            com.iamahmedgamal.reader.ui.TextSize.LEAD_MAX,
+                            com.iamahmedgamal.reader.ui.TextSize.LEAD_STEP)
+                        leadPct = v; com.iamahmedgamal.reader.ui.TextSizePrefs.setLead(this@MainActivity, v)
+                    }) { Text(stringResource(R.string.text_more)) }
                 }
             } })
         if (timer) AlertDialog(onDismissRequest = { timer = false }, confirmButton = {},

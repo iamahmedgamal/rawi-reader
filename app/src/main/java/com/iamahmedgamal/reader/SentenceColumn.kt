@@ -29,7 +29,16 @@ import com.iamahmedgamal.reader.ui.ReadingWindow
  * A scanned book still shows its own page: this is for text that has no page to show.
  */
 @Composable
-fun SentenceColumn(text: String, sentence: String, word: Int, modifier: Modifier = Modifier) {
+fun SentenceColumn(
+    text: String,
+    sentence: String,
+    word: Int,
+    /** The reader's text size, 1f = the size this surface was designed at (ui/TextSize). */
+    scale: Float = 1f,
+    /** The reader's leading on top of that size, 1f = the designed line. */
+    leading: Float = 1f,
+    modifier: Modifier = Modifier,
+) {
     val sentences = remember(text) { Text.sentences(text) }
     val index = remember(sentences, sentence) { ReadingWindow.indexOf(sentences, sentence) }
     val current = if (index >= 0) sentences[index] else sentence
@@ -38,9 +47,9 @@ fun SentenceColumn(text: String, sentence: String, word: Int, modifier: Modifier
 
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp)) {
         for (line in above) {
-            Text(line, fontSize = 16.sp, lineHeight = 30.sp,
+            Text(line, fontSize = 16.sp * scale, lineHeight = 30.sp * scale * leading,
                 color = scheme.onSurfaceVariant.copy(alpha = 0.55f))
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.dp * scale))
         }
         Text(
             buildAnnotatedString {
@@ -51,7 +60,7 @@ fun SentenceColumn(text: String, sentence: String, word: Int, modifier: Modifier
                     if (i < parts.lastIndex) append(' ')
                 }
             },
-            fontSize = 22.sp, lineHeight = 40.sp, color = scheme.onSurface,
+            fontSize = 22.sp * scale, lineHeight = 40.sp * scale * leading, color = scheme.onSurface,
         )
     }
 }

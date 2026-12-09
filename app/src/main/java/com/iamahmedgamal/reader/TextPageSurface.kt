@@ -28,7 +28,16 @@ import com.iamahmedgamal.reader.pager.PageLayout
  * the surface and the voice together after a resume.
  */
 @Composable
-fun TextPageSurface(text: String, sentence: String, word: Int, modifier: Modifier = Modifier) {
+fun TextPageSurface(
+    text: String,
+    sentence: String,
+    word: Int,
+    /** The reader's text size, 1f = the size this surface was designed at (ui/TextSize). */
+    scale: Float = 1f,
+    /** The reader's leading on top of that size, 1f = the designed line. */
+    leading: Float = 1f,
+    modifier: Modifier = Modifier,
+) {
     // The guard's lines become the sentence a reader sees: the page keeps its place, the voice skips it.
     val approxLine = stringResource(R.string.page_text_approximate)
     val missingLine = stringResource(R.string.page_text_missing)
@@ -60,10 +69,12 @@ fun TextPageSurface(text: String, sentence: String, word: Int, modifier: Modifie
         // the page's edges, not its text. Re-pagination is what keeps this honest: the pages are measured
         // again, and the page number is derived from the sentence (PageLayout.pageOf), so the reader comes
         // back to the same sentence - and the same word - rather than to the same page number.
-        val fontScale = density.fontScale
+        // the phone's text size and the reader's own size are one size: the page is measured at the size it
+        // is painted at, so the line breaks the reader sees are the ones the boxes were computed on
+        val fontScale = density.fontScale * scale
         val margin = with(density) { TextPageView.MARGIN_DP.dp.toPx() }
         val column = (with(density) { maxWidth.toPx() } - margin * 2).coerceAtLeast(120f)
-        val lineHeight = with(density) { TextPageView.LINE_DP.dp.toPx() } * fontScale
+        val lineHeight = with(density) { TextPageView.LINE_DP.dp.toPx() } * fontScale * leading
         val lines = (with(density) { maxHeight.toPx() } / lineHeight).toInt() - 2
         val spec = PageLayout.Spec(column, lineHeight, lines.coerceAtLeast(4), PageLayout.isRtl(shown))
         val paint = remember(density.density, fontScale) {
