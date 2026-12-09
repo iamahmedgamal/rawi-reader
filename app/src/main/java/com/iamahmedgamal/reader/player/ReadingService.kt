@@ -636,7 +636,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             // button that names it; otherwise the screen says what happened and offers that button.
             val stopped = key in paraImpossible || !neuralAllowed()
             if (stopped && !store.phoneVoiceChosen) {
-                markNeedsNetwork(if (key in paraImpossible) "paragraph" else neuralFailReason.ifBlank { "offline" })
+                markNeedsNetwork(if (key in paraImpossible) "paragraph" else neuralFailReason.ifBlank { "silent" })
                 return
             }
             if (!stopped && neuralWaitFor != sIdx) {
@@ -686,7 +686,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         // The phone's own voice is the one he rejected. It reads only because a person pressed the button
         // that says so; without that press the screen explains why nothing is being read.
         if (!store.phoneVoiceChosen) {
-            markNeedsNetwork(neuralFailReason.ifBlank { "offline" })
+            markNeedsNetwork(neuralFailReason.ifBlank { "silent" })
             return
         }
         if (plan.announce) Reader.state.value = Reader.state.value.copy(
@@ -1080,7 +1080,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                         when (outcome?.blockKind) {
                             "refused" -> "refused"
                             "rate" -> "rate"
-                            else -> "offline"
+                            else -> "silent"
                         }
                     )
                 } else {

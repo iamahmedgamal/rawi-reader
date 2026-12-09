@@ -43,6 +43,16 @@ fun main() {
     check("single pass keeps part two's head, which is the reason the window exists", single.any { it.contains(headB) })
     check("no body line was dropped", windowed.sumOf { it.lines().count { l -> l.isNotBlank() } } == pages.sumOf { p -> p.lines().count { it.isNotBlank() } - (if (pages.indexOf(p) >= 180) 2 else 1) })
 
+    // Front matter still occupies pages. The count that was dropped has to be reported, because a caller
+    // that only gets the shortened list saves the text of page 3 as page 1, and the page view then shows
+    // the cover while the voice reads a later page. That is the bug this check exists for.
+    val longPage = (body + body).joinToString("\n")
+    val withFront = listOf("", "صورة الغلاف", longPage, longPage, longPage)
+    val off = PageFlow.frontMatterOffset(withFront)
+    check("front matter offset counts the dropped pages", off == 2, "off=$off")
+    check("dropFrontMatter returns the pages after that offset", PageFlow.dropFrontMatter(withFront).size == withFront.size - off)
+    check("a book with no front matter shifts by nothing", PageFlow.frontMatterOffset(listOf(longPage, longPage)) == 0)
+
     println(if (bad == 0) "ALL PASS" else "$bad FAILED")
     if (bad > 0) kotlin.system.exitProcess(1)
 }

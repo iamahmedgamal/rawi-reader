@@ -736,7 +736,22 @@ class MainActivity : ComponentActivity() {
                 // the two voices on one sentence, behind a flag: a question for one person, not a screen
                 if (VoiceAb.ENABLED) VoiceAbButton()
                 // What reads the book: the bundled voice states itself, a build without one keeps the picker.
-                VoiceLine(bundledVoice, st.voiceName) { voice = true }
+                // the voice that is reading, named: the neural voice when it is on, otherwise whatever the
+                // phone is set to. A voice that needs a connection says so on the same line.
+                val playingVoice = when {
+                    store.neuralOn && store.neuralVoice ==
+                        com.iamahmedgamal.reader.player.EdgeTts.VOICE_SHAKIR ->
+                        stringResource(R.string.voice_neural_shakir)
+                    store.neuralOn && store.neuralVoice ==
+                        com.iamahmedgamal.reader.player.EdgeTts.VOICE_HAMED ->
+                        stringResource(R.string.voice_neural_hamed)
+                    else -> st.voiceName ?: stringResource(R.string.voice_default)
+                }
+                VoiceLine(
+                    label = if (store.neuralOn)
+                        stringResource(R.string.voice_playing_online, playingVoice)
+                    else playingVoice
+                ) { voice = true }
                 // The bundled voice could not speak: one plain sentence saying what happened. No choice is
                 // offered and there is nothing to dismiss; the phone's voices are not a menu.
                 // The voice has three states and each one says what is true: the good voice reading (nothing

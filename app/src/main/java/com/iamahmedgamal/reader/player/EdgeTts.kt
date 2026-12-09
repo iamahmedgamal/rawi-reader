@@ -110,7 +110,12 @@ class EdgeTts(
 
     private fun ssmlFrame(text: String, voice: String, ratePercent: Int): String {
         val rate = if (ratePercent == 0) "+0%" else (if (ratePercent > 0) "+" else "") + "$ratePercent%"
-        val ssml = "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"$voice\">" +
+        // xml:lang is a language tag, never the voice id. With the id there the service accepts the frame
+        // and answers nothing at all: no audio, no turn.end, no error, just the socket going quiet until
+        // the timeout. Measured against the endpoint on 2026-12-09: xml:lang="ar-EG-ShakirNeural" -> 0
+        // bytes and no turn.end; xml:lang="ar-EG" -> 23,904 bytes and a clean turn.end.
+        val lang = voice.split("-").take(2).joinToString("-").ifBlank { "ar-EG" }
+        val ssml = "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"$lang\">" +
             "<voice name=\"$voice\"><prosody rate=\"$rate\" pitch=\"+0Hz\">${escape(text)}</prosody></voice></speak>"
         return "X-RequestId:${UUID.randomUUID()}\r\n" +
             "Content-Type:application/ssml+xml\r\n" +

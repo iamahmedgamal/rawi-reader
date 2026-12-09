@@ -88,19 +88,14 @@ internal fun ReaderBar(
  * Its own composable so a frame can show both states.
  */
 @Composable
-internal fun VoiceLine(bundled: Boolean, current: String?, onPick: () -> Unit) {
-    if (bundled) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.RecordVoiceOver, contentDescription = null, Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.voice_bundled), style = MaterialTheme.typography.labelMedium)
-        }
-    } else {
-        androidx.compose.material3.TextButton(onPick) {
-            Icon(Icons.Default.RecordVoiceOver, contentDescription = null, Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(current ?: stringResource(R.string.voice_default), style = MaterialTheme.typography.labelMedium)
-        }
+internal fun VoiceLine(label: String, onPick: () -> Unit) {
+    // The line names the voice that is actually reading, and nothing else. It used to say "the bundled
+    // voice, reads offline" whenever a bundled engine was installed, which was wrong twice: it hid the
+    // name of the voice he chose, and it promised offline reading that only the cached sentences keep.
+    androidx.compose.material3.TextButton(onPick) {
+        Icon(Icons.Default.RecordVoiceOver, contentDescription = null, Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium)
     }
 }
 

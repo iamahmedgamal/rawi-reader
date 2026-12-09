@@ -236,10 +236,10 @@
     <string name="theme_dark">غامق</string>
     <string name="theme_black">أسود</string>
     <string name="theme_note">الاختيار بيتحفظ، وبيتطبق على كل الشاشات.</string>
-    <string name="voice_bundled">صوت راوي، يقرأ بدون إنترنت</string>
+    <string name="voice_playing_online">%1$s، يحتاج إنترنت</string>
     <string name="voice_fallback_notice">تعذر تشغيل الصوت المضمن، فيقرأ الآن بصوت الهاتف.</string>
     <string name="voice_needs_network_title">الصوت الطبيعي يحتاج إلى إنترنت</string>
-    <string name="voice_needs_network_offline">لا يوجد اتصال بالإنترنت الآن، والصوت الطبيعي يحتاج إليه.</string>
+    <string name="voice_needs_network_offline">الصوت الطبيعي لم يبدأ. يحتاج إلى إنترنت، والخدمة لم ترد.</string>
     <string name="voice_needs_network_busy">خدمة الصوت لم تستجب. تحتاج إلى إنترنت وسيجري إعادة المحاولة.</string>
     <string name="voice_needs_network_paragraph">تعذر تنزيل هذه الفقرة. يمكنك قراءتها بصوت الهاتف إن اخترت ذلك.</string>
     <string name="voice_use_phone">اقرأ بصوت الهاتف</string>

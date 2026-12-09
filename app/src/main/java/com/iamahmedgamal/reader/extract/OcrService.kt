@@ -90,25 +90,29 @@ class OcrService : Service() {
                             // the page's own line structure, which cleaning joins into one flow, so it
                             // runs before cleaning, and only on the first batch
                             var pages = Ocr.dropRepeatedEdges(raw, knownWords)
+                            var pageShift = 0
                             if (next == 0) {
+                                // the dropped front matter still occupies pages: its count is kept so every
+                                // page number after it stays the real one
+                                pageShift = PageFlow.frontMatterOffset(pages)
                                 pages = PageFlow.dropFrontMatter(pages)
                                 // the placeholder blocks the import created give way to the real chapters
                                 store.clearChapters(id)
                             }
                             val cleaned = pages.map { Ocr.clean(it) }
-                            cleaned.forEachIndexed { i, t -> store.savePageText(id, next + i + 1, t) }
+                            cleaned.forEachIndexed { i, t -> store.savePageText(id, next + pageShift + i + 1, t) }
                             if (cleaned.any { it.isNotBlank() }) anyText = true
                             // real chapters where the scan has headings (الفصل/الباب/الجزء), fixed blocks where it
                             // has none; every chapter keeps its first page so the page view still finds its way
                             // the guard sees one page at a time, so a page it cannot read keeps its line in the
                             // text and never reaches the voice; both import paths count it through the same call
-                            val guarded = PageText.guardPages(cleaned.map { PageText.Page(it) }, dict, next + 1)
+                            val guarded = PageText.guardPages(cleaned.map { PageText.Page(it) }, dict, next + pageShift + 1)
                             unreadable += guarded.unreadable
                             val splits = Chaptering.of(guarded.pages, Ocr.PAGES_PER_CHAPTER) { a, b ->
-                                getString(R.string.pages_range, next + a, next + b)
+                                getString(R.string.pages_range, next + pageShift + a, next + pageShift + b)
                             }
                             store.appendChapters(id, splits.map {
-                                com.iamahmedgamal.reader.data.Chapter(it.title, it.text.trim().ifBlank { "." }, it.pageStart + next)
+                                com.iamahmedgamal.reader.data.Chapter(it.title, it.text.trim().ifBlank { "." }, it.pageStart + next + pageShift)
                             })
                             lastChapter = store.load(id)?.chapters?.lastIndex ?: -1
                             next = end

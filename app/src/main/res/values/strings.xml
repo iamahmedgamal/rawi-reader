@@ -236,10 +236,10 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_black">Black</string>
     <string name="theme_note">The choice is saved and applies to every screen.</string>
-    <string name="voice_bundled">The bundled voice, reads offline</string>
+    <string name="voice_playing_online">%1$s, needs a connection</string>
     <string name="voice_fallback_notice">The bundled voice could not start, so the phone\'s voice is reading.</string>
     <string name="voice_needs_network_title">The natural voice needs a connection</string>
-    <string name="voice_needs_network_offline">There is no internet right now, and the natural voice needs it.</string>
+    <string name="voice_needs_network_offline">The natural voice did not start. It needs a connection, and the service did not answer.</string>
     <string name="voice_needs_network_busy">The voice service did not answer. It needs internet and will be tried again.</string>
     <string name="voice_needs_network_paragraph">This paragraph could not be fetched. You can read it in the phone voice if you choose.</string>
     <string name="voice_use_phone">Read with the phone voice</string>

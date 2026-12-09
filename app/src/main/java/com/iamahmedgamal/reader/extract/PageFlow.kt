@@ -193,10 +193,20 @@ object PageFlow {
      * already chapter one is untouched, and a short first chapter is never thrown away.
      */
     fun dropFrontMatter(pages: List<String>, minLetters: Int = 120): List<String> {
+        val start = frontMatterOffset(pages, minLetters)
+        return if (start == 0 || start >= pages.size) pages else pages.subList(start, pages.size)
+    }
+
+    /**
+     * How many leading pages [dropFrontMatter] would drop. The caller needs the number, not just the
+     * shortened list: dropping pages without keeping their count renumbers everything after them, so the
+     * text of page 3 was saved as page 1 and the page view showed the cover while the voice read page 3.
+     */
+    fun frontMatterOffset(pages: List<String>, minLetters: Int = 120): Int {
         var start = 0
         while (start < pages.size &&
             (pages[start].count { it.isLetter() } < minLetters || looksLikeContents(pages[start]))) start++
-        return if (start == 0 || start >= pages.size) pages else pages.subList(start, pages.size)
+        return if (start >= pages.size) 0 else start
     }
 
     private val sentenceEnd = charArrayOf('.', '!', '?', '؟', '…', '۔')
