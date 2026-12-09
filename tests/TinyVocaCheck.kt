@@ -113,6 +113,7 @@ fun main(args: Array<String>) {
     val two2 = TinyVocaPhonemes.tokensOf(two, known)
     println("FIT2: " + two2.symbols.joinToString(" "))
     println("STRESS2: " + two2.stress.joinToString(""))
+    println("STRESS2W: " + TinyVocaPhonemes.stressByWeight(two2).stress.joinToString(""))
     // the path the shipped app used before today: our old rule, written into the string as a mark
     val two2old = TinyVocaPhonemes.tokens(TinyVocaPhonemes.stressWords(ArabicG2P.phonemize(two)), known)
     println("STRESS2OLD: " + two2old.stress.joinToString(""))

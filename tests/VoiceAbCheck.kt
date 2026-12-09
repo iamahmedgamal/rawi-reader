@@ -93,7 +93,7 @@ private fun check(path: String, seconds: Double) {
 
 fun main() {
     // the durations the two renders came out at, from the host render
-    check("app/src/main/assets/ab/current.mp3", 11.43)
+    check("app/src/main/assets/ab/current.mp3", 11.31)
     check("app/src/main/assets/ab/new.mp3", 7.78)
     ck("the two clips are not the same file",
         !File("app/src/main/assets/ab/current.mp3").readBytes()

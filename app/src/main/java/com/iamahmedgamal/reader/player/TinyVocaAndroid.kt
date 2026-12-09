@@ -110,7 +110,7 @@ object TinyVoca {
      * order belongs to the model file, so an index would change the voice silently when the file does.
      * A model that does not carry this name falls back to its first voice.
      */
-    const val VOICE = "pm2"
+    const val VOICE = "7001"
 
     /** True when the model is in the APK. Cheap: no session is built to answer a menu question. */
     fun installed(context: Context): Boolean = runCatching {
