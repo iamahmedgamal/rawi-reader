@@ -64,9 +64,16 @@ jobs:
             gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace || echo TESTS_FAILED > /tmp/failed
             adb logcat -d -s READERTEST:I AndroidRuntime:E ReadingService:E > /tmp/readertest.log || true
             echo "=== READERTEST LOG ==="; cat /tmp/readertest.log
+            # the audio the app itself synthesised, and a picture of the reader screen: the two proofs
+            adb pull /sdcard/Android/data/com.iamahmedgamal.reader/files/voice-proof-shakir.mp3 /tmp/voice-proof-shakir.mp3 || true
+            adb exec-out screencap -p > /tmp/reader-screen.png || true
+            ls -l /tmp/voice-proof-shakir.mp3 /tmp/reader-screen.png || true
             test ! -f /tmp/failed
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: test-reports
-          path: app/build/reports/androidTests
+          path: |
+            app/build/reports/androidTests
+            /tmp/voice-proof-shakir.mp3
+            /tmp/reader-screen.png

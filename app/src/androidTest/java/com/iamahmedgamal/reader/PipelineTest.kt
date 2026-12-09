@@ -82,7 +82,8 @@ class PipelineTest {
                 Ocr.Engine(ctx).use { e ->
                     for (p in 0 until minOf(pages, r.pageCount)) {
                         val t0 = System.currentTimeMillis()
-                        val t = Ocr.clean(e.page(r, p))
+                        // the engine returns text and word boxes together now; the test only wants the text
+                        val t = Ocr.clean(e.pageAndWords(r, p).text)
                         ms += System.currentTimeMillis() - t0
                         sb.append(t).append("\n")
                     }
