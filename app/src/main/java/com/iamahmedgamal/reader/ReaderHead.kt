@@ -125,7 +125,10 @@ internal fun TextChips(
 ) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 2.dp),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+        // Start, not End: in this layout the primary control of the row above (the speed) sits at the
+        // start of the line, and the size controls are the same decision continued under it. End would
+        // push them to the opposite edge in Arabic and read as a separate, unrelated strip.
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         OutlinedButton(

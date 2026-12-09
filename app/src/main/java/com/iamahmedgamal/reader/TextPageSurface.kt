@@ -32,11 +32,11 @@ fun TextPageSurface(
     text: String,
     sentence: String,
     word: Int,
+    modifier: Modifier = Modifier,
     /** The reader's text size, 1f = the size this surface was designed at (ui/TextSize). */
     scale: Float = 1f,
     /** The reader's leading on top of that size, 1f = the designed line. */
     leading: Float = 1f,
-    modifier: Modifier = Modifier,
 ) {
     // The guard's lines become the sentence a reader sees: the page keeps its place, the voice skips it.
     val approxLine = stringResource(R.string.page_text_approximate)

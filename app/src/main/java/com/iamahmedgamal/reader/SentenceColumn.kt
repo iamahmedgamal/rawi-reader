@@ -33,11 +33,11 @@ fun SentenceColumn(
     text: String,
     sentence: String,
     word: Int,
+    modifier: Modifier = Modifier,
     /** The reader's text size, 1f = the size this surface was designed at (ui/TextSize). */
     scale: Float = 1f,
     /** The reader's leading on top of that size, 1f = the designed line. */
     leading: Float = 1f,
-    modifier: Modifier = Modifier,
 ) {
     val sentences = remember(text) { Text.sentences(text) }
     val index = remember(sentences, sentence) { ReadingWindow.indexOf(sentences, sentence) }

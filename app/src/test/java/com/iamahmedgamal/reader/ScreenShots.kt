@@ -317,6 +317,73 @@ class ScreenShots {
         compose.onRoot().captureRoboImage("build/screenshots/reader-chips-200.png")
     }
 
+    // The size and leading row under the chips, at the two widths that matter: the narrow phone is where a
+    // row of buttons stops fitting, and it stops fitting silently - the row does not wrap, it just runs off
+    // the edge or squeezes a label to nothing. 360 is the common Android width, 320 the smallest still sold.
+    @Test
+    @Config(qualifiers = "ar-rEG-w360dp-h780dp-xxhdpi")
+    fun textChips360() {
+        compose.setContent {
+            Frame(light) {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(20.dp)) {
+                    com.iamahmedgamal.reader.ReaderChips("١٫٠×", {}, {})
+                    com.iamahmedgamal.reader.TextChips(100, {}, {}, {})
+                    com.iamahmedgamal.reader.TextPageSurface(
+                        LONG, "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.", 4,
+                        Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
+                    )
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/text-chips-360.png")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rEG-w320dp-h640dp-xhdpi")
+    fun textChips320() {
+        compose.setContent {
+            Frame(light) {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(20.dp)) {
+                    com.iamahmedgamal.reader.ReaderChips("١٫٠×", {}, {})
+                    com.iamahmedgamal.reader.TextChips(100, {}, {}, {})
+                    com.iamahmedgamal.reader.TextPageSurface(
+                        LONG, "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.", 4,
+                        Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
+                    )
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/text-chips-320.png")
+    }
+
+    // the worst case both at once: the narrowest phone and the largest text the buttons allow (200%).
+    // If the row survives here it survives anywhere.
+    @Test
+    @Config(qualifiers = "ar-rEG-w320dp-h640dp-xhdpi")
+    fun textChips320Large() {
+        compose.setContent {
+            Frame(light) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                        density = androidx.compose.ui.platform.LocalDensity.current.density,
+                        fontScale = 2f,
+                    ),
+                ) {
+                    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(20.dp)) {
+                        com.iamahmedgamal.reader.ReaderChips("١٫٠×", {}, {})
+                        com.iamahmedgamal.reader.TextChips(200, {}, {}, {})
+                        com.iamahmedgamal.reader.TextPageSurface(
+                            LONG, "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.", 4,
+                            Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
+                            scale = 2f,
+                        )
+                    }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/text-chips-320-large.png")
+    }
+
     // the smallest phone and the largest font: a column that only works at one size is not a reading surface
     @Test
     @Config(sdk = [31], qualifiers = "ar-rEG-w320dp-h640dp-xhdpi")
