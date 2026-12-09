@@ -48,7 +48,7 @@ fun main(args: Array<String>) {
     // the real path: our phonemiser and our stress rule on Arabic text
     val sentence = "\u0635\u064E\u0628\u064E\u0631\u064E \u0627\u0644\u0631\u0651\u064E\u062C\u064F\u0644\u064F \u0641\u0650\u064A \u0627\u0644\u0628\u064E\u064A\u0652\u062A\u0650."
     val phonemes = ArabicG2P.phonemize(sentence)
-    val r = TinyVocaPhonemes.tokensOf(sentence, known)
+    val r = TinyVocaPhonemes.stressByWeight(TinyVocaPhonemes.tokensOf(sentence, known))
     println("phonemes: " + phonemes)
     println("real tokens: " + r.symbols.joinToString(" "))
     println("real stress: " + r.stress.joinToString(""))
@@ -82,17 +82,40 @@ fun main(args: Array<String>) {
     )
     ck("a symbol the model lacks is dropped, not sent as <unk>", dropped.symbols.none { it == "\"" }, dropped.symbols.joinToString(" "))
 
+    // the stress rule the model was trained on: syllable weight, not position from the end
+    fun word(vararg syms: String): TinyVocaPhonemes.Tokens = TinyVocaPhonemes.stressByWeight(
+        TinyVocaPhonemes.Tokens(
+            listOf("<bos>") + syms.toList() + listOf("<eos>"),
+            List(syms.size + 2) { 0 },
+        ),
+    )
+    fun stressedAt(t: TinyVocaPhonemes.Tokens): String =
+        t.symbols.filterIndexed { i, _ -> t.stress[i] == 1 }.joinToString(" ")
+    ck("a light one-syllable word is not stressed", word("m", "a").stress.sum() == 0, stressedAt(word("m", "a")))
+    ck("a long open one-syllable word is heavy, not superheavy, so no stress", word("m", "a\u02D0").stress.sum() == 0, stressedAt(word("m", "a\u02D0")))
+    ck("a closed one-syllable word is stressed", stressedAt(word("b", "a", "j", "t")) == "a", stressedAt(word("b", "a", "j", "t")))
+    ck("ki-taː-bu takes the long a", stressedAt(word("k", "i", "t", "a\u02D0", "b", "u")) == "a\u02D0", stressedAt(word("k", "i", "t", "a\u02D0", "b", "u")))
+    ck("mad-ra-sa-tun takes the antepenult", stressedAt(word("m", "a", "d", "r", "a", "s", "a", "t", "u", "n")) == "a", stressedAt(word("m", "a", "d", "r", "a", "s", "a", "t", "u", "n")))
+    ck("a superheavy last syllable takes it", stressedAt(word("k", "i", "t", "a\u02D0", "b")) == "a\u02D0", stressedAt(word("k", "i", "t", "a\u02D0", "b")))
+    ck("a geminate closes the syllable it doubles", stressedAt(word("d", "a", "r", "r", "a", "s", "a")) == "a", stressedAt(word("d", "a", "r", "r", "a", "s", "a")))
+
     // the whole path for the benchmark pair, written for v2.1, printed so the mapping can be spoken
     // through the model and transcribed: tests/run-jvm.sh tinyvoca | grep FIT21
     val two = "ثُمَّ جَاءَ الصَّبَاحُ كَمَا جَاءَ غَيْرُهُ. وَكَانَ يَجْلِسُ كُلَّ مَسَاءٍ عَلَى الْمَقْعَدِ نَفْسِهِ، يَنْتَظِرُ أَنْ يَمُرَّ بِهِ أَحَدٌ فَيَسْأَلُهُ عَنْ يَوْمِهِ."
-    val two21 = TinyVocaPhonemes.fit(TinyVocaPhonemes.tokensOf(two, known), v21)
+    val two21 = TinyVocaPhonemes.stressByWeight(TinyVocaPhonemes.fit(TinyVocaPhonemes.tokensOf(two, known), v21))
     ck("the v2.1 stream has no symbol outside its table", two21.symbols.all { it in v21 })
     ck("the v2.1 stream keeps a stress per word", two21.stress.sum() >= 5, "sum " + two21.stress.sum())
     println("FIT21: " + two21.symbols.joinToString(" "))
     println("STRESS21: " + two21.stress.joinToString(""))
+    println("W21: " + two21.symbols.filterIndexed { i, _ -> two21.stress[i] == 1 }.joinToString(" "))
+    val two21flat = TinyVocaPhonemes.fit(TinyVocaPhonemes.tokensOf(two, known), v21)
+    println("FLAT21: " + two21flat.stress.joinToString(""))
     val two2 = TinyVocaPhonemes.tokensOf(two, known)
     println("FIT2: " + two2.symbols.joinToString(" "))
     println("STRESS2: " + two2.stress.joinToString(""))
+    // the path the shipped app used before today: our old rule, written into the string as a mark
+    val two2old = TinyVocaPhonemes.tokens(TinyVocaPhonemes.stressWords(ArabicG2P.phonemize(two)), known)
+    println("STRESS2OLD: " + two2old.stress.joinToString(""))
 
     println(if (failed == 0) "ALL PASS" else "FAILURES: $failed")
     if (failed > 0) kotlin.system.exitProcess(1)

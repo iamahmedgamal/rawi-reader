@@ -8,8 +8,8 @@ import com.iamahmedgamal.reader.voice.ArabicStress
  *
  * Two things make this different from the piper voice it replaces. The model takes one symbol per
  * phoneme with no padding between them, and it takes a second array, `stress`, the same length, with a
- * 1 on the vowel that carries the word's stress - so the stress rule in [ArabicStress] is not only
- * heard, it is addressed.
+ * 1 on the vowel that carries the word's stress - so the stress rule is not only heard, it is
+ * addressed, and [TinyVocaPhonemes.stressByWeight] is the rule the model was trained on.
  *
  * Nothing here is Android: [Runner] is the ONNX session, supplied by the phone.
  *
@@ -46,7 +46,9 @@ class TinyVocaVoice(
     }
 
     override fun pcm(text: String): ShortArray {
-        val t = TinyVocaPhonemes.fit(TinyVocaPhonemes.tokensOf(vowelize(text), ids.keys), ids.keys)
+        val t = TinyVocaPhonemes.stressByWeight(
+            TinyVocaPhonemes.fit(TinyVocaPhonemes.tokensOf(vowelize(text), ids.keys), ids.keys)
+        )
         if (t.symbols.size < 3) return ShortArray(0)
         val tokens = LongArray(t.symbols.size) { ids[t.symbols[it]]?.toLong() ?: UNK }
         val stress = LongArray(t.stress.size) { t.stress[it].toLong() }
@@ -96,11 +98,23 @@ object TinyVocaPhonemes {
     /** a / aː after these is backed too. */
     private val BACKING = setOf("x", "ɣ", "r")
 
-    /** One sentence in, the model's token list and its stress flags out. */
+    /**
+     * One sentence in, the model's token list and its stress flags out.
+     *
+     * No stress is written into the phoneme string: the flags are set afterwards, from syllable weight,
+     * by [stressByWeight], which needs the final symbols (the geminate as the letter twice, the backed
+     * ɑ) to count a syllable's weight at all.
+     */
     fun tokensOf(text: String, known: Set<String>): Tokens =
-        tokens(stressWords(ArabicG2P.phonemize(text)), known)
+        tokens(ArabicG2P.phonemize(text), known)
 
-    /** Our phonemiser's output for [text] with a stress mark written into every word. */
+    /**
+     * Our phonemiser's output for [text] with the older rule's mark written into every word.
+     *
+     * The voice no longer reads this: the mark perturbs the phoneme stream the model sees, and the
+     * position it picks is not the one the model was trained to expect. Kept because
+     * `tests/StressCheck.kt` still replays the fit that produced it.
+     */
     fun stressWords(phonemes: String): String =
         phonemes.split(' ').joinToString(" ") { w ->
             if (w.isEmpty()) w else ArabicStress.apply(w)
@@ -238,6 +252,69 @@ object TinyVocaPhonemes {
      * The model's own front end writes ɑ in exactly those places and plain a everywhere else, and it was
      * trained on that split, so the same rule is applied here to the stream our phonemiser produces.
      */
+    /** Everything in the model's table that is not a phone. */
+    private val STRUCT = setOf(
+        "<pad>", "<bos>", "<eos>", "<sp>", "<unk>", ",", ".", "?", "!", ";", ":", "…",
+        "\"", "'", "(", ")", "—",
+    )
+
+    /** The vowels the model writes, short and long. A diphthong is a then j or w, so a is the nucleus. */
+    private val NUCLEI = setOf("a", "i", "u", "a\u02D0", "i\u02D0", "u\u02D0", "ɑ", "ɑ\u02D0")
+
+    /**
+     * The stress the model was trained to expect: one flag on the vowel of the heaviest syllable.
+     *
+     * This is the rule in the v2.1 front end (`tiny_voca.text.stress_levels`), ported. Per syllable the
+     * weight is 0 light, 1 heavy, 2 or more superheavy: +1 when the vowel is long, plus one slot for
+     * every consonant in the coda (2 when that consonant is itself long, which in v2.1 is a geminate
+     * written twice). The coda of a syllable that is not the last stops one consonant short, because
+     * that consonant opens the next syllable. Then: a superheavy last syllable takes the stress; else a
+     * heavy penult, or a word of two syllables, takes the penult; else the antepenult. A one-syllable
+     * word takes none unless it is superheavy, which is why the particles stay flat.
+     *
+     * The front end also forbids the stress from landing on the first syllable of a spoken definite
+     * article. That needs to know the word is an article, which the token stream does not carry, and
+     * the case is rare enough that it is left out here and measured instead of guessed.
+     */
+    fun stressByWeight(t: Tokens): Tokens {
+        val out = t.stress.toMutableList()
+        for (i in out.indices) out[i] = 0
+        var i = 0
+        while (i < t.symbols.size) {
+            if (t.symbols[i] in STRUCT) { i++; continue }
+            var end = i
+            while (end < t.symbols.size && t.symbols[end] !in STRUCT) end++
+            stressWord(t.symbols, out, i, end)
+            i = end
+        }
+        return Tokens(t.symbols, out)
+    }
+
+    /** Set the flag for one word, the symbols in `[from, to)`. */
+    private fun stressWord(symbols: List<String>, out: MutableList<Int>, from: Int, to: Int) {
+        val nuclei = ArrayList<Int>(4)
+        for (k in from until to) if (symbols[k] in NUCLEI) nuclei.add(k)
+        if (nuclei.isEmpty()) return
+        val weights = IntArray(nuclei.size)
+        for (k in nuclei.indices) {
+            val at = nuclei[k]
+            val end = if (k + 1 < nuclei.size) nuclei[k + 1] else to
+            var slots = 0
+            for (j in at + 1 until end) slots += if (symbols[j].endsWith("\u02D0")) 2 else 1
+            val coda = if (k + 1 < nuclei.size) slots - 1 else slots
+            val long = if (symbols[at].endsWith("\u02D0")) 1 else 0
+            weights[k] = long + maxOf(coda, 0)
+        }
+        val last = nuclei.size - 1
+        val chosen = when {
+            weights[last] >= 2 -> last
+            last == 0 -> return
+            weights[last - 1] >= 1 || last == 1 -> last - 1
+            else -> last - 2
+        }
+        out[nuclei[chosen]] = 1
+    }
+
     private fun back(list: MutableList<String>) {
         for (k in list.indices) {
             val s = list[k]
