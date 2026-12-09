@@ -42,6 +42,13 @@ fun main() {
     ck("the sentence index is the sentence's, not the chapter's", hits.first().sentence == 1,
         "sentence=${hits.first().sentence}")
 
+    // the index the service will land on: it builds its sentences with the same Text.sentences, so the
+    // number a hit carries is the number loadChapter expects
+    val chapter = "أول جملة. ثاني جملة فيها مدينة. ثالث جملة."
+    val one = SearchBook.find(listOf(chapter), "مدينة").single()
+    ck("the sentence index is the position in Text.sentences",
+        com.iamahmedgamal.reader.extract.Text.sentences(chapter)[one.sentence].contains("مدينة"))
+
     // the limit is a limit
     val many = listOf((1..200).joinToString(" ") { "مدينة $it." })
     ck("the limit is respected", SearchBook.find(many, "مدينة", limit = 5).size == 5)

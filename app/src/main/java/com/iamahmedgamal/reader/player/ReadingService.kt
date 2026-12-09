@@ -280,7 +280,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             Reader.ACTION_TOGGLE -> if (playing) pauseNow() else playNow()
             Reader.ACTION_NEXT -> nextSentenceBlock()
             Reader.ACTION_PREV -> prevSentenceBlock()
-            Reader.ACTION_CHAPTER -> goChapter(intent.getIntExtra("idx", 0))
+            // the chapter, and optionally the sentence inside it: a search hit knows both, and landing at
+            // the top of a long chapter is most of the work the search was supposed to save
+            Reader.ACTION_CHAPTER -> goChapter(
+                intent.getIntExtra("idx", 0),
+                intent.getIntExtra("sent", 0),
+            )
             Reader.ACTION_RATE -> setRate(intent.getFloatExtra("rate", 1f))
             Reader.ACTION_TIMER -> setTimer(intent.getIntExtra("min", 0))
             Reader.ACTION_VOICE -> applyVoice()
@@ -362,12 +367,14 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         save(); publish()
     }
 
-    private fun goChapter(idx: Int) {
+    private fun goChapter(idx: Int, sentence: Int = 0) {
         val d = doc ?: return
         if (idx !in d.chapters.indices) return
         val was = playing
         interrupt()
-        loadChapter(idx, 0)
+        // loadChapter clamps the sentence to the chapter it actually loaded (Reload.sentenceAfterOcr), so a
+        // stale index from a book whose OCR landed since the search ran cannot land past the end
+        loadChapter(idx, sentence.coerceAtLeast(0))
         if (was) speakCurrent()
     }
 

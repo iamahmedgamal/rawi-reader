@@ -865,7 +865,12 @@ class MainActivity : ComponentActivity() {
                                     supportingContent = { Text(h.text, maxLines = 2) },
                                     modifier = Modifier.clickable {
                                         search = false
-                                        Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", h.chapter) }
+                                        // the sentence too: the hit knows where in the chapter the word is,
+                                        // and the service clamps it if the chapter changed under us
+                                        Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) {
+                                            putExtra("idx", h.chapter)
+                                            putExtra("sent", h.sentence)
+                                        }
                                     },
                                 )
                             }
