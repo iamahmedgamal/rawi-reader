@@ -584,6 +584,17 @@ class MainActivity : ComponentActivity() {
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(R.string.notif_blocked), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                 }
+                // A build with no bundled voice says so and points at the build that has it. Nothing
+                // reads in a voice that was rejected, and nothing pretends the reading is fine.
+                if (!bundledVoice) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(R.string.voice_unavailable), color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center)
+                    TextButton({
+                        startActivity(Intent(Intent.ACTION_VIEW,
+                            Uri.parse(com.iamahmedgamal.reader.data.Updater.MANIFEST.substringBefore("/releases/"))))
+                    }) { Text(stringResource(R.string.voice_unavailable_action)) }
+                }
                 if (st.voiceMissing) {
                     Spacer(Modifier.height(12.dp))
                     Text(

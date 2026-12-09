@@ -85,62 +85,19 @@ class OrtRunner(context: Context, assetPath: String, private val threads: Int = 
  * (the system voice in a test build), which is exactly the behaviour before this existed.
  */
 object VoiceCatalog {
-    /** The piper voice, fetched by tools/fetch-model.sh and never committed: 63 MB of weights. */
-    const val DIR = "piper"
-    const val MODEL = "ar_JO-clartts-medium.onnx"
-    const val CONFIG = "ar_JO-clartts-medium.onnx.json"
-
     /**
      * Is a bundled voice in this APK at all? A cheap asset check, not an engine: the reading screen asks
-     * this to decide whether a list of the phone's voices belongs on the screen, and building an ONNX
-     * session to answer a question about a menu would cost more than the menu.
+     * this to decide whether a list of the phone's voices belongs on the screen.
+     *
+     * The piper voice that used to answer here is gone. It was 63 MB of a voice Ahmed rejected on his
+     * ear, kept as the fallback for a build without the model, and a fallback that reads in a rejected
+     * voice is worse than a screen that says there is no voice: it makes the app sound wrong and gives
+     * nobody anything to act on.
      */
-    fun installed(context: Context): Boolean =
-        TinyVoca.installed(context) || runCatching {
-            context.assets.list(DIR)?.any { it == MODEL } == true
-        }.getOrDefault(false)
+    fun installed(context: Context): Boolean = TinyVoca.installed(context)
 
-    /**
-     * The voice that reads: the tiny-voca model when it is in the APK, the piper voice otherwise. One
-     * place decides, so the reading path asks the same question of either engine and never learns which
-     * one answered.
-     */
-    fun engine(context: Context): PiperEngine? = TinyVoca.engine(context) ?: runCatching {
-        val cfg = JSONObject(
-            context.assets.open("$DIR/$CONFIG").bufferedReader().use { it.readText() }
-        )
-        val map = HashMap<String, Int>()
-        val ids = cfg.getJSONObject("phoneme_id_map")
-        for (k in ids.keys()) map[k] = ids.getJSONArray(k).getInt(0)
-        val audio = cfg.optJSONObject("audio")
-        val inf = cfg.optJSONObject("inference")
-        // The word list loads on the first render, never on the main thread: a book carries no
-        // harakat, and without them the phonemiser emits a consonant skeleton the voice cannot say.
-        val lexicon = java.util.concurrent.atomic.AtomicReference<com.iamahmedgamal.reader.voice.ArabicLexicon?>(null)
-        val catt = CattHolder()
-        val voice = PiperVoice(
-            idMap = map,
-            sampleRate = audio?.optInt("sample_rate") ?: 22050,
-            noiseScale = (inf?.optDouble("noise_scale", 0.5) ?: 0.5).toFloat(),
-            lengthScale = (inf?.optDouble("length_scale", 1.0) ?: 1.0).toFloat(),
-            noiseW = (inf?.optDouble("noise_w", 0.333) ?: 0.333).toFloat(),
-            runner = OrtRunner(context, "$DIR/$MODEL"),
-            vowelize = { text ->
-                val rules = {
-                    val lex = lexicon.get()
-                        ?: com.iamahmedgamal.reader.voice.ArabicLexicon.load(context).also { lexicon.set(it) }
-                    com.iamahmedgamal.reader.voice.ArabicVowelGuess.guess(text, lex::lookup)
-                }
-                // The optional harakat model, if it was installed. It is tried once per process, so a
-                // download that finishes while the app is open is picked up on the next launch rather
-                // than in the middle of a sentence, and a model that fails to load costs one attempt
-                // and then never again: the rules keep reading either way.
-                val model = catt.get(context)
-                if (model == null) rules() else runCatching { model.diacritize(text) }.getOrElse { rules() }
-            },
-        )
-        PiperEngine(voice, "clartts")
-    }.getOrNull()
+    /** The voice that reads, or null when this build carries none. One place decides. */
+    fun engine(context: Context): PiperEngine? = TinyVoca.engine(context)
 }
 
 /**
