@@ -46,6 +46,7 @@
     <string name="search_results">%1$d results</string>
     <string name="pdf_password_title">This file is locked</string>
     <string name="pdf_password_body">Type the password for this file to open it. It is not saved.</string>
+    <string name="pdf_password_label">Password</string>
     <string name="pdf_password_open">Open</string>
     <string name="pdf_password_wrong">That password is not right. Try again.</string>
     <string name="text_cap_note">This is the largest text this screen can show. Lower the text size of the phone for less.</string>

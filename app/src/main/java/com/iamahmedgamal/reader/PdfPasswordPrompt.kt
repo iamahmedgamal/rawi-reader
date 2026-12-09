@@ -38,7 +38,13 @@ internal fun PdfPasswordPrompt(
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.pdf_password_title)) },
         text = { PdfPasswordBody(password, wrong, onPassword) },
-        confirmButton = { TextButton(onOpen) { Text(stringResource(R.string.pdf_password_open)) } },
+        // the way in is the primary action and looks like one; cancel is a word, not a second button of
+        // equal weight, because two equal buttons in a dialog make the reader stop and read both
+        confirmButton = {
+            androidx.compose.material3.Button(onClick = onOpen) {
+                Text(stringResource(R.string.pdf_password_open))
+            }
+        },
         dismissButton = { TextButton(onCancel) { Text(stringResource(R.string.cancel)) } },
     )
 }
@@ -55,9 +61,12 @@ internal fun PdfPasswordBody(
 ) {
     Column {
                 Text(stringResource(R.string.pdf_password_body), style = MaterialTheme.typography.bodyMedium)
+                // one line, and labelled as one: an unlabelled box that tall reads as "type a paragraph",
+                // which is the wrong thing to ask for a password
                 OutlinedTextField(
                     password, onPassword,
                     singleLine = true,
+                    label = { Text(stringResource(R.string.pdf_password_label)) },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
