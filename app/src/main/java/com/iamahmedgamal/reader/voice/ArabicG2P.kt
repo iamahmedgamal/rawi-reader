@@ -263,6 +263,19 @@ object ArabicG2P {
         return sb.toString()
     }
 
+    /** True when [w] is the bare definite article: a silent alef then a lam, and nothing in front. */
+    private fun isBareArticle(w: String): Boolean {
+        val u = unitsOf(w)
+        return u.size > 2 && u[0].letter == '\u0627' && u[0].noMarks && u[1].letter == '\u0644'
+    }
+
+    /** Drop the length mark of [sb]'s final long vowel, so a following wasl-initial word can carry it. */
+    private fun shortenLast(sb: StringBuilder) {
+        var end = sb.length
+        while (end > 0 && sb[end - 1] == '.') end--
+        if (end >= 2 && sb[end - 1] == '\u02D0' && sb[end - 2] in "aiu") sb.deleteCharAt(end - 1)
+    }
+
     /** Text to IPA. Words separated by a space, punctuation kept. */
     fun phonemize(text: String): String {
         val n = normalise(text)
@@ -270,10 +283,17 @@ object ArabicG2P {
         val word = StringBuilder()
         fun flush(pauseAfter: Boolean) {
             if (word.isNotEmpty()) {
-                val w = wordFull(word.toString(), pauseAfter)
+                val raw = word.toString()
+                val w = wordFull(raw, pauseAfter)
                 if (w.isNotEmpty()) {
+                    // hamzat al-wasl: a bare article in the middle of a sentence has no vowel of its
+                    // own. Its silent alef is not spoken and it leans on the word before it, whose long
+                    // final vowel shortens to carry it: عَلَى الْمَقْعَدِ is ʕala l-maqʕadi, one breath
+                    // group, not ʕalaː ʔal-maqʕadi. The model was trained on the joined form.
+                    val wasl = !pauseAfter && isBareArticle(raw) && out.isNotEmpty() && !out.endsWith(" ")
+                    if (wasl) shortenLast(out)
                     if (out.isNotEmpty() && !out.endsWith(" ")) out.append(' ')
-                    out.append(w)
+                    out.append(if (wasl) w.removePrefix("a") else w)
                 }
                 word.setLength(0)
             }
