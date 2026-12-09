@@ -230,12 +230,12 @@ object ArabicG2P {
             if ((L == '\u0648' || L == '\u064A') && (cur.noMarks || cur.hasSukun)) {
                 val prevVowel = if (i > 0) u[i - 1].shortVowel() else ""
                 if (cur.hasSukun && prevVowel == "a") {
-                    sb.append(if (L == '\u0648') "u" else "i"); i++; continue
+                    sb.append(if (L == '\u0648') "w" else "j"); i++; continue
                 }
                 if (prevVowel == "u" && L == '\u0648') { sb.append("\u02D0"); i++; continue }
                 if (prevVowel == "i" && L == '\u064A') { sb.append("\u02D0"); i++; continue }
                 if (prevVowel == "a") {
-                    sb.append(if (L == '\u0648') "u" else "i"); i++; continue
+                    sb.append(if (L == '\u0648') "w" else "j"); i++; continue
                 }
                 sb.append(if (L == '\u0648') "w" else "j"); i++; continue
             }

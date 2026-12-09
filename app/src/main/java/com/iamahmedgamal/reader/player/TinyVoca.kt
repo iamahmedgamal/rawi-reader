@@ -111,6 +111,9 @@ object TinyVocaPhonemes {
         // pharyngealised symbols, so they are the same sound under a different name
         val phonemes = raw.replace("s\u032A", "s\u02E4").replace("t\u032A", "t\u02E4")
             .replace("d\u032A", "d\u02E4").replace("ð\u032A", "ð\u02E4")
+            // the stress rule writes its mark after the first half of a geminate, which lands between
+            // a long consonant and its length mark ("sˈː"); the mark belongs before the vowel
+            .replace("\u02C8\u02D0", "\u02D0\u02C8")
         val out = ArrayList<String>(phonemes.length + 4)
         val stress = ArrayList<Int>(phonemes.length + 4)
         fun emit(sym: String, stressed: Boolean = false) {
@@ -145,7 +148,17 @@ object TinyVocaPhonemes {
                     i++
                 }
                 // our phonemiser writes these as one sound already (dʒ, sˤ, dˤ, tˤ, ðˤ)
-                PAIRS.any { it[0] == c && it[1] == next } -> { emit("$c$next"); i += 2 }
+                PAIRS.any { it[0] == c && it[1] == next } -> {
+                    val pair = "$c$next"
+                    if (i + 2 < phonemes.length && phonemes[i + 2] == '\u02D0') {
+                        val long = "$pair\u02D0"
+                        if (long in known) emit(long) else { emit(pair); emit(pair) }
+                        i += 3
+                    } else {
+                        emit(pair)
+                        i += 2
+                    }
+                }
                 c in VOWELS -> {
                     val long = next == '\u02D0'
                     val sym = if (long) "$c\u02D0" else "$c"

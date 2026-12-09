@@ -89,6 +89,10 @@ fun main(args: Array<String>) {
     ck("the v2.1 stream has no symbol outside its table", two21.symbols.all { it in v21 })
     ck("the v2.1 stream keeps a stress per word", two21.stress.sum() >= 5, "sum " + two21.stress.sum())
     println("FIT21: " + two21.symbols.joinToString(" "))
+    println("STRESS21: " + two21.stress.joinToString(""))
+    val two2 = TinyVocaPhonemes.tokensOf(two, known)
+    println("FIT2: " + two2.symbols.joinToString(" "))
+    println("STRESS2: " + two2.stress.joinToString(""))
 
     println(if (failed == 0) "ALL PASS" else "FAILURES: $failed")
     if (failed > 0) kotlin.system.exitProcess(1)
