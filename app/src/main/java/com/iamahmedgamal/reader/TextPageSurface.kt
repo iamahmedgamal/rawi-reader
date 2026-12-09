@@ -71,7 +71,9 @@ fun TextPageSurface(
         // back to the same sentence - and the same word - rather than to the same page number.
         // the phone's text size and the reader's own size are one size: the page is measured at the size it
         // is painted at, so the line breaks the reader sees are the ones the boxes were computed on
-        val fontScale = density.fontScale * scale
+        // the cap is on the product of the two settings: see ui/TextSize.CAP
+        val fontScale = (density.fontScale * scale)
+            .coerceAtMost(com.iamahmedgamal.reader.ui.TextSize.CAP / 100f)
         val margin = with(density) { TextPageView.MARGIN_DP.dp.toPx() }
         val column = (with(density) { maxWidth.toPx() } - margin * 2).coerceAtLeast(120f)
         val lineHeight = with(density) { TextPageView.LINE_DP.dp.toPx() } * fontScale * leading

@@ -114,44 +114,64 @@ internal fun ReaderChips(rateLabel: String, onSpeed: () -> Unit, onSleep: () -> 
 
 // The text controls, on their own line under the speed and the timer: a reader changes the size while
 // reading, not in a settings screen three taps away, and the size and the leading have to be one glance
-// apart because they are the same decision made twice. The percentage between the two buttons is the size
-// itself, so a press that did nothing visible still shows it registered.
+// apart because they are the same decision made twice.
+//
+// The number between the buttons is the size the page is actually drawn at, not the one this row set: the
+// phone's own text size multiplies it, and there is a ceiling on the product (ui/TextSize.CAP). A row that
+// says 200% over a page drawn at 250% is a lie the reader has no way to check, and when the ceiling is what
+// is holding it there the row says so and the increase button is off - a button that does nothing visible
+// is worse than a button that is visibly spent.
 @Composable
 internal fun TextChips(
-    sizePct: Int,
+    effPct: Int,
+    capped: Boolean,
     onSmaller: () -> Unit,
     onLarger: () -> Unit,
     onSpacing: () -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp),
-        // Start, not End: in this layout the primary control of the row above (the speed) sits at the
-        // start of the line, and the size controls are the same decision continued under it. End would
-        // push them to the opposite edge in Arabic and read as a separate, unrelated strip.
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        OutlinedButton(
-            onClick = onSmaller,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-        ) { Text(stringResource(R.string.text_smaller), style = MaterialTheme.typography.titleMedium) }
-        Text(
-            stringResource(R.string.pct, sizePct),
-            Modifier.padding(horizontal = 8.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        OutlinedButton(
-            onClick = onLarger,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-        ) { Text(stringResource(R.string.text_larger), style = MaterialTheme.typography.titleMedium) }
-        Spacer(Modifier.width(10.dp))
-        OutlinedButton(
-            onClick = onSpacing,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            // Start, not End: the speed chip of the row above sits at the start of the line, and the size
+            // is the same decision continued under it. End would push it to the opposite edge in Arabic.
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.text_spacing), style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(
+                onClick = onSmaller,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+            ) { Text(stringResource(R.string.text_smaller), style = MaterialTheme.typography.titleMedium) }
+            // Latin digits, like the rest of the app's numbers: the percent sign is the Arabic one, the
+            // digits are not, and a single row of mixed digits reads as two different numbers
+            Text(
+                java.lang.String.format(java.util.Locale.US, stringResource(R.string.pct), effPct),
+                Modifier.padding(horizontal = 8.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = onLarger,
+                enabled = !capped,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+            ) { Text(stringResource(R.string.text_larger), style = MaterialTheme.typography.titleMedium) }
+            Spacer(Modifier.width(10.dp))
+            // the short label on purpose: «تباعد الأسطر» wraps to two lines on a narrow phone as soon as
+            // the text is large, and a chip that grows taller than its neighbours breaks the row
+            OutlinedButton(
+                onClick = onSpacing,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+            ) {
+                Text(stringResource(R.string.text_spacing), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (capped) {
+            Text(
+                stringResource(R.string.text_cap_note),
+                Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

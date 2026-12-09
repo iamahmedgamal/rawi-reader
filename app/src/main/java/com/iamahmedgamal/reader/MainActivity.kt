@@ -676,8 +676,13 @@ class MainActivity : ComponentActivity() {
                 ReaderChips(com.iamahmedgamal.reader.player.SpeedChoice.label(st.rate),
                     onSpeed = { speed = true }, onSleep = { timer = true })
                 // size and leading under it: the two things he sets while reading, one press each, no screen
+                // what the page is actually drawn at: the reader's size times the phone's text size,
+                // held at the ceiling. The row shows that number, and says so when the ceiling is why
+                val sysScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                val effPct = com.iamahmedgamal.reader.ui.TextSize.effective(textPct, sysScale)
                 com.iamahmedgamal.reader.TextChips(
-                    sizePct = textPct,
+                    effPct = effPct,
+                    capped = com.iamahmedgamal.reader.ui.TextSize.capped(textPct, sysScale),
                     onSmaller = {
                         val v = com.iamahmedgamal.reader.ui.TextSize.step(textPct, -1)
                         textPct = v; com.iamahmedgamal.reader.ui.TextSizePrefs.setSize(this@MainActivity, v)

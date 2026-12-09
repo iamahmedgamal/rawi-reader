@@ -62,6 +62,17 @@ object TextSizeCheck {
         ok("no press leaves the range on the way", inRange)
         ok("the range is reachable in a handful of presses (8), got $steps", steps == 8)
 
+        // the ceiling on the product of the two settings, which is what the chip must show
+        ok("system 100% and reader 100% draws 100%", TextSize.effective(100, 1f) == 100)
+        ok("system 150% and reader 100% draws 150%", TextSize.effective(100, 1.5f) == 150)
+        ok("system 200% and reader 200% is held at 250%", TextSize.effective(200, 2f) == 250)
+        ok("system 200% and reader 200% reports itself capped", TextSize.capped(200, 2f))
+        ok("system 100% and reader 200% is not capped", !TextSize.capped(200, 1f))
+        ok("the drawn multiplier is the capped one",
+            kotlin.math.abs(TextSize.cappedScale(200, 2f) - 2.5f) < 1e-6f)
+        ok("a reader who never touched the buttons still gets their system size",
+            TextSize.effective(100, 1.3f) == 130)
+
         // what the chip shows is what is stored: a clamped value never drifts
         ok("size is idempotent", TextSize.size(TextSize.size(999)) == TextSize.size(999))
         ok("leading is idempotent", TextSize.lead(TextSize.lead(999)) == TextSize.lead(999))

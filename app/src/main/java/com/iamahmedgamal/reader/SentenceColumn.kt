@@ -44,12 +44,16 @@ fun SentenceColumn(
     val current = if (index >= 0) sentences[index] else sentence
     val above = remember(sentences, index) { ReadingWindow.previous(sentences, index) }
     val scheme = MaterialTheme.colorScheme
+    // sp already carries the phone's text size, so the cap has to be applied to the product and then
+    // divided back out: a size set here is never the only thing deciding how large the words are drawn
+    val sys = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val s = (scale * sys).coerceAtMost(com.iamahmedgamal.reader.ui.TextSize.CAP / 100f) / sys
 
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp)) {
         for (line in above) {
-            Text(line, fontSize = 16.sp * scale, lineHeight = 30.sp * scale * leading,
+            Text(line, fontSize = 16.sp * s, lineHeight = 30.sp * s * leading,
                 color = scheme.onSurfaceVariant.copy(alpha = 0.55f))
-            Spacer(Modifier.height(14.dp * scale))
+            Spacer(Modifier.height(14.dp * s))
         }
         Text(
             buildAnnotatedString {
@@ -60,7 +64,7 @@ fun SentenceColumn(
                     if (i < parts.lastIndex) append(' ')
                 }
             },
-            fontSize = 22.sp * scale, lineHeight = 40.sp * scale * leading, color = scheme.onSurface,
+            fontSize = 22.sp * s, lineHeight = 40.sp * s * leading, color = scheme.onSurface,
         )
     }
 }
