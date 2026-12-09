@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.iamahmedgamal.reader.data.Store
 import com.iamahmedgamal.reader.ui.VoicePickerBody
 import com.iamahmedgamal.reader.ui.VoiceRow
@@ -74,7 +75,28 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
     // around it, and the only thing it decides is which voice a row stands for
     // built in composition, not in remember: the labels come from stringResource, which is a composable
     // call and has no business inside a remember calculation
-    val rows = shown.map { v ->
+    // The two voices the app itself reads with come first: they are the product, and a list of the
+    // phone's engine voices underneath is the fallback for a phone that has no connection at all.
+    val neuralChosen = store.neuralOn
+    val neuralRows = listOf(
+        VoiceRow(
+            name = com.iamahmedgamal.reader.player.EdgeTts.VOICE_SHAKIR,
+            label = stringResource(R.string.voice_neural_shakir),
+            detail = stringResource(R.string.voice_neural_detail),
+            foreign = false,
+            fav = false,
+            chosen = neuralChosen && store.neuralVoice == com.iamahmedgamal.reader.player.EdgeTts.VOICE_SHAKIR,
+        ),
+        VoiceRow(
+            name = com.iamahmedgamal.reader.player.EdgeTts.VOICE_HAMED,
+            label = stringResource(R.string.voice_neural_hamed),
+            detail = stringResource(R.string.voice_neural_detail),
+            foreign = false,
+            fav = false,
+            chosen = neuralChosen && store.neuralVoice == com.iamahmedgamal.reader.player.EdgeTts.VOICE_HAMED,
+        ),
+    )
+    val rows = neuralRows + shown.map { v ->
         VoiceRow(
             name = v.name,
             label = readableLabel(v.locale.toLanguageTag(), v.locale.displayName),
@@ -88,7 +110,7 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
             // not hidden, because this is the one screen that tells a phone what it actually has
             readsBook = v.locale.language.equals(com.iamahmedgamal.reader.ui.LocaleChoice.AR, true),
             fav = v.name in favs,
-            chosen = chosen == v.name,
+            chosen = !neuralChosen && chosen == v.name,
         )
     }
     // The preview reads the book he has open, not a sentence about books: the only question a preview can
@@ -104,7 +126,18 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = dismiss,
         confirmButton = { TextButton(dismiss) { Text(stringResource(R.string.cancel)) } },
-        title = { Text(stringResource(R.string.voice_title)) },
+        title = {
+            Column {
+                Text(stringResource(R.string.voice_title))
+                // the one line that keeps the promise honest: fetched once, then no connection needed
+                Text(
+                    stringResource(R.string.voice_note),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        },
         text = {
             VoicePickerBody(
                 rows = rows,
@@ -116,7 +149,7 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                 failed = failed,
                 defaultChosen = chosen == null,
                 onDismiss = dismiss,
-                onDefault = { store.voice = null; chosen = null; dismiss() },
+                onDefault = { store.voice = null; store.neuralOn = false; chosen = null; dismiss() },
                 onFav = { name ->
                     favs = if (name in favs) favs - name else favs + name
                     store.favVoices = favs
@@ -124,7 +157,12 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                 onPick = { name ->
                     // the temporary engine here never spoke a word; the service owns playback, so tell it
                     // to pick the new voice up instead of setting a language on a throwaway
-                    store.voice = name; chosen = name
+                    if (name == com.iamahmedgamal.reader.player.EdgeTts.VOICE_SHAKIR ||
+                        name == com.iamahmedgamal.reader.player.EdgeTts.VOICE_HAMED) {
+                        store.neuralVoice = name; store.neuralOn = true
+                    } else {
+                        store.neuralOn = false; store.voice = name; chosen = name
+                    }
                     com.iamahmedgamal.reader.player.Reader.send(
                         ctx, com.iamahmedgamal.reader.player.Reader.ACTION_VOICE)
                     dismiss()

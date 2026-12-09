@@ -111,7 +111,10 @@
     <string name="voice_all">All</string>
     <string name="voice_loading">Reading the voice list…</string>
     <string name="voice_none">No voices match</string>
-    <string name="voice_note">Voices come from the phone\'s text-to-speech engine.</string>
+    <string name="voice_note">The voice is downloaded the first time and then reads without a connection.</string>
+    <string name="voice_neural_shakir">Shakir (Egyptian)</string>
+    <string name="voice_neural_hamed">Hamed (Saudi)</string>
+    <string name="voice_neural_detail">The app voice</string>
         <string name="from_start">Start from the beginning</string>
     <string name="page_view">Page</string>
     <string name="page_none">No page ready to show yet</string>

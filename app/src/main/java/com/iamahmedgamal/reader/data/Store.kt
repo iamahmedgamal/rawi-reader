@@ -293,6 +293,16 @@ class Store(private val ctx: Context) {
     var voice: String?
         get() = prefs.getString("voice", null)
         set(v) { prefs.edit().apply { if (v == null) remove("voice") else putString("voice", v) }.apply() }
+    /** The neural voice the reading uses: an Edge voice id. Empty only if someone clears it. */
+    var neuralVoice: String
+        get() = prefs.getString("neural_voice", "ar-EG-ShakirNeural") ?: "ar-EG-ShakirNeural"
+        set(v) { prefs.edit().putString("neural_voice", v).apply() }
+
+    /** Whether reading goes through the neural voice. On unless it was turned off. */
+    var neuralOn: Boolean
+        get() = prefs.getBoolean("neural_on", true)
+        set(v) { prefs.edit().putBoolean("neural_on", v).apply() }
+
     var favVoices: Set<String>
         get() = prefs.getStringSet("fav_voices", emptySet()) ?: emptySet()
         set(v) { prefs.edit().putStringSet("fav_voices", HashSet(v)).apply() }

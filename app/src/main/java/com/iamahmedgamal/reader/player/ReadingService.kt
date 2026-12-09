@@ -66,6 +66,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private var playing = false
     private var resumeAfterFocus = false
     private var pendingPlay = false
+
+    /**
+     * The sentence we already waited on for the neural voice. One wait per sentence: if the audio still
+     * did not arrive, the next attempt reads it with another voice instead of stalling in silence.
+     */
+    private var neuralWaitFor = -1
     private var gen = 0
     private var waitingForOcr = false
     /** The answer to "does this phone really have an Arabic voice", measured once per service start. */
@@ -561,6 +567,16 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         }
         val clip = cachedClipFor(sIdx)
         if (clip != null && playClip(clip)) return
+        // The neural voice is the voice he chose: wait for this sentence's audio rather than read it in a
+        // voice he rejected. A refusal or a spent quota falls through to the bundled voice, never silence.
+        if (neuralReady() && neuralWaitFor != sIdx &&
+            ProviderPolicy.retryOnlineAfter(onlineFailures, lastOnlineFailureMs, System.currentTimeMillis())
+        ) {
+            neuralWaitFor = sIdx
+            pendingPlay = true
+            prefetchAround(sIdx)
+            return
+        }
         val source = ProviderPolicy.sourceFor(
             lang = if (Text.arabicRatio(s) > 0.3) LangSplit.Lang.AR else LangSplit.Lang.LATIN,
             onlineConfigured = onlineConfigured(),
@@ -865,8 +881,17 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     /** Where downloaded paragraph audio lives; the Worker's paths are relative to this. */
     private fun cacheRoot(): File = File(filesDir, "voice").apply { mkdirs() }
 
-    /** The online voice's model id, part of the cache key. */
-    private val model = "inworld-tts-2"
+    /**
+     * The voice's model id, part of the cache key. A neural voice and the proxy voice must never share a
+     * key, or a paragraph rendered by one would be replayed as the other.
+     */
+    private val model: String
+        get() = if (neuralReady()) "edge-" + store.neuralVoice else "inworld-tts-2"
+
+    /** Reads a paragraph through the Edge endpoint, on the device, with no server in between. */
+    private val neural: EdgeTts by lazy { EdgeTts() }
+
+    private fun neuralReady(): Boolean = store.neuralOn && store.neuralVoice.isNotBlank()
 
     /** The cache-key settings for a sentence. rate is applied on the player, so it is always 1.00 here. */
     private fun settingsFor(sentence: Int): String {
@@ -884,13 +909,17 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         return ProxyThrottle.dayKey(now, java.util.TimeZone.getDefault().getOffset(now).toLong())
     }
 
-    private fun onlineConfigured(): Boolean =
-        runCatching { RemoteConfig(this).current().voiceWorkerUrl.isNotBlank() }.getOrDefault(false) && !store.voice.isNullOrBlank()
+    private fun onlineConfigured(): Boolean {
+        if (neuralReady()) return true
+        return runCatching { RemoteConfig(this).current().voiceWorkerUrl.isNotBlank() }.getOrDefault(false) &&
+            !store.voice.isNullOrBlank()
+    }
 
     private fun prefetchAround(sentence: Int) {
         if (fetching) return
         // a dead or spent online voice backs off (1, 2, 4... up to 15 min) instead of one attempt per sentence
         if (!ProviderPolicy.retryOnlineAfter(onlineFailures, lastOnlineFailureMs, System.currentTimeMillis())) return
+        if (neuralReady()) { prefetchNeural(sentence); return }
         val url = runCatching { RemoteConfig(this).current().voiceWorkerUrl }.getOrDefault("")
         if (url.isBlank()) return
         val v = store.voice ?: return
@@ -925,10 +954,42 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         }.start()
     }
 
+    /**
+     * Renders the current paragraph and the next two with the neural voice and stores each one before it
+     * is ever needed. One request at a time with a short gap, and the run stops at the first refusal, so a
+     * rate limit or a rejected token costs one request instead of one per paragraph.
+     */
+    private fun prefetchNeural(sentence: Int) {
+        val d = doc ?: return
+        val start = paras.indexOfFirst { sentence >= it.sentenceStart && sentence < it.sentenceStart + it.sentenceCount }
+        if (start < 0) return
+        val batch = paras.drop(start).take(3)
+        if (batch.isEmpty()) return
+        val settings = settingsFor(sentence)
+        val voice = store.neuralVoice
+        val root = cacheRoot()
+        fetching = true
+        Thread {
+            val outcome = runCatching {
+                NeuralCache(root, { text -> neural.synthesize(text, voice) })
+                    .fill(batch.map { it.id to it.text }, voice, settings)
+            }.getOrNull()
+            val blocked = outcome == null || outcome.blocked
+            main.post {
+                fetching = false
+                if (blocked) { onlineFailures++; lastOnlineFailureMs = System.currentTimeMillis() } else onlineFailures = 0
+                // the sentence that was waiting now has its audio, or it does not and reads another way
+                if (pendingPlay) { pendingPlay = false; playNow() }
+            }
+        }.start()
+    }
+
     /** Cached audio for the sentence's paragraph, when the device already has it. */
     private fun cachedClipFor(sentence: Int): CachedAudio.Clip? {
         if (clipFailedFor == sentence) return null
-        val v = store.voice ?: return null
+        // the neural voice keys its own files, and it is the voice that reads when it is on: asking for
+        // store.voice here would look for the phone's voice files and never find the ones we rendered
+        val v = if (neuralReady()) store.neuralVoice else store.voice ?: return null
         if (v.isBlank()) return null
         val settings = settingsFor(sentence)
         val root = cacheRoot()

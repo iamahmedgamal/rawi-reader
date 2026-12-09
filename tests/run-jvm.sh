@@ -137,6 +137,10 @@ run CattCheckKt catt \
   $SRC/voice/CattTokenizer.kt $SRC/voice/CattChunker.kt $SRC/voice/CattArchive.kt tests/CattCheck.kt
 run VoiceFallbackCheckKt voicefallback \
   $SRC/player/VoiceFallback.kt tests/VoiceFallbackCheck.kt
+
+# The offline promise: render once, store, replay from disk with no network. Pure by construction.
+run com.iamahmedgamal.reader.player.NeuralCacheCheckKt neuralcache \
+  "$SRC/player/NeuralCache.kt" "$SRC/player/AudioCache.kt" "$SRC/player/AudioFiles.kt" tests/NeuralCacheCheck.kt
 run VowelGuessCheckKt vowels \
   $SRC/voice/ArabicVowelGuess.kt $SRC/voice/ArabicG2P.kt $SRC/voice/LexiconReader.kt tests/VowelGuessCheck.kt
 run VoiceGuardCheckKt voiceguard \

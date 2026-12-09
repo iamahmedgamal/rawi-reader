@@ -1,0 +1,69 @@
+package com.iamahmedgamal.reader.player
+
+import java.io.File
+
+/** What a neural render produced, in the only shape the cache cares about. */
+sealed class NeuralSynth {
+    class Ok(val mp3: ByteArray) : NeuralSynth()
+    /** [blocked] means stop asking: a refused token, a rate limit or a spent quota. */
+    class Failed(val reason: String, val blocked: Boolean) : NeuralSynth()
+}
+
+/**
+ * Renders paragraphs to mp3 on the device and keeps them, so the second reading of a page never asks
+ * the network for anything. Pure on purpose: the disk is a [File], the render is a lambda, and the pause
+ * between requests is injected, so the whole "generate, store, replay from the cache, stop when refused"
+ * sequence is exercised by a JVM test with no phone and no network.
+ *
+ * A render is written under ".part" and renamed only when it is complete, so a killed render can never
+ * leave a half file that playback would treat as audio.
+ */
+class NeuralCache(
+    private val root: File,
+    private val synth: (String) -> NeuralSynth,
+    private val pause: (Long) -> Unit = { Thread.sleep(it) },
+    private val gapMs: Long = 350,
+) {
+    data class Item(val paraId: String, val key: String, val stored: Boolean, val reason: String)
+
+    data class Outcome(val items: List<Item>, val blocked: Boolean) {
+        val stored: Int get() = items.count { it.stored }
+        val cached: Int get() = items.count { it.reason == "cached" }
+    }
+
+    /** [paras] is (paragraph id, text) in reading order. Stops at the first refusal. */
+    fun fill(paras: List<Pair<String, String>>, voice: String, settings: String): Outcome {
+        val items = ArrayList<Item>(paras.size)
+        var blocked = false
+        for ((index, para) in paras.withIndex()) {
+            val (id, text) = para
+            val key = AudioCache.key(voice, settings, text)
+            val target = File(root, AudioFiles.path(key, "mp3"))
+            if (target.isFile && AudioFiles.usable(target.length())) {
+                items.add(Item(id, key, true, "cached"))
+                continue
+            }
+            if (index > 0 && gapMs > 0) runCatching { pause(gapMs) }
+            when (val r = synth(text)) {
+                is NeuralSynth.Ok -> {
+                    val partial = File(root, AudioFiles.partialPath(key, "mp3"))
+                    partial.parentFile?.mkdirs()
+                    partial.writeBytes(r.mp3)
+                    val renamed = partial.renameTo(target)
+                    items.add(
+                        if (renamed) Item(id, key, true, "generated")
+                        else Item(id, key, false, "could not store")
+                    )
+                }
+                is NeuralSynth.Failed -> {
+                    items.add(Item(id, key, false, r.reason))
+                    if (r.blocked) {
+                        blocked = true
+                        break
+                    }
+                }
+            }
+        }
+        return Outcome(items, blocked)
+    }
+}
