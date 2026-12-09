@@ -40,6 +40,10 @@
     <string name="text_larger">A+</string>
     <string name="text_spacing">Spacing</string>
     <string name="text_spacing_hint">Space between lines. Text size is the A- and A+ buttons under the reading bar.</string>
+    <string name="pdf_password_title">This file is locked</string>
+    <string name="pdf_password_body">Type the password for this file to open it. It is not saved.</string>
+    <string name="pdf_password_open">Open</string>
+    <string name="pdf_password_wrong">That password is not right. Try again.</string>
     <string name="text_cap_note">This is the largest text this screen can show. Lower the text size of the phone for less.</string>
     <string name="text_less">Less</string>
     <string name="text_more">More</string>

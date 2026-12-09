@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.ClickableText
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -31,6 +32,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -61,6 +64,11 @@ class MainActivity : ComponentActivity() {
     // Said once, at import: how many pages of this book the app cannot read. A number the reader meets
     // before he starts listening is a different thing from a page that quietly goes missing later.
     private var unreadableMsg by mutableStateOf<String?>(null)
+    // A PDF that needs a password: the file to retry, what kind it was, and whether a password was already
+    // typed for it. The password itself is never kept here - it goes from the field to the importer once.
+    private var lockedUri by mutableStateOf<Uri?>(null)
+    private var lockedMime by mutableStateOf<String?>(null)
+    private var lockedTried by mutableStateOf(false)
     private var screen by mutableStateOf("library")
     private var themeMode by mutableStateOf(0)
     private var update by mutableStateOf<com.iamahmedgamal.reader.data.Updater.Info?>(null)
@@ -184,14 +192,21 @@ class MainActivity : ComponentActivity() {
         else -> R.string.import_reason_other
     }
 
-    private fun run(url_: String? = null, text_: String? = null, uri_: Uri? = null, mime: String? = null, title: String? = null) {
+    private fun run(
+        url_: String? = null,
+        text_: String? = null,
+        uri_: Uri? = null,
+        mime: String? = null,
+        title: String? = null,
+        password: String? = null,
+    ) {
         busy = true
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     when {
                         url_ != null -> importer.fromUrl(url_)
-                        uri_ != null -> importer.fromUri(uri_, mime)
+                        uri_ != null -> importer.fromUri(uri_, mime, password = password)
                         else -> importer.fromText(text_ ?: "", title)
                     }
                 }
@@ -208,8 +223,19 @@ class MainActivity : ComponentActivity() {
                     !com.iamahmedgamal.reader.player.VoiceCheck.hasArabicVoice(this@MainActivity)) pendingVoice = true
                 store.unreadable(doc.id)?.let { (bad, total) -> if (bad > 0) unreadableMsg = resources.getQuantityString(R.plurals.import_unreadable_pages, bad, bad, total) }
             }
-                // the reader gets a reason, not the exception's own text
-                .onFailure { errorMsg = getString(R.string.import_failed, getString(importReason(it))) }
+                .onFailure {
+                    // A locked PDF is the one import failure the reader can fix on the spot, so it does not
+                    // get a sentence he can do nothing with: it gets a field for the password and a retry.
+                    if (com.iamahmedgamal.reader.extract.ImportReason.of(it) ==
+                        com.iamahmedgamal.reader.extract.ImportReason.LOCKED && uri_ != null) {
+                        lockedUri = uri_
+                        lockedMime = mime
+                        lockedTried = !password.isNullOrEmpty()
+                    } else {
+                        // the reader gets a reason, not the exception's own text
+                        errorMsg = getString(R.string.import_failed, getString(importReason(it)))
+                    }
+                }
         }
     }
 
@@ -790,6 +816,44 @@ class MainActivity : ComponentActivity() {
                     }) { Text(stringResource(R.string.text_more)) }
                 }
             } })
+        // A locked PDF asks for its password here. The field is masked, the password is not stored, and a
+        // wrong one comes back to the same field with a sentence instead of closing the dialog.
+        lockedUri?.let { u ->
+            var pw by remember(u) { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = { lockedUri = null; lockedTried = false },
+                title = { Text(stringResource(R.string.pdf_password_title)) },
+                text = {
+                    Column {
+                        Text(stringResource(R.string.pdf_password_body), style = MaterialTheme.typography.bodyMedium)
+                        OutlinedTextField(
+                            pw, { pw = it },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                        )
+                        if (lockedTried) {
+                            Text(stringResource(R.string.pdf_password_wrong),
+                                Modifier.padding(top = 8.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton({
+                        val given = pw
+                        lockedUri = null
+                        lockedTried = true
+                        run(uri_ = u, mime = lockedMime, password = given)
+                    }) { Text(stringResource(R.string.pdf_password_open)) }
+                },
+                dismissButton = {
+                    TextButton({ lockedUri = null; lockedTried = false }) { Text(stringResource(R.string.cancel)) }
+                },
+            )
+        }
         if (timer) AlertDialog(onDismissRequest = { timer = false }, confirmButton = {},
             title = { Text(stringResource(R.string.sleep_timer)) },
             text = { Column {

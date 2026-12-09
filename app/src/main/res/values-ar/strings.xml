@@ -40,6 +40,10 @@
     <string name="text_larger">أ+</string>
     <string name="text_spacing">تباعد</string>
     <string name="text_spacing_hint">المسافة بين السطور. حجم الخط من أ- وأ+ تحت شريط القراءة.</string>
+    <string name="pdf_password_title">الملف مقفول</string>
+    <string name="pdf_password_body">اكتب كلمة سر الملف عشان نفتحه. مش بنحفظها.</string>
+    <string name="pdf_password_open">افتح</string>
+    <string name="pdf_password_wrong">كلمة السر مش صح. جرب تاني.</string>
     <string name="text_cap_note">وصلت للحد الأقصى على الشاشة دي. قلل حجم خط الموبايل لو عايز أصغر من كده.</string>
     <string name="text_less">أقل</string>
     <string name="text_more">أكثر</string>

@@ -41,13 +41,17 @@ class Importer(private val ctx: Context, private val store: Store) {
         return store.add(title, Text.chapterize(ArabicFix.normalize(Text.clean(text)), title)).also { store.setKind(it.id, "link") }
     }
 
-    fun fromUri(uri: Uri, mimeHint: String?, nameHint: String? = null): Doc {
+    /**
+     * [password] is the password the reader typed for a locked PDF, and is only ever used for that: it is
+     * not stored with the book, not kept on the document and not written to a log.
+     */
+    fun fromUri(uri: Uri, mimeHint: String?, nameHint: String? = null, password: String? = null): Doc {
         val name = nameHint ?: displayName(uri)
         val mime = mimeHint ?: ctx.contentResolver.getType(uri) ?: ""
         val lower = name.lowercase()
         val title = name.substringBeforeLast('.').ifBlank { "Document" }
         return when {
-            mime.contains("pdf") || lower.endsWith(".pdf") -> fromPdf(uri, title)
+            mime.contains("pdf") || lower.endsWith(".pdf") -> fromPdf(uri, title, password)
             mime.contains("epub") || lower.endsWith(".epub") -> fromEpub(uri, title)
             mime.contains("wordprocessingml") || lower.endsWith(".docx") -> fromDocx(uri, title)
             mime.startsWith("text/") || lower.endsWith(".txt") || lower.endsWith(".md") ->
@@ -70,7 +74,7 @@ class Importer(private val ctx: Context, private val store: Store) {
             }
         }.getOrNull() ?: (uri.lastPathSegment ?: "Document")
 
-    private fun fromPdf(uri: Uri, title: String): Doc {
+    private fun fromPdf(uri: Uri, title: String, password: String? = null): Doc {
         // Keep a private copy: share-intent URIs expire, and background OCR can outlive the activity.
         val id = java.util.UUID.randomUUID().toString().take(12)
         val copy = store.sourcePdf(id)
@@ -78,9 +82,16 @@ class Importer(private val ctx: Context, private val store: Store) {
         // A locked PDF is not a broken one: "it has a password" tells the reader what to do, "we could not open
         // it" only tells him the app failed. PDFBox throws InvalidPasswordException for exactly that case.
         val pdf = try {
-            PDDocument.load(copy)
+            // the empty string is not a password: PDFBox accepts it for a file that only has an owner
+            // password, and passing it would look like the reader typed something
+            if (password.isNullOrEmpty()) PDDocument.load(copy) else PDDocument.load(copy, password)
         } catch (e: InvalidPasswordException) {
-            copy.delete(); throw ImportException("this PDF is locked with a password")
+            copy.delete()
+            // two sentences, not one: the first asks for a password, the second says the one given was
+            // wrong. Telling a reader who just typed a password that the file "is locked" is a dead end.
+            throw ImportException(
+                if (password.isNullOrEmpty()) "this PDF is locked with a password" else "wrong password for this PDF"
+            )
         } catch (e: Exception) {
             copy.delete(); throw ImportException("cannot open this PDF")
         }

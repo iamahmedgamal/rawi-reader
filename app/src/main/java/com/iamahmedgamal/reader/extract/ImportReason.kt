@@ -38,7 +38,7 @@ enum class ImportReason {
                 m.contains("no readable article text") -> NOT_ARTICLE
                 m.contains("no readable text") -> UNREADABLE
                 m.contains("empty text") || m.contains("empty document") -> EMPTY
-                m.contains("locked with a password") -> LOCKED
+                m.contains("locked with a password") || m.contains("wrong password") -> LOCKED
                 m.contains("old .doc format") -> OLD_DOC
                 m.contains("cannot open") -> CANNOT_OPEN
                 t is IOException -> NETWORK
