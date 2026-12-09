@@ -135,10 +135,10 @@ fun main() {
         !Restart.decide(true, true, 2_000_000L, 1_000_000L))
 
     // the one speed chip (SpeedChoice): Arabic-Indic digits, Arabic decimal separator, the sign last
-    ck("normal speed reads as one", SpeedChoice.label(1f) == "١×")
-    ck("a half step keeps its decimal", SpeedChoice.label(1.5f) == "١٫٥×")
-    ck("two decimals stay when they are real", SpeedChoice.label(1.75f) == "١٫٧٥×")
-    ck("below one keeps the leading zero", SpeedChoice.label(0.7f) == "٠٫٧×")
+    ck("normal speed reads as one", SpeedChoice.label(1f) == "1×")
+    ck("a half step keeps its decimal", SpeedChoice.label(1.5f) == "1.5×")
+    ck("two decimals stay when they are real", SpeedChoice.label(1.75f) == "1.75×")
+    ck("below one keeps the leading zero", SpeedChoice.label(0.7f) == "0.7×")
     ck("the picker offers normal speed", SpeedChoice.ALL.contains(1f))
     ck("the picker is sorted", SpeedChoice.ALL == SpeedChoice.ALL.sorted())
 

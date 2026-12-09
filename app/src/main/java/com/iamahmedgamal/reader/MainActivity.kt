@@ -599,7 +599,8 @@ class MainActivity : ComponentActivity() {
                     Text(stringResource(R.string.ocr_waiting), Modifier.padding(top = 12.dp), textAlign = TextAlign.Center)
                     if (st.preparingTotal > 0) {
                         LinearProgressIndicator(progress = { st.preparingDone.toFloat() / st.preparingTotal }, Modifier.fillMaxWidth().padding(top = 8.dp))
-                        Text(stringResource(R.string.ocr_progress, st.preparingDone, st.preparingTotal),
+                        Text(java.lang.String.format(java.util.Locale.US,
+                                stringResource(R.string.ocr_progress), st.preparingDone, st.preparingTotal),
                             Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -694,7 +695,8 @@ class MainActivity : ComponentActivity() {
                 if (st.timerEndsAt < 0) Text(stringResource(R.string.timer_end_chapter), style = MaterialTheme.typography.labelMedium)
                 if (st.timerEndsAt > 0) {
                     val mins = ((st.timerEndsAt - System.currentTimeMillis()) / 60000).coerceAtLeast(0) + 1
-                    Text(stringResource(R.string.minutes, mins.toInt()), style = MaterialTheme.typography.labelMedium)
+                    Text(java.lang.String.format(java.util.Locale.US, stringResource(R.string.minutes), mins.toInt()),
+                        style = MaterialTheme.typography.labelMedium)
                 }
                 // One chip that says the speed he is on and opens the list, instead of eleven chips that
                 // turn the bottom of the reading screen into a control panel; the sleep timer sits at the
@@ -765,7 +767,8 @@ class MainActivity : ComponentActivity() {
                                 Column {
                                     Text(stringResource(if (running) R.string.chapter_reading_now else R.string.chapter_not_read_yet),
                                         style = MaterialTheme.typography.labelMedium)
-                                    if (running) Text(stringResource(R.string.ocr_progress, ocr.done, ocr.total),
+                                    if (running) Text(java.lang.String.format(java.util.Locale.US,
+                                            stringResource(R.string.ocr_progress), ocr.done, ocr.total),
                                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 }
                             },
@@ -805,7 +808,8 @@ class MainActivity : ComponentActivity() {
                             com.iamahmedgamal.reader.ui.TextSize.LEAD_STEP)
                         leadPct = v; com.iamahmedgamal.reader.ui.TextSizePrefs.setLead(this@MainActivity, v)
                     }) { Text(stringResource(R.string.text_less)) }
-                    Text(stringResource(R.string.pct, leadPct), Modifier.padding(horizontal = 14.dp),
+                    Text(java.lang.String.format(java.util.Locale.US, stringResource(R.string.pct), leadPct),
+                        Modifier.padding(horizontal = 14.dp),
                         style = MaterialTheme.typography.labelLarge)
                     TextButton({
                         val v = com.iamahmedgamal.reader.ui.TextSize.step(leadPct, 1,
@@ -860,7 +864,7 @@ class MainActivity : ComponentActivity() {
                 // a 15-minute floor is not a choice: a nap is 10, a chapter is 5
                 listOf(0, -1, 1, 5, 10, 15, 30, 45, 60, 90).forEach { m ->
                     TextButton({ timer = false; Reader.send(this@MainActivity, Reader.ACTION_TIMER) { putExtra("min", m) } }) {
-                        Text(if (m == 0) stringResource(R.string.timer_off) else if (m < 0) stringResource(R.string.timer_end_chapter) else stringResource(R.string.minutes, m)) }
+                        Text(if (m == 0) stringResource(R.string.timer_off) else if (m < 0) stringResource(R.string.timer_end_chapter) else java.lang.String.format(java.util.Locale.US, stringResource(R.string.minutes), m)) }
                 }
             } })
     }

@@ -73,10 +73,10 @@ class TextPageView(context: Context) : View(context) {
             canvas.drawRoundRect(RectF(box.left, box.bottom - h * 1.6f, box.right, box.bottom - h * 0.6f),
                 h / 2f, h / 2f, mark)
         }
-        // The copy rule's digits (docs/ARABIC-COPY.md): Arabic-Indic in Arabic copy. The page number is
-        // the number he would look for when he goes back to the paper book, and it reads in the same
-        // digits as the chapter line and the speed chip.
-        canvas.drawText(com.iamahmedgamal.reader.ui.Digits.eastern(p.number), width / 2f, height - m * 0.55f, number)
+        // This is the app's own page count, not a number printed in the book, so it is chrome and it
+        // reads in the same digits as the chapter line and the speed chip: Latin. A printed mushaf page
+        // number would be a different thing - that one belongs to the page, not to the app.
+        canvas.drawText(p.number.toString(), width / 2f, height - m * 0.55f, number)
     }
 
     companion object {

@@ -40,7 +40,7 @@ class OcrService : Service() {
     private fun note(done: Int, total: Int): Notification =
         NotificationCompat.Builder(this, "ocr").setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(if (total > 0) getString(R.string.ocr_progress, done, total) else getString(R.string.importing))
+            .setContentText(if (total > 0) String.format(java.util.Locale.US, getString(R.string.ocr_progress), done, total) else getString(R.string.importing))
             .setProgress(total, done, total == 0).setOngoing(true).setOnlyAlertOnce(true).build()
 
     private fun work() {

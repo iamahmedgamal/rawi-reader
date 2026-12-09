@@ -282,7 +282,7 @@ class ScreenShots {
         compose.setContent {
             Frame(light) {
                 androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(20.dp)) {
-                    com.iamahmedgamal.reader.ReaderChips("١٫٠×", {}, {})
+                    com.iamahmedgamal.reader.ReaderChips("1.0×", {}, {})
                     com.iamahmedgamal.reader.TextPageSurface(
                         LONG, "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.", 4,
                         Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
@@ -305,7 +305,7 @@ class ScreenShots {
                     ),
                 ) {
                     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(20.dp)) {
-                        com.iamahmedgamal.reader.ReaderChips("١٫٧٥×", {}, {})
+                        com.iamahmedgamal.reader.ReaderChips("1.75×", {}, {})
                         com.iamahmedgamal.reader.TextPageSurface(
                             LONG, "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.", 4,
                             Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
@@ -326,7 +326,7 @@ class ScreenShots {
         compose.setContent {
             Frame(light) {
                 androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(20.dp)) {
-                    com.iamahmedgamal.reader.ReaderChips("١٫٠×", {}, {})
+                    com.iamahmedgamal.reader.ReaderChips("1.0×", {}, {})
                     com.iamahmedgamal.reader.TextChips(100, false, {}, {}, {})
                     com.iamahmedgamal.reader.TextPageSurface(
                         LONG, "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.", 4,
@@ -344,7 +344,7 @@ class ScreenShots {
         compose.setContent {
             Frame(light) {
                 androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(20.dp)) {
-                    com.iamahmedgamal.reader.ReaderChips("١٫٠×", {}, {})
+                    com.iamahmedgamal.reader.ReaderChips("1.0×", {}, {})
                     com.iamahmedgamal.reader.TextChips(100, false, {}, {}, {})
                     com.iamahmedgamal.reader.TextPageSurface(
                         LONG, "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.", 4,
@@ -370,7 +370,7 @@ class ScreenShots {
                     ),
                 ) {
                     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(20.dp)) {
-                        com.iamahmedgamal.reader.ReaderChips("١٫٠×", {}, {})
+                        com.iamahmedgamal.reader.ReaderChips("1.0×", {}, {})
                         com.iamahmedgamal.reader.TextChips(250, true, {}, {}, {})
                         com.iamahmedgamal.reader.TextPageSurface(
                             LONG, "ثم جاء الصباح كما جاء غيره، إلا أن شيئا فيه كان مختلفا، شيئا لا يستطيع أن يسميه.", 4,

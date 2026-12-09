@@ -60,8 +60,10 @@ internal fun ReaderBar(
                 // which chapter, and how far into the book, as one line of information under the title:
                 // a percentage in the icon cluster reads as a fourth control, and it is not one
                 val sub = listOfNotNull(
-                    if (chapterCount > 0) stringResource(R.string.chapter_of, chapterIdx + 1, chapterCount) else null,
-                    if (pct >= 0) stringResource(R.string.pct, pct) else null,
+                    // Latin digits in the chrome, like every other number the app shows
+                    if (chapterCount > 0) java.lang.String.format(java.util.Locale.US,
+                        stringResource(R.string.chapter_of), chapterIdx + 1, chapterCount) else null,
+                    if (pct >= 0) java.lang.String.format(java.util.Locale.US, stringResource(R.string.pct), pct) else null,
                 ).joinToString(" · ")
                 if (sub.isNotEmpty()) {
                     Text(sub, style = MaterialTheme.typography.labelMedium,
