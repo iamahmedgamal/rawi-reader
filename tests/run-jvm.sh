@@ -92,6 +92,9 @@ run NotificationTextCheckKt notiftext \
 run VoiceLabelCheckKt voicelabel \
   "$SRC/player/VoiceLabel.kt" tests/VoiceLabelCheck.kt
 
+# the two clips behind the comparison screen: a button that plays silence is worse than no button
+run VoiceAbCheckKt abassets tests/VoiceAbCheck.kt
+
 run TinyVocaCheckKt tinyvoca \
   "$SRC/player/BundledVoice.kt" "$SRC/player/TinyVoca.kt" "$SRC/voice/ArabicG2P.kt" "$SRC/voice/ArabicStress.kt" tests/TinyVocaCheck.kt
 
