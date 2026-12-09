@@ -220,4 +220,9 @@
     <string name="diacritizer_progress">جاري التنزيل %1$d%%</string>
     <string name="diacritizer_installed">مثبت</string>
     <string name="diacritizer_failed">لم يكتمل التنزيل. والتطبيق يقرأ بصوته الحالي.</string>
+    <string name="ab_compare">قارن الصوتين</string>
+    <string name="ab_title">صوتين، جملة واحدة</string>
+    <string name="ab_current">الصوت الحالي</string>
+    <string name="ab_new">الصوت الجديد</string>
+    <string name="ab_sentence">وكان يجلس على المقعد نفسه.</string>
 </resources>

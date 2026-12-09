@@ -187,6 +187,11 @@
     <string name="pick_voice_here">Pick an Arabic voice</string>
     <string name="hear_voice">Hear this voice</string>
     <string name="sample_failed">Cannot play the voice right now</string>
+    <string name="ab_compare">Compare the two voices</string>
+    <string name="ab_title">Two voices, one sentence</string>
+    <string name="ab_current">Current voice</string>
+    <string name="ab_new">New voice</string>
+    <string name="ab_sentence">وكان يجلس على المقعد نفسه.</string>
     <string name="voice_no_arabic">No Arabic voice is installed on this phone. Install one in the phone voice settings, then come back here.</string>
     <string name="notif_blocked">Notifications are off for this app, so the stop button will not appear outside the app. Reading still works.</string>
     <string name="add_file">From a file</string>

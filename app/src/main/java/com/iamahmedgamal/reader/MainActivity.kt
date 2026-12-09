@@ -654,6 +654,8 @@ class MainActivity : ComponentActivity() {
                 // hearing the voice must not need playback first: one control speaks a short sample in the
                 // selected voice, on its own engine, and never prints an engine id
                 VoiceSampleButton(store)
+                // the two voices on one sentence, behind a flag: a question for one person, not a screen
+                if (VoiceAb.ENABLED) VoiceAbButton()
                 // What reads the book: the bundled voice states itself, a build without one keeps the picker.
                 VoiceLine(bundledVoice, st.voiceName) { voice = true }
                 // The bundled voice could not speak: one plain sentence saying what happened. No choice is
