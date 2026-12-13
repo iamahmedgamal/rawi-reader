@@ -61,15 +61,17 @@ class MainActivity : ComponentActivity() {
     private var docs by mutableStateOf(emptyList<DocMeta>())
     private var busy by mutableStateOf(false)
     private var errorMsg by mutableStateOf<String?>(null)
-    // Said once, at import: how many pages of this book the app cannot read. A number the reader meets
-    // before he starts listening is a different thing from a page that quietly goes missing later.
-    private var unreadableMsg by mutableStateOf<String?>(null)
     // A PDF that needs a password: the file to retry, what kind it was, and whether a password was already
     // typed for it. The password itself is never kept here - it goes from the field to the importer once.
     private var lockedUri by mutableStateOf<Uri?>(null)
     private var lockedMime by mutableStateOf<String?>(null)
     private var lockedTried by mutableStateOf(false)
     private var screen by mutableStateOf("library")
+    // The review screen: what the file is, and the two things about it that change what he will hear,
+    // stated once before the reader opens. Null when no import is waiting to be reviewed.
+    private var reviewDoc by mutableStateOf<com.iamahmedgamal.reader.data.Doc?>(null)
+    private var reviewMachineRead by mutableStateOf(false)
+    private var reviewPreview by mutableStateOf("")
     private var themeMode by mutableStateOf(0)
     private var update by mutableStateOf<com.iamahmedgamal.reader.data.Updater.Info?>(null)
     private var updateProgress by mutableStateOf(-1)
@@ -214,14 +216,19 @@ class MainActivity : ComponentActivity() {
             busy = false
             docs = store.list()
             result.onSuccess { doc ->
-                Reader.open(this@MainActivity, doc.id, play = false)
-                screen = "reader"
+                // The import lands on the review screen, not in the reader: a person who has just opened a
+                // book wants to read, not to answer questions about it. Everything the file has to say
+                // about itself is said here, once, and the reader opens clean.
+                reviewDoc = doc
+                reviewMachineRead = store.machineRead(doc.id) && !store.machineReadKept(doc.id)
+                reviewPreview = doc.chapters.firstOrNull()?.text?.lineSequence()
+                    ?.firstOrNull { it.isNotBlank() }?.trim()?.take(160).orEmpty()
+                screen = "review"
                 // the import is the moment to find out there is no Arabic voice on this phone
                 // Only a build with no bundled voice has anything to ask. With the bundled voice in the APK the
                 // sheet would offer the phone's robotic voices and nothing else, which is the one menu he refused.
                 if (!com.iamahmedgamal.reader.player.VoiceCatalog.installed(this@MainActivity) &&
                     !com.iamahmedgamal.reader.player.VoiceCheck.hasArabicVoice(this@MainActivity)) pendingVoice = true
-                store.unreadable(doc.id)?.let { (bad, total) -> if (bad > 0) unreadableMsg = resources.getQuantityString(R.plurals.import_unreadable_pages, bad, bad, total) }
             }
                 .onFailure {
                     // A locked PDF is the one import failure the reader can fix on the spot, so it does not
@@ -285,7 +292,6 @@ class MainActivity : ComponentActivity() {
                 },
             ) }) }
         errorMsg?.let { m -> AlertDialog(onDismissRequest = { errorMsg = null }, confirmButton = { TextButton({ errorMsg = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(m) }) }
-        unreadableMsg?.let { m -> AlertDialog(onDismissRequest = { unreadableMsg = null }, confirmButton = { TextButton({ unreadableMsg = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(m) }) }
         // one look at the list for a book whose scan is over 80 MB and has not been warned about yet
         // the chapter count on a scanned book's row changes as the OCR replaces the placeholder blocks,
         // so the list is re-read when the reading moves on instead of showing a stale total
@@ -297,6 +303,7 @@ class MainActivity : ComponentActivity() {
             }?.let { bigScan = it }
         }
         if (intro) { IntroScreen { store.seenIntro = true; intro = false }; return }
+        if (screen == "review") { ReviewScreen(); return }
         if (screen == "reader") { ReaderScreen(); return }
         if (rep != null) AlertDialog(onDismissRequest = { rep = null },
             title = { Text(stringResource(R.string.replacements_title)) },
@@ -545,6 +552,114 @@ class MainActivity : ComponentActivity() {
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
+    /**
+     * What the file is, before it is read: title, size, the first line, and at most two notices, each with
+     * the decision it implies. Nothing here blocks the import; the book is already on the shelf.
+     */
+    @Composable
+    private fun ReviewScreen() {
+        val d = reviewDoc
+        if (d == null) { screen = "library"; return }
+        val pages = store.unreadable(d.id)?.second ?: 0
+        val chapters = d.chapters.size
+        val pagesText = resources.getQuantityString(R.plurals.review_pages, pages.coerceAtLeast(1), pages)
+        val chaptersText = resources.getQuantityString(R.plurals.review_chapters, chapters.coerceAtLeast(1), chapters)
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)
+        ) {
+            Text(stringResource(R.string.review_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                d.title,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 12.dp)
+            )
+            Text(
+                if (pages > 0) stringResource(R.string.review_meta, pagesText, chaptersText) else chaptersText,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            if (reviewPreview.isNotBlank()) {
+                Text(
+                    reviewPreview,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
+            // a scan is prepared in the background, so its notice is information, not a decision
+            if (store.ocrNext(d.id) != null) {
+                ReviewNotice(stringResource(R.string.review_scanned))
+            }
+            store.unreadable(d.id)?.let { (bad, total) ->
+                if (bad > 0) ReviewNotice(
+                    resources.getQuantityString(R.plurals.import_unreadable_pages, bad, bad, total)
+                )
+            }
+            if (reviewMachineRead) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.padding(top = 12.dp).fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(
+                            stringResource(R.string.import_machine_read),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(top = 4.dp)
+                        ) {
+                            Button({
+                                store.markMachineReadKept(d.id)
+                                reviewMachineRead = false
+                            }) { Text(stringResource(R.string.import_machine_read_keep)) }
+                            TextButton({
+                                reviewDoc = null
+                                reviewMachineRead = false
+                                docs = store.list()
+                                screen = "library"
+                            }) { Text(stringResource(R.string.import_machine_read_other)) }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Button(
+                {
+                    // from here on the book is one the reader has seen and accepted
+                    store.markReviewed(d.id)
+                    reviewDoc = null
+                    reviewMachineRead = false
+                    Reader.open(this@MainActivity, d.id, play = false)
+                    screen = "reader"
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(stringResource(R.string.review_start)) }
+            TextButton(
+                {
+                    reviewDoc = null
+                    reviewMachineRead = false
+                    docs = store.list()
+                    screen = "library"
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(stringResource(R.string.review_another)) }
+        }
+    }
+
+    @Composable
+    private fun ReviewNotice(text: String) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.padding(top = 12.dp).fillMaxWidth()
+        ) {
+            Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+        }
+    }
+
     @Composable
     fun ReaderScreen() {
         val st by Reader.state.collectAsStateWithLifecycle()
@@ -751,7 +866,8 @@ class MainActivity : ComponentActivity() {
                 // the words are real, the order inside the line often is not. Shown once per book, and
                 // the reader keeps the book or picks another; it never blocks the import.
                 val machineReadId = st.docId
-                if (st.machineRead && machineReadId != null && !store.machineReadKept(machineReadId)) {
+                if (st.machineRead && machineReadId != null && !store.machineReadKept(machineReadId) &&
+                    !store.reviewed(machineReadId)) {
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         shape = MaterialTheme.shapes.medium,

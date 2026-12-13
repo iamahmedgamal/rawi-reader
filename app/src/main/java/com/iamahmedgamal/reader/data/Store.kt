@@ -53,6 +53,9 @@ class Store(private val ctx: Context) {
     fun setMachineRead(id: String, v: Boolean) {
         prefs.edit().apply { if (v) putBoolean("mr_$id", true) else remove("mr_$id") }.apply()
     }
+    /** True once this book has been through the review screen. Older books never were. */
+    fun reviewed(id: String): Boolean = prefs.getBoolean("rv_$id", false)
+    fun markReviewed(id: String) { prefs.edit().putBoolean("rv_$id", true).apply() }
     /** True once the reader was told and chose to keep the book as it is: the line is shown once. */
     fun machineReadKept(id: String): Boolean = prefs.getBoolean("mrk_$id", false)
     fun markMachineReadKept(id: String) { prefs.edit().putBoolean("mrk_$id", true).apply() }
