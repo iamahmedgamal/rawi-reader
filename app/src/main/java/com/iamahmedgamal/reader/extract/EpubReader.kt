@@ -19,7 +19,13 @@ import org.jsoup.nodes.Element
  * titles come from the book's own table of contents before its headings, and the title is cleaned.
  */
 object EpubReader {
-    class Book(val title: String, val chapters: List<Chapter>, val keepTashkeel: Boolean = false)
+    class Book(
+        val title: String,
+        val chapters: List<Chapter>,
+        val keepTashkeel: Boolean = false,
+        /** The spine's text before normalisation, kept so the tashkeel switch can re-derive from it. */
+        val raw: String = "",
+    )
 
     /** Same size Text.chapterize aims a chapter at; a chapter list of 1,600 entries is not navigable. */
     private const val CHAPTER_TARGET = 4000
@@ -66,7 +72,7 @@ object EpubReader {
             parts.add(Part(r.label ?: r.heading, body))
         }
         if (parts.isEmpty()) throw ImportException("no readable text in EPUB")
-        return Book(title, chaptersOf(title, parts), keep)
+        return Book(title, chaptersOf(title, parts), keep, raws.joinToString("\n") { it.raw })
     }
 
     /**

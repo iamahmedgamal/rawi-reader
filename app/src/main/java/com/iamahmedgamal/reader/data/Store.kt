@@ -48,6 +48,13 @@ class Store(private val ctx: Context) {
         if (j.has("u")) j.optInt("u") to j.optInt("pg") else null
     }.getOrNull()
 
+    /**
+     * The book's text exactly as it was extracted, before any normalisation, so the tashkeel switch can
+     * re-derive chapters from it instead of pretending to restore marks that were already stripped.
+     */
+    fun rawText(id: String): String? = runCatching { File(dir, "$id.raw.txt").takeIf { it.isFile }?.readText() }.getOrNull()
+    fun saveRawText(id: String, text: String) { runCatching { File(dir, "$id.raw.txt").writeText(text) } }
+
     /** True when this book arrived vocalised and keeps its tashkeel. */
     fun keepTashkeel(id: String): Boolean = prefs.getBoolean("tk_$id", false)
     fun setKeepTashkeel(id: String, v: Boolean) {
@@ -252,7 +259,8 @@ class Store(private val ctx: Context) {
     fun listenedMs(id: String): Long = prefs.getLong("lm_$id", 0L)
 
     fun delete(id: String) {
-        File(dir, "$id.json").delete(); File(dir, "$id.meta").delete(); coverFile(id).delete()
+        File(dir, "$id.json").delete(); File(dir, "$id.meta").delete(); File(dir, "$id.raw.txt").delete()
+        coverFile(id).delete()
         prefs.edit().remove("p_$id").remove("ocr_$id").remove("o_$id").remove("f_$id").remove("sw_$id")
             .remove("lw_$id").remove("lm_$id").remove("cf_$id").apply()
         sourcePdf(id).delete()

@@ -29,6 +29,7 @@ class Importer(private val ctx: Context, private val store: Store) {
         return store.add(t, Text.chapterize(clean, t)).also {
             store.setKind(it.id, "text")
             store.setKeepTashkeel(it.id, keep)
+            store.saveRawText(it.id, text)
         }
     }
 
@@ -160,6 +161,7 @@ class Importer(private val ctx: Context, private val store: Store) {
                 store.setUnreadable(id, guarded.unreadable, pages)
                 store.setMachineRead(id, machineRead)
                 store.setKeepTashkeel(id, keepTashkeel)
+                store.saveRawText(id, pageTexts.joinToString("\n"))
             }
         }
     }
@@ -176,6 +178,7 @@ class Importer(private val ctx: Context, private val store: Store) {
             store.setKind(it.id, "epub")
             store.setMachineRead(it.id, machineRead)
             store.setKeepTashkeel(it.id, book.keepTashkeel)
+            store.saveRawText(it.id, book.raw)
         }
     }
 
@@ -195,10 +198,12 @@ class Importer(private val ctx: Context, private val store: Store) {
         if (sections != null) return store.add(title, sections).also {
             store.setKind(it.id, "docx")
             store.setKeepTashkeel(it.id, keep)
+            store.saveRawText(it.id, rawText)
         }
         return store.add(title, Text.chapterize(ArabicFix.normalize(Text.clean(rawText), keep), title)).also {
             store.setKind(it.id, "docx")
             store.setKeepTashkeel(it.id, keep)
+            store.saveRawText(it.id, rawText)
         }
     }
 
