@@ -261,7 +261,7 @@
         <item quantity="one">فصل واحد</item>
         <item quantity="two">فصلين</item>
         <item quantity="few">%1$d فصول</item>
-        <item quantity="many">%1$d فصلًا</item>
+        <item quantity="many">%1$d فصلا</item>
         <item quantity="other">%1$d فصل</item>
     </plurals>
     <string name="review_preview">أول سطر من الكتاب</string>
@@ -271,10 +271,10 @@
     <string name="review_scanned">الكتاب ده صور، فهنقراه صفحة صفحة.</string>
     <string name="import_progress">بنجهز الكتاب… %1$d من %2$d</string>
     <string name="import_progress_working">بنجهز الكتاب…</string>
-    <string name="import_cancel">بطّل الاستيراد</string>
+    <string name="import_cancel">بطل الاستيراد</string>
     <string name="import_cancelled">وقفنا الاستيراد، والكتاب ماتسجلش.</string>
     <string name="prerender_ready">جاهز للسمع من غير نت · %1$d من %2$d</string>
-    <string name="import_machine_read">نص الكتاب ده مقروء آليًا، ممكن تلاقي جمل مش مترتبة. تقدر تسمعه زي ما هو.</string>
+    <string name="import_machine_read">نص الكتاب ده مقروء آليا، ممكن تلاقي جمل مش مترتبة. تقدر تسمعه زي ما هو.</string>
     <string name="import_machine_read_keep">اسمع زي ما هو</string>
     <string name="import_machine_read_other">اختار ملف تاني</string>
     <string name="voice_use_phone">اقرأ بصوت الهاتف</string>

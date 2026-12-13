@@ -95,8 +95,8 @@ run VoiceLabelCheckKt voicelabel \
 run TinyVocaCheckKt tinyvoca \
   "$SRC/player/BundledVoice.kt" "$SRC/player/TinyVoca.kt" "$SRC/voice/ArabicG2P.kt" "$SRC/voice/ArabicStress.kt" tests/TinyVocaCheck.kt
 
-run ImportReasonCheckKt importreason \
-  "$SRC/extract/ImportReason.kt" tests/ImportReasonCheck.kt
+run ImportReasonCheck importreason \
+  "$SRC/extract/ImportReason.kt" "$SRC/extract/ImportException.kt" tests/ImportReasonCheck.kt
 
 run NumberWordsCheckKt numberwords \
   "$SRC/extract/NumberWords.kt" "$SRC/extract/Text.kt" "$SRC/data/Doc.kt" tests/NumberWordsCheck.kt
