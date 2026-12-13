@@ -51,24 +51,44 @@ object DocxReader {
      * headings, which means it is a plain manuscript and the caller should fall back to splitting on
      * the text itself.
      */
-    fun sections(xml: String, fallbackTitle: String, keepTashkeel: Boolean = false): List<Chapter>? {
+    fun sections(
+        xml: String,
+        fallbackTitle: String,
+        keepTashkeel: Boolean = false,
+        raws: MutableList<String>? = null,
+    ): List<Chapter>? {
         val paras = paragraphs(xml)
         val heads = paras.withIndex().filter { it.value.heading && it.value.text.isNotBlank() }
         if (heads.size < 2) return null
         val out = ArrayList<Chapter>()
+        // one raw text per chapter, when the split stays one for one; a section long enough to be cut
+        // into several chapters cannot give one, and then the caller falls back to the whole book's text
+        var exact = true
 
-        fun body(from: Int, to: Int): String =
-            ArabicFix.normalize(Text.clean(paras.subList(from, to).joinToString("\n") { it.text }), keepTashkeel).trim()
+        fun rawOf(from: Int, to: Int): String =
+            Text.clean(paras.subList(from, to).joinToString("\n") { it.text }).trim()
+
+        fun body(from: Int, to: Int): String = ArabicFix.normalize(rawOf(from, to), keepTashkeel).trim()
 
         val pre = body(0, heads.first().index)
-        if (pre.length > 200) out.add(Chapter(fallbackTitle, pre))
+        if (pre.length > 200) {
+            out.add(Chapter(fallbackTitle, pre))
+            raws?.add(rawOf(0, heads.first().index))
+        }
         for ((n, h) in heads.withIndex()) {
             val end = heads.getOrNull(n + 1)?.index ?: paras.size
             val text = body(h.index + 1, end)
             if (text.isEmpty()) continue
             val name = h.value.text.take(120)
-            if (text.length <= 12000) out.add(Chapter(name, text)) else out.addAll(Text.chapterize(text, name))
+            if (text.length <= 12000) {
+                out.add(Chapter(name, text))
+                raws?.add(rawOf(h.index + 1, end))
+            } else {
+                out.addAll(Text.chapterize(text, name))
+                exact = false
+            }
         }
+        if (!exact) raws?.clear()
         return if (out.isEmpty()) null else out
     }
 }

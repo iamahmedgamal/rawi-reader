@@ -260,6 +260,7 @@
     </plurals>
     <string name="review_preview">First line of the book</string>
     <string name="review_start">Start reading</string>
+    <string name="tashkeel">Diacritics</string>
     <string name="review_another">Choose another file</string>
     <string name="review_scanned">This book is pages of images, so we read it page by page.</string>
     <string name="import_progress">Preparing the book… %1$d of %2$d</string>

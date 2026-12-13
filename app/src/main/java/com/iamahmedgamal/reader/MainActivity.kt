@@ -553,6 +553,41 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     /**
+     * Re-derive a book's chapters from the text it arrived with, under the tashkeel rule the reader chose.
+     *
+     * Per chapter when the extractor gave one raw text per chapter, so an EPUB keeps the spine structure
+     * that gave it its chapters; the whole book's text otherwise, which re-chapterizes and can move the
+     * boundaries. Nothing is guessed: a book with no stored raw text keeps what it has.
+     */
+    private fun applyTashkeel(id: String, keep: Boolean) {
+        store.setKeepTashkeel(id, keep)
+        val perChapter = store.rawChapters(id)
+        val whole = store.rawText(id)
+        lifecycleScope.launch {
+            val d = store.load(id) ?: return@launch
+            val texts: List<String>? = withContext(Dispatchers.IO) {
+                when {
+                    perChapter != null && perChapter.size == d.chapters.size ->
+                        perChapter.map { com.iamahmedgamal.reader.extract.ArabicFix.normalize(
+                            com.iamahmedgamal.reader.extract.Text.clean(it), keep) }
+                    whole != null ->
+                        com.iamahmedgamal.reader.extract.Text.chapterize(
+                            com.iamahmedgamal.reader.extract.ArabicFix.normalize(
+                                com.iamahmedgamal.reader.extract.Text.clean(whole), keep), d.title)
+                            .map { it.text }
+                    else -> null
+                }
+            }
+            if (texts != null) {
+                withContext(Dispatchers.IO) { store.replaceChapterTexts(id, texts) }
+                // the player holds the old text, so it is stopped and reopened on the same book
+                Reader.send(this@MainActivity, Reader.ACTION_STOP)
+                Reader.open(this@MainActivity, id, play = false)
+            }
+        }
+    }
+
+    /**
      * What the file is, before it is read: title, size, the first line, and at most two notices, each with
      * the decision it implies. Nothing here blocks the import; the book is already on the shelf.
      */
@@ -871,6 +906,26 @@ class MainActivity : ComponentActivity() {
                         com.iamahmedgamal.reader.player.EdgeTts.VOICE_HAMED ->
                         stringResource(R.string.voice_neural_hamed)
                     else -> st.voiceName ?: stringResource(R.string.voice_default)
+                }
+                // Tashkeel is a property of the book, not of the app: a vocalised book keeps its marks and
+                // prose does not. Shown only for a book that kept the text it arrived with, because only
+                // that book can be re-derived.
+                val tashkeelId = st.docId
+                if (tashkeelId != null && store.rawText(tashkeelId) != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 4.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.tashkeel),
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(end = 8.dp)
+                        )
+                        androidx.compose.material3.Switch(
+                            checked = store.keepTashkeel(tashkeelId),
+                            onCheckedChange = { on -> applyTashkeel(tashkeelId, on) }
+                        )
+                    }
                 }
                 // A book whose text a recogniser produced is worth one sentence before it is read aloud:
                 // the words are real, the order inside the line often is not. Shown once per book, and

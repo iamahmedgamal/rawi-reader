@@ -27,6 +27,17 @@ class Store(private val ctx: Context) {
     }
 
     /** Scanned books: chapters start empty and are filled by OCR in the background. */
+    /** Replace every chapter's text, keeping the chapter list's titles and page starts as they are. */
+    @Synchronized fun replaceChapterTexts(id: String, texts: List<String>) {
+        runCatching {
+            val f = File(dir, "$id.json")
+            val j = JSONObject(f.readText())
+            val arr = j.getJSONArray("chapters")
+            for (i in 0 until minOf(arr.length(), texts.size)) arr.getJSONObject(i).put("x", texts[i])
+            f.writeText(j.toString())
+        }
+    }
+
     @Synchronized fun updateChapter(id: String, idx: Int, text: String) {
         val f = File(dir, "$id.json")
         val j = JSONObject(f.readText())
@@ -54,6 +65,25 @@ class Store(private val ctx: Context) {
      */
     fun rawText(id: String): String? = runCatching { File(dir, "$id.raw.txt").takeIf { it.isFile }?.readText() }.getOrNull()
     fun saveRawText(id: String, text: String) { runCatching { File(dir, "$id.raw.txt").writeText(text) } }
+
+    /**
+     * The raw text of each chapter, in chapter order, when the extractor could give it one for one.
+     * Re-deriving a chapter from its own raw text keeps the chapter list the book arrived with; an
+     * EPUB re-chapterized from the whole text would lose the spine that gave it those chapters.
+     */
+    fun rawChapters(id: String): List<String>? = runCatching {
+        val f = File(dir, "$id.rawch.json")
+        if (!f.isFile) null else {
+            val a = JSONArray(f.readText())
+            (0 until a.length()).map { a.getString(it) }
+        }
+    }.getOrNull()
+
+    fun saveRawChapters(id: String, texts: List<String>) = runCatching {
+        val a = JSONArray()
+        texts.forEach { a.put(it) }
+        File(dir, "$id.rawch.json").writeText(a.toString())
+    }.let { }
 
     /** True when this book arrived vocalised and keeps its tashkeel. */
     fun keepTashkeel(id: String): Boolean = prefs.getBoolean("tk_$id", false)
@@ -260,6 +290,7 @@ class Store(private val ctx: Context) {
 
     fun delete(id: String) {
         File(dir, "$id.json").delete(); File(dir, "$id.meta").delete(); File(dir, "$id.raw.txt").delete()
+        File(dir, "$id.rawch.json").delete()
         coverFile(id).delete()
         prefs.edit().remove("p_$id").remove("ocr_$id").remove("o_$id").remove("f_$id").remove("sw_$id")
             .remove("lw_$id").remove("lm_$id").remove("cf_$id").apply()

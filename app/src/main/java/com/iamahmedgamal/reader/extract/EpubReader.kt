@@ -19,12 +19,16 @@ import org.jsoup.nodes.Element
  * titles come from the book's own table of contents before its headings, and the title is cleaned.
  */
 object EpubReader {
+    private class Part(val title: String?, val text: String, val raw: String = "")
+
     class Book(
         val title: String,
         val chapters: List<Chapter>,
         val keepTashkeel: Boolean = false,
         /** The spine's text before normalisation, kept so the tashkeel switch can re-derive from it. */
         val raw: String = "",
+        /** One raw text per chapter when the spine maps onto the chapter list one for one, else empty. */
+        val chapterRaws: List<String> = emptyList(),
     )
 
     /** Same size Text.chapterize aims a chapter at; a chapter list of 1,600 entries is not navigable. */
@@ -33,7 +37,6 @@ object EpubReader {
     /** Below this a spine file carries no reading (a cover, a blank page, a one-word caption). */
     private const val MIN_TEXT = 40
 
-    private data class Part(val title: String?, val text: String)
 
     fun read(files: Map<String, ByteArray>, fallbackTitle: String): Book {
         val opfPath = packagePath(files) ?: throw ImportException("not a valid EPUB")
@@ -69,10 +72,12 @@ object EpubReader {
         for (r in raws) {
             val body = Boilerplate.clean(ArabicFix.normalize(Text.clean(r.raw), keep)).trim()
             if (body.length < MIN_TEXT) continue
-            parts.add(Part(r.label ?: r.heading, body))
+            parts.add(Part(r.label ?: r.heading, body, Text.clean(r.raw).trim()))
         }
         if (parts.isEmpty()) throw ImportException("no readable text in EPUB")
-        return Book(title, chaptersOf(title, parts), keep, raws.joinToString("\n") { it.raw })
+        val chapterRaws = ArrayList<String>()
+        val chapters = chaptersOf(title, parts, chapterRaws)
+        return Book(title, chapters, keep, raws.joinToString("\n") { it.raw }, chapterRaws)
     }
 
     /**
@@ -81,21 +86,31 @@ object EpubReader {
      * Untitled files are joined until the chapter reaches [CHAPTER_TARGET]: a scan converted to EPUB
      * is one file per page, and 1,637 pages should not be 1,637 chapters.
      */
-    private fun chaptersOf(bookTitle: String, parts: List<Part>): List<Chapter> {
+    private fun chaptersOf(bookTitle: String, parts: List<Part>, raws: MutableList<String>? = null): List<Chapter> {
         val out = ArrayList<Chapter>()
         val cur = StringBuilder()
+        val curRaw = StringBuilder()
         var curTitle: String? = null
+        // one raw text per chapter, when the split stays one for one
+        var exact = true
 
         fun flush() {
             val text = cur.toString().trim()
+            val raw = curRaw.toString().trim()
             cur.setLength(0)
+            curRaw.setLength(0)
             val t = curTitle
             curTitle = null
             if (text.isEmpty()) return
             // an untitled chapter is numbered by its place in the book, so the list reads in order
             val name = t ?: "$bookTitle (${out.size + 1})"
-            if (text.length <= CHAPTER_TARGET * 3) out.add(Chapter(name, text))
-            else out.addAll(Text.chapterize(text, name))
+            if (text.length <= CHAPTER_TARGET * 3) {
+                out.add(Chapter(name, text))
+                raws?.add(raw)
+            } else {
+                out.addAll(Text.chapterize(text, name))
+                exact = false
+            }
         }
 
         for (p in parts) {
@@ -103,15 +118,18 @@ object EpubReader {
                 flush()
                 curTitle = p.title
                 cur.append(p.text)
+                curRaw.append(p.raw)
                 flush()
                 continue
             }
-            if (cur.isNotEmpty()) cur.append("\n\n")
+            if (cur.isNotEmpty()) { cur.append("\n\n"); curRaw.append("\n\n") }
             cur.append(p.text)
+            curRaw.append(p.raw)
             if (cur.length >= CHAPTER_TARGET) flush()
         }
         flush()
         if (out.isEmpty()) throw ImportException("no readable text in EPUB")
+        if (!exact) raws?.clear()
         return out
     }
 

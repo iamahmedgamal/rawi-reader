@@ -179,6 +179,7 @@ class Importer(private val ctx: Context, private val store: Store) {
             store.setMachineRead(it.id, machineRead)
             store.setKeepTashkeel(it.id, book.keepTashkeel)
             store.saveRawText(it.id, book.raw)
+            if (book.chapterRaws.size == book.chapters.size) store.saveRawChapters(it.id, book.chapterRaws)
         }
     }
 
@@ -194,11 +195,13 @@ class Importer(private val ctx: Context, private val store: Store) {
         // the Word file is where a vocalised book actually arrives, so the ratio is measured on its raw text
         val rawText = DocxReader.text(doc)
         val keep = Tashkeel.keep(rawText)
-        val sections = DocxReader.sections(doc, title, keep)
+        val chapterRaws = ArrayList<String>()
+        val sections = DocxReader.sections(doc, title, keep, chapterRaws)
         if (sections != null) return store.add(title, sections).also {
             store.setKind(it.id, "docx")
             store.setKeepTashkeel(it.id, keep)
             store.saveRawText(it.id, rawText)
+            if (chapterRaws.size == sections.size) store.saveRawChapters(it.id, chapterRaws)
         }
         return store.add(title, Text.chapterize(ArabicFix.normalize(Text.clean(rawText), keep), title)).also {
             store.setKind(it.id, "docx")
