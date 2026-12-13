@@ -580,9 +580,9 @@ class MainActivity : ComponentActivity() {
             }
             if (texts != null) {
                 withContext(Dispatchers.IO) { store.replaceChapterTexts(id, texts) }
-                // the player holds the old text, so it is stopped and reopened on the same book
-                Reader.send(this@MainActivity, Reader.ACTION_STOP)
-                Reader.open(this@MainActivity, id, play = false)
+                // the player holds the old text: reload asks it to read the book again rather than answer
+                // "already open" and keep reading what it had
+                Reader.open(this@MainActivity, id, play = false, reload = true)
             }
         }
     }

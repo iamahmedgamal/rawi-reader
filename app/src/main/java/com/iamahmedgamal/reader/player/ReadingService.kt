@@ -338,7 +338,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         }
         startFg()
         when (intent?.action) {
-            Reader.ACTION_OPEN -> openDoc(intent.getStringExtra("id") ?: return START_NOT_STICKY, intent.getBooleanExtra("play", true))
+            Reader.ACTION_OPEN -> openDoc(
+                intent.getStringExtra("id") ?: return START_NOT_STICKY,
+                intent.getBooleanExtra("play", true),
+                intent.getBooleanExtra("reload", false),
+            )
             Reader.ACTION_PLAY -> playNow()
             Reader.ACTION_PAUSE -> pauseNow()
             Reader.ACTION_TOGGLE -> if (playing) pauseNow() else playNow()
@@ -361,8 +365,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     // ---- document / position -------------------------------------------------
 
-    private fun openDoc(id: String, play: Boolean) {
-        if (doc?.id == id) { if (play) playNow(); return }
+    private fun openDoc(id: String, play: Boolean, reload: Boolean = false) {
+        if (doc?.id == id && !reload) { if (play) playNow(); return }
         pauseNow()
         var d = store.load(id) ?: return
         // a book OCR'd before the heading chaptering was added still has block chapters and no page starts;

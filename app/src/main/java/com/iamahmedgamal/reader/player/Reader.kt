@@ -81,6 +81,10 @@ object Reader {
         ContextCompat.startForegroundService(ctx, i)
     }
 
-    fun open(ctx: Context, docId: String, play: Boolean = true) =
-        send(ctx, ACTION_OPEN) { putExtra("id", docId); putExtra("play", play) }
+    /**
+     * [reload] re-reads a book the player already has open. Needed when its text changed under it, as the
+     * tashkeel switch does: without it the service answers "already open" and keeps reading the old text.
+     */
+    fun open(ctx: Context, docId: String, play: Boolean = true, reload: Boolean = false) =
+        send(ctx, ACTION_OPEN) { putExtra("id", docId); putExtra("play", play); putExtra("reload", reload) }
 }
