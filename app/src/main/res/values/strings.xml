@@ -242,6 +242,8 @@
     <string name="voice_needs_network_offline">The natural voice did not start. It needs a connection, and the service did not answer.</string>
     <string name="voice_needs_network_busy">The voice service did not answer. It needs internet and will be tried again.</string>
     <string name="voice_needs_network_paragraph">This paragraph could not be fetched. You can read it in the phone voice if you choose.</string>
+    <string name="voice_service_trouble_title">The voice service is not answering</string>
+    <string name="voice_service_trouble">The voice service dropped the connection. Try again, or read in the phone voice until it comes back.</string>
     <string name="voice_use_phone">Read with the phone voice</string>
     <string name="voice_retry">Try again</string>
     <string name="voice_phone_reading">The phone voice is reading now.</string>

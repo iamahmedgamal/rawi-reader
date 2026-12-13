@@ -242,6 +242,8 @@
     <string name="voice_needs_network_offline">الصوت الطبيعي لم يبدأ. يحتاج إلى إنترنت، والخدمة لم ترد.</string>
     <string name="voice_needs_network_busy">خدمة الصوت لم تستجب. تحتاج إلى إنترنت وسيجري إعادة المحاولة.</string>
     <string name="voice_needs_network_paragraph">تعذر تنزيل هذه الفقرة. يمكنك قراءتها بصوت الهاتف إن اخترت ذلك.</string>
+    <string name="voice_service_trouble_title">خدمة الصوت مش بترد</string>
+    <string name="voice_service_trouble">خدمة الصوت قطعت الاتصال. جرب تاني، أو اقرا بصوت الهاتف لحد ما ترجع.</string>
     <string name="voice_use_phone">اقرأ بصوت الهاتف</string>
     <string name="voice_retry">حاول مرة أخرى</string>
     <string name="voice_phone_reading">يقرأ الآن بصوت الهاتف.</string>
