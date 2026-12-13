@@ -48,6 +48,11 @@ class Store(private val ctx: Context) {
         if (j.has("u")) j.optInt("u") to j.optInt("pg") else null
     }.getOrNull()
 
+    /** True when this book arrived vocalised and keeps its tashkeel. */
+    fun keepTashkeel(id: String): Boolean = prefs.getBoolean("tk_$id", false)
+    fun setKeepTashkeel(id: String, v: Boolean) {
+        prefs.edit().apply { if (v) putBoolean("tk_$id", true) else remove("tk_$id") }.apply()
+    }
     /** True when this book's text came out of a recogniser rather than a text layer. */
     fun machineRead(id: String): Boolean = prefs.getBoolean("mr_$id", false)
     fun setMachineRead(id: String, v: Boolean) {

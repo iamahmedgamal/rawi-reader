@@ -19,7 +19,7 @@ import org.jsoup.nodes.Element
  * titles come from the book's own table of contents before its headings, and the title is cleaned.
  */
 object EpubReader {
-    class Book(val title: String, val chapters: List<Chapter>)
+    class Book(val title: String, val chapters: List<Chapter>, val keepTashkeel: Boolean = false)
 
     /** Same size Text.chapterize aims a chapter at; a chapter list of 1,600 entries is not navigable. */
     private const val CHAPTER_TARGET = 4000
@@ -43,7 +43,10 @@ object EpubReader {
         val title = cleanTitle(opf.selectFirst("metadata > dc|title, metadata > title")?.text(), fallbackTitle)
         val toc = tocLabels(files, opf, opfDir, manifest)
 
-        val parts = ArrayList<Part>()
+        // Read the spine's raw text first and only then normalise it: whether the book keeps its tashkeel
+        // is a property of the whole book, and it has to be known before the first chapter is normalised.
+        class RawPart(val label: String?, val heading: String?, val raw: String)
+        val raws = ArrayList<RawPart>()
         for (ref in opf.select("spine > itemref")) {
             val href = manifest[ref.attr("idref")] ?: continue
             val path = resolve(opfDir, href.substringBefore('#'))
@@ -52,13 +55,18 @@ object EpubReader {
             val raw = HtmlText.of(doc)
             if (raw.trim().length < MIN_TEXT) continue
             if (Boilerplate.isProducerPage(raw)) continue
-            val body = Boilerplate.clean(ArabicFix.normalize(Text.clean(raw))).trim()
-            if (body.length < MIN_TEXT) continue
             val heading = doc.selectFirst("h1, h2, h3")?.text()?.trim()?.takeIf { it.isNotEmpty() && it.length <= 120 }
-            parts.add(Part(toc[path] ?: heading, body))
+            raws.add(RawPart(toc[path], heading, raw))
+        }
+        val keep = Tashkeel.keep(raws.joinToString("\n") { it.raw })
+        val parts = ArrayList<Part>()
+        for (r in raws) {
+            val body = Boilerplate.clean(ArabicFix.normalize(Text.clean(r.raw), keep)).trim()
+            if (body.length < MIN_TEXT) continue
+            parts.add(Part(r.label ?: r.heading, body))
         }
         if (parts.isEmpty()) throw ImportException("no readable text in EPUB")
-        return Book(title, chaptersOf(title, parts))
+        return Book(title, chaptersOf(title, parts), keep)
     }
 
     /**

@@ -21,10 +21,15 @@ class Importer(private val ctx: Context, private val store: Store) {
     init { PDFBoxResourceLoader.init(ctx.applicationContext) }
 
     fun fromText(text: String, title: String?): Doc {
-        val clean = ArabicFix.normalize(Text.clean(text))
+        // the book's own text decides whether its marks are the reading or noise on top of it
+        val keep = Tashkeel.keep(text)
+        val clean = ArabicFix.normalize(Text.clean(text), keep)
         if (clean.isBlank()) throw ImportException("empty text")
         val t = title?.takeIf { it.isNotBlank() } ?: clean.lineSequence().first { it.isNotBlank() }.trim().take(60)
-        return store.add(t, Text.chapterize(clean, t)).also { store.setKind(it.id, "text") }
+        return store.add(t, Text.chapterize(clean, t)).also {
+            store.setKind(it.id, "text")
+            store.setKeepTashkeel(it.id, keep)
+        }
     }
 
     fun fromUrl(url: String): Doc {
@@ -133,8 +138,10 @@ class Importer(private val ctx: Context, private val store: Store) {
             // identity left, and a page the guard drops has to keep its place in the text as a line.
             val dict = OcrRepair.dictionary(ctx).keys
             var readable = 0
+            // measured on the raw text, before the page loop normalises anything
+            val keepTashkeel = Tashkeel.keep(pageTexts.joinToString("\n"))
             val pageList = Ocr.dropWatermarks(pageTexts, knownWords).map { t ->
-                val page = PageText.joinWrappedLines(ArabicFix.fix(Text.clean(Ocr.dropPageLines(t))))
+                val page = PageText.joinWrappedLines(ArabicFix.fix(Text.clean(Ocr.dropPageLines(t)), keepTashkeel = keepTashkeel))
                 // a page whose font has no Unicode map comes out as another alphabet: reading it aloud is
                 // worse than silence, but silence is not the same as absence, so it keeps its line
                 val lost = ArabicFix.looksUnreadable(page)
@@ -152,6 +159,7 @@ class Importer(private val ctx: Context, private val store: Store) {
                 store.setKind(id, "pdf")
                 store.setUnreadable(id, guarded.unreadable, pages)
                 store.setMachineRead(id, machineRead)
+                store.setKeepTashkeel(id, keepTashkeel)
             }
         }
     }
@@ -167,6 +175,7 @@ class Importer(private val ctx: Context, private val store: Store) {
         return store.add(book.title, book.chapters).also {
             store.setKind(it.id, "epub")
             store.setMachineRead(it.id, machineRead)
+            store.setKeepTashkeel(it.id, book.keepTashkeel)
         }
     }
 
@@ -179,9 +188,18 @@ class Importer(private val ctx: Context, private val store: Store) {
         val doc = xml ?: throw ImportException("not a valid Word file")
         // A manuscript marks its headings with Word's Heading styles; only when it does not are the
         // chapters guessed from the words in the text.
-        val sections = DocxReader.sections(doc, title)
-        if (sections != null) return store.add(title, sections).also { store.setKind(it.id, "docx") }
-        return store.add(title, Text.chapterize(ArabicFix.normalize(Text.clean(DocxReader.text(doc))), title)).also { store.setKind(it.id, "docx") }
+        // the Word file is where a vocalised book actually arrives, so the ratio is measured on its raw text
+        val rawText = DocxReader.text(doc)
+        val keep = Tashkeel.keep(rawText)
+        val sections = DocxReader.sections(doc, title, keep)
+        if (sections != null) return store.add(title, sections).also {
+            store.setKind(it.id, "docx")
+            store.setKeepTashkeel(it.id, keep)
+        }
+        return store.add(title, Text.chapterize(ArabicFix.normalize(Text.clean(rawText), keep), title)).also {
+            store.setKind(it.id, "docx")
+            store.setKeepTashkeel(it.id, keep)
+        }
     }
 
     private fun connect(url: String): HttpURLConnection {

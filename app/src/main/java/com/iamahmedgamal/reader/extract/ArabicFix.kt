@@ -44,11 +44,13 @@ object ArabicFix {
         '\u0671' to '\u0627'  // ٱ -> ا
     )
 
-    fun normalize(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFKC)
+    fun normalize(s: String, keepTashkeel: Boolean = false): String = Normalizer.normalize(s, Normalizer.Form.NFKC)
         .map { letterMap[it] ?: it }
         .joinToString("")
         .replace("\u0640", "") // tatweel
-        .replace(Regex("[\u064B-\u065F\u0670]"), "") // tashkeel: engines do better without partial diacritics
+        // tashkeel: engines do better without partial diacritics, so the default strips it. A book whose
+        // own text says the marks are the reading keeps them; see Tashkeel.
+        .let { if (keepTashkeel) it else it.replace(Regex("[\u064B-\u065F\u0670]"), "") }
 
     /** Was the raw text stored as presentation forms at all? Useful for diagnostics, not for reversing. */
     fun looksVisualOrder(raw: String) = hasPresentationForms(raw)
@@ -90,8 +92,8 @@ object ArabicFix {
     }
 
     /** Rules a-d: normalise, then repair each line in place. */
-    fun fix(raw: String, forceReverse: Boolean = false): String {
-        val norm = normalize(raw)
+    fun fix(raw: String, forceReverse: Boolean = false, keepTashkeel: Boolean = false): String {
+        val norm = normalize(raw, keepTashkeel)
         val ordered = if (!forceReverse) norm else norm.lines().joinToString("\n") { reverseLine(it) }
         return ordered.lines().joinToString("\n") { pairQuotes(moveLeadingPunctuation(it)) }
     }

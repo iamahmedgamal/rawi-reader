@@ -51,14 +51,14 @@ object DocxReader {
      * headings, which means it is a plain manuscript and the caller should fall back to splitting on
      * the text itself.
      */
-    fun sections(xml: String, fallbackTitle: String): List<Chapter>? {
+    fun sections(xml: String, fallbackTitle: String, keepTashkeel: Boolean = false): List<Chapter>? {
         val paras = paragraphs(xml)
         val heads = paras.withIndex().filter { it.value.heading && it.value.text.isNotBlank() }
         if (heads.size < 2) return null
         val out = ArrayList<Chapter>()
 
         fun body(from: Int, to: Int): String =
-            ArabicFix.normalize(Text.clean(paras.subList(from, to).joinToString("\n") { it.text })).trim()
+            ArabicFix.normalize(Text.clean(paras.subList(from, to).joinToString("\n") { it.text }), keepTashkeel).trim()
 
         val pre = body(0, heads.first().index)
         if (pre.length > 200) out.add(Chapter(fallbackTitle, pre))
