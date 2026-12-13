@@ -1,5 +1,18 @@
 # The voice: chosen, with its licence written down
 
+> **Correction, 13 December 2026 — read this before the rest.** What ships in the APK is
+> `GhaythMahadin/tiny-voca-arabic-v2.1` (Apache-2.0), not CLArTTS and not Nabra. CLArTTS was removed
+> from the build on 9 December after Ahmed rejected it by ear, and Nabra never shipped: its ONNX export
+> died on this box and it has never run on a phone. The asset is the truth:
+> `app/src/main/assets/voice/tinyvoca/model.onnx` with `model.json` beside it - 4.5M parameters,
+> 21 MB ONNX, 24 kHz mono, two voices (ids 7001 and 7003), Modern Standard Arabic only
+> (`PiperEngine.covers` returns true for Arabic alone), front end `ArabicG2P` phonemes plus
+> `ArabicVowelGuess` harakat in piper's id order, engine id `piper-<name>-v1`.
+> Measured prosody on the same sentence, semitone spread of the F0 track: Nabra 3.41, micro-voca 2.55,
+> tiny-voca 2.23. So the shipped voice is the least expressive of the three, and it is in the class
+> Ahmed has already rejected. Everything below is the 6 December record and is kept as history, not as
+> a description of the build.
+
 Ahmed, 6 Dec 12:0x: «ممكن تفكر في موضوع الرخصة وتشتغل ... احنا مش بنبيع يعني فبعد اذنك اشتغل زي
 ما انت عايز.» He also said he will not grade samples; the choice is ours. So: one voice, chosen here,
 recorded with the exact licence as written, and kept behind `SpeechEngine` so replacing it is one file.
@@ -99,7 +112,7 @@ What ships today and what is next, in one place:
 
 | | shipped voice | upgrade voice |
 |---|---|---|
-| model | CLArTTS Piper voice (`ar_JO-clartts-medium`) | Nabra-82M (`oddadmix/Nabra-82M-v0.1`), voice `af_msa` |
+| model | **tiny-voca-arabic-v2.1** (what actually ships since 9 Dec; this row said CLArTTS until 13 Dec) | Nabra-82M (`oddadmix/Nabra-82M-v0.1`), voice `af_msa` |
 | licence as written | model card: dataset "Attribution 4.0 International" (CC BY 4.0) | repository card metadata `license: apache-2.0` |
 | where | https://huggingface.co/rhasspy/piper-voices (ar/ar_JO/clartts/medium), dataset https://www.clartts.com/ | https://huggingface.co/oddadmix/Nabra-82M-v0.1 |
 | LICENSE file in repo | n/a (model card) | **none**; the card frontmatter is the whole record |

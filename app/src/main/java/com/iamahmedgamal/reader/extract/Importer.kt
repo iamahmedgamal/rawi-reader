@@ -144,9 +144,14 @@ class Importer(private val ctx: Context, private val store: Store) {
             if (readable == 0) throw ImportException("this PDF has no readable text")
             // one run of pages through the shared guard: the text with its marks, and the count the reader is told
             val guarded = PageText.guardPages(pageList, dict)
+            // The readability guard asks whether these are real Arabic words, and on a bad OCR text layer
+            // they are: every fragment is a word, in the wrong order inside the line. This asks the other
+            // question, over the same first pages, so the reader is told before the book is read aloud.
+            val machineRead = MachineRead.looksMachineRead(pageTexts.take(40).joinToString("\n"))
             return store.add(title, Text.chapterize(guarded.text, title), id).also {
                 store.setKind(id, "pdf")
                 store.setUnreadable(id, guarded.unreadable, pages)
+                store.setMachineRead(id, machineRead)
             }
         }
     }
@@ -158,7 +163,11 @@ class Importer(private val ctx: Context, private val store: Store) {
             while (e != null) { if (!e.isDirectory) files[e.name] = z.readBytes(); e = z.nextEntry }
         }
         val book = EpubReader.read(files, title)
-        return store.add(book.title, book.chapters).also { store.setKind(it.id, "epub") }
+        val machineRead = MachineRead.looksMachineRead(book.chapters.take(40).joinToString("\n") { it.text })
+        return store.add(book.title, book.chapters).also {
+            store.setKind(it.id, "epub")
+            store.setMachineRead(it.id, machineRead)
+        }
     }
 
     private fun fromDocx(uri: Uri, title: String): Doc {

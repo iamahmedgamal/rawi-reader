@@ -628,7 +628,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (clip != null && playClip(clip)) return
         // The neural voice is the voice he chose: wait for this sentence's audio rather than read it in a
         // voice he rejected. A refusal or a spent quota falls through to the bundled voice, never silence.
-        if (neuralReady()) {
+        // A phone on a connected network with no route out is not online: asking the endpoint anyway
+        // costs the twenty-second timeout on every sentence, which reads as a broken app. One check
+        // before the first attempt sends the sentence straight to the bundled voice instead.
+        val online = hasValidatedInternet()
+        if (neuralReady() && online) {
             val text = sentences.getOrNull(sIdx).orEmpty()
             val key = AudioCache.key(store.neuralVoice, settingsFor(sIdx), text)
             // a paragraph that already failed twice, or a wait the endpoint asked for, means this sentence
@@ -648,7 +652,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         }
         val source = ProviderPolicy.sourceFor(
             lang = if (Text.arabicRatio(s) > 0.3) LangSplit.Lang.AR else LangSplit.Lang.LATIN,
-            onlineConfigured = onlineConfigured(),
+            onlineConfigured = onlineConfigured() && online,
             engine = speechEngine,
             cacheHit = false,
             backingOff = !ProviderPolicy.retryOnlineAfter(onlineFailures, lastOnlineFailureMs, System.currentTimeMillis()),
@@ -909,6 +913,16 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private fun abandonFocus() { focusReq?.let { audio.abandonAudioFocusRequest(it) }; focusReq = null }
 
+    /** True when the phone has a validated internet connection right now. */
+    private fun hasValidatedInternet(): Boolean {
+        val cm = getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+            as? android.net.ConnectivityManager ?: return false
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
     // ---- state, session, notification ---------------------------------------
 
     private fun publishState() {
@@ -926,6 +940,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             voiceMissing = Reader.state.value.voiceMissing,
             voiceWrongLocale = Reader.state.value.voiceWrongLocale,
             voiceFallback = Reader.state.value.voiceFallback,
+            machineRead = d != null && store.machineRead(d.id),
             voiceName = readableVoiceName(),
             // a chapter that is still being read from the scan has nothing to speak yet: say so instead of
             // looking stuck, and carry the page progress so the reader can show it

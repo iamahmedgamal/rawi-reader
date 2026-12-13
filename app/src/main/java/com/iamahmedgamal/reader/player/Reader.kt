@@ -33,6 +33,11 @@ data class PlayState(
     val voiceNeedsNetwork: Boolean = false,
     /** Why the neural voice could not fetch: "offline", "refused", "rate" or "paragraph". */
     val voiceNeedsNetworkReason: String = "",
+    /**
+     * True when this book's text came out of a recogniser rather than a text layer. The words are real
+     * Arabic; their order inside a line often is not, so the screen says so before the book is read.
+     */
+    val machineRead: Boolean = false,
     /** 1-based PDF page for the sentence being read; 0 when this book has no page view. */
     val page: Int = 0,
     /** Word of the current sentence being spoken, -1 when the engine gives no position. */

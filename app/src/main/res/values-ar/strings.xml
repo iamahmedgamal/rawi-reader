@@ -15,6 +15,8 @@
     <string name="import_reason_network">مفيش نت</string>
     <string name="import_reason_unsupported">الملف مش مدعوم</string>
     <string name="import_reason_not_article">اللينك مش مقال</string>
+    <string name="import_reason_link_refused">الموقع رفض يفتح اللينك</string>
+    <string name="import_reason_server_error">الموقع نفسه فيه مشكلة، جرب تاني بعد شوية</string>
     <string name="import_reason_unreadable">مفيش نص مقروء في الملف</string>
     <string name="import_reason_empty">الملف فاضي</string>
     <string name="import_reason_cannot_open">مقدرناش نفتح الملف</string>
@@ -242,6 +244,38 @@
     <string name="voice_needs_network_offline">الصوت الطبيعي لم يبدأ. يحتاج إلى إنترنت، والخدمة لم ترد.</string>
     <string name="voice_needs_network_busy">خدمة الصوت لم تستجب. تحتاج إلى إنترنت وسيجري إعادة المحاولة.</string>
     <string name="voice_needs_network_paragraph">تعذر تنزيل هذه الفقرة. يمكنك قراءتها بصوت الهاتف إن اخترت ذلك.</string>
+    <string name="voice_service_trouble_title">خدمة الصوت مش بترد</string>
+    <string name="voice_service_trouble">خدمة الصوت قطعت الاتصال. جرب تاني، أو اقرأ بصوت الهاتف لحد ما ترجع.</string>
+
+    <!-- Import review screen and import progress: final copy, 13 Dec. -->
+    <string name="review_title">قبل ما تبدأ</string>
+    <string name="review_meta">%1$s · %2$s</string>
+    <plurals name="review_pages">
+        <item quantity="one">صفحة واحدة</item>
+        <item quantity="two">صفحتين</item>
+        <item quantity="few">%1$d صفحات</item>
+        <item quantity="many">%1$d صفحة</item>
+        <item quantity="other">%1$d صفحة</item>
+    </plurals>
+    <plurals name="review_chapters">
+        <item quantity="one">فصل واحد</item>
+        <item quantity="two">فصلين</item>
+        <item quantity="few">%1$d فصول</item>
+        <item quantity="many">%1$d فصلًا</item>
+        <item quantity="other">%1$d فصل</item>
+    </plurals>
+    <string name="review_preview">أول سطر من الكتاب</string>
+    <string name="review_start">ابدأ القراءة</string>
+    <string name="review_another">اختار ملف تاني</string>
+    <string name="review_scanned">الكتاب ده صور، فهنقراه صفحة صفحة.</string>
+    <string name="import_progress">بنجهز الكتاب… %1$d من %2$d</string>
+    <string name="import_progress_working">بنجهز الكتاب…</string>
+    <string name="import_cancel">بطّل الاستيراد</string>
+    <string name="import_cancelled">وقفنا الاستيراد، والكتاب ماتسجلش.</string>
+    <string name="prerender_ready">جاهز للسمع من غير نت · %1$d من %2$d</string>
+    <string name="import_machine_read">نص الكتاب ده مقروء آليًا، ممكن تلاقي جمل مش مترتبة. تقدر تسمعه زي ما هو.</string>
+    <string name="import_machine_read_keep">اسمع زي ما هو</string>
+    <string name="import_machine_read_other">اختار ملف تاني</string>
     <string name="voice_use_phone">اقرأ بصوت الهاتف</string>
     <string name="voice_retry">حاول مرة أخرى</string>
     <string name="voice_phone_reading">يقرأ الآن بصوت الهاتف.</string>

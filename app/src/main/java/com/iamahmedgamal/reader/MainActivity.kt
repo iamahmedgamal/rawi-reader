@@ -747,6 +747,36 @@ class MainActivity : ComponentActivity() {
                         stringResource(R.string.voice_neural_hamed)
                     else -> st.voiceName ?: stringResource(R.string.voice_default)
                 }
+                // A book whose text a recogniser produced is worth one sentence before it is read aloud:
+                // the words are real, the order inside the line often is not. Shown once per book, and
+                // the reader keeps the book or picks another; it never blocks the import.
+                val machineReadId = st.docId
+                if (st.machineRead && machineReadId != null && !store.machineReadKept(machineReadId)) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.padding(top = 8.dp).fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                stringResource(R.string.import_machine_read),
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.Center
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(top = 4.dp)
+                            ) {
+                                Button({ store.markMachineReadKept(machineReadId) }) {
+                                    Text(stringResource(R.string.import_machine_read_keep))
+                                }
+                                TextButton({ screen = "library" }) {
+                                    Text(stringResource(R.string.import_machine_read_other))
+                                }
+                            }
+                        }
+                    }
+                }
                 VoiceLine(
                     label = if (store.neuralOn)
                         stringResource(R.string.voice_playing_online, playingVoice)
@@ -758,6 +788,9 @@ class MainActivity : ComponentActivity() {
                 // to show), the good voice unavailable with the reason and a button that offers the phone's
                 // voice, and the phone's voice reading because someone pressed that button. The phone's voice
                 // is never reached on its own: it is the voice he rejected.
+                // The card below only says "needs internet" when the phone really has no network; a
+                // service that dropped the connection is reported as the service's problem.
+                val online = rememberIsOnline()
                 if (st.voiceFallback) {
                     Column(Modifier.padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(stringResource(R.string.voice_phone_reading),
@@ -775,14 +808,16 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.padding(top = 8.dp).fillMaxWidth()
                     ) {
                         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(R.string.voice_needs_network_title),
+                            Text(stringResource(if (online) R.string.voice_service_trouble_title else R.string.voice_needs_network_title),
                                 style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
                             Text(
                                 stringResource(
-                                    when (st.voiceNeedsNetworkReason) {
-                                        "refused", "rate" -> R.string.voice_needs_network_busy
-                                        "paragraph" -> R.string.voice_needs_network_paragraph
-                                        else -> R.string.voice_needs_network_offline
+                                    when {
+                                        !online -> R.string.voice_needs_network_offline
+                                        st.voiceNeedsNetworkReason == "refused" || st.voiceNeedsNetworkReason == "rate" ->
+                                            R.string.voice_needs_network_busy
+                                        st.voiceNeedsNetworkReason == "paragraph" -> R.string.voice_needs_network_paragraph
+                                        else -> R.string.voice_service_trouble
                                     }
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
@@ -967,4 +1002,37 @@ class MainActivity : ComponentActivity() {
                 }
             } })
     }
+}
+/**
+ * True when the phone has a validated internet connection right now, and it keeps itself current.
+ * The voice card uses it so a dropped connection to the voice service is never reported to the reader
+ * as his own network failing: on 9 December the app said "needs internet" over a working Wi-Fi.
+ */
+@androidx.compose.runtime.Composable
+private fun rememberIsOnline(): Boolean {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var online by remember { mutableStateOf(hasInternet(ctx)) }
+    DisposableEffect(ctx) {
+        val cm = ctx.getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+            as? android.net.ConnectivityManager
+        val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) { online = hasInternet(ctx) }
+            override fun onLost(network: android.net.Network) { online = hasInternet(ctx) }
+            override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                online = hasInternet(ctx)
+            }
+        }
+        val registered = runCatching { cm?.registerDefaultNetworkCallback(cb) }.isSuccess
+        onDispose { if (registered) runCatching { cm?.unregisterNetworkCallback(cb) } }
+    }
+    return online
+}
+
+private fun hasInternet(ctx: android.content.Context): Boolean {
+    val cm = ctx.getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+        as? android.net.ConnectivityManager ?: return false
+    val network = cm.activeNetwork ?: return false
+    val caps = cm.getNetworkCapabilities(network) ?: return false
+    return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }

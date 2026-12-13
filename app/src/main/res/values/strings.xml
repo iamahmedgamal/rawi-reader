@@ -15,6 +15,8 @@
     <string name="import_reason_network">No internet connection</string>
     <string name="import_reason_unsupported">That file type isn\'t supported</string>
     <string name="import_reason_not_article">That link isn\'t an article</string>
+    <string name="import_reason_link_refused">The site refused to open the link</string>
+    <string name="import_reason_server_error">The site itself is having a problem, try again shortly</string>
     <string name="import_reason_unreadable">No readable text in that file</string>
     <string name="import_reason_empty">That file is empty</string>
     <string name="import_reason_cannot_open">Couldn\'t open that file</string>
@@ -242,6 +244,32 @@
     <string name="voice_needs_network_offline">The natural voice did not start. It needs a connection, and the service did not answer.</string>
     <string name="voice_needs_network_busy">The voice service did not answer. It needs internet and will be tried again.</string>
     <string name="voice_needs_network_paragraph">This paragraph could not be fetched. You can read it in the phone voice if you choose.</string>
+    <string name="voice_service_trouble_title">The voice service is not answering</string>
+    <string name="voice_service_trouble">The voice service dropped the connection. Try again, or read in the phone voice until it comes back.</string>
+
+    <!-- Import review screen and import progress: final copy, 13 Dec. -->
+    <string name="review_title">Before you start</string>
+    <string name="review_meta">%1$s · %2$s</string>
+    <plurals name="review_pages">
+        <item quantity="one">1 page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <plurals name="review_chapters">
+        <item quantity="one">1 chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
+    <string name="review_preview">First line of the book</string>
+    <string name="review_start">Start reading</string>
+    <string name="review_another">Choose another file</string>
+    <string name="review_scanned">This book is pages of images, so we read it page by page.</string>
+    <string name="import_progress">Preparing the book… %1$d of %2$d</string>
+    <string name="import_progress_working">Preparing the book…</string>
+    <string name="import_cancel">Cancel import</string>
+    <string name="import_cancelled">Import stopped. Nothing was saved.</string>
+    <string name="prerender_ready">Ready to listen offline · %1$d of %2$d</string>
+    <string name="import_machine_read">This book\'s text was read by a machine, so some sentences may come out in the wrong order. You can listen to it as it is.</string>
+    <string name="import_machine_read_keep">Listen as it is</string>
+    <string name="import_machine_read_other">Choose another file</string>
     <string name="voice_use_phone">Read with the phone voice</string>
     <string name="voice_retry">Try again</string>
     <string name="voice_phone_reading">The phone voice is reading now.</string>

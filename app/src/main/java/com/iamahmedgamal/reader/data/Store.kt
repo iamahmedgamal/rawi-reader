@@ -48,6 +48,15 @@ class Store(private val ctx: Context) {
         if (j.has("u")) j.optInt("u") to j.optInt("pg") else null
     }.getOrNull()
 
+    /** True when this book's text came out of a recogniser rather than a text layer. */
+    fun machineRead(id: String): Boolean = prefs.getBoolean("mr_$id", false)
+    fun setMachineRead(id: String, v: Boolean) {
+        prefs.edit().apply { if (v) putBoolean("mr_$id", true) else remove("mr_$id") }.apply()
+    }
+    /** True once the reader was told and chose to keep the book as it is: the line is shown once. */
+    fun machineReadKept(id: String): Boolean = prefs.getBoolean("mrk_$id", false)
+    fun markMachineReadKept(id: String) { prefs.edit().putBoolean("mrk_$id", true).apply() }
+
     fun ocrNext(id: String): Int? = prefs.getInt("ocr_$id", -1).takeIf { it >= 0 }
     fun setOcrNext(id: String, page: Int?) {
         prefs.edit().apply { if (page == null) remove("ocr_$id") else putInt("ocr_$id", page) }.apply()
