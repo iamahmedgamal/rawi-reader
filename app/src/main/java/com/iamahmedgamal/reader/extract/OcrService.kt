@@ -51,6 +51,9 @@ class OcrService : Service() {
         val dict = OcrRepair.dictionary(this).keys
         Ocr.Engine(this).use { engine ->
             for (id in store.pendingOcr()) {
+                runningIds = runningIds + id
+                if (isCancelled(id)) { runningIds = runningIds - id; dropBook(store, id); continue }
+                var stopped = false
                 val pdf = store.sourcePdf(id)
                 if (!pdf.exists()) { store.setOcrNext(id, null); continue }
                 val layer = try { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(this); com.tom_roush.pdfbox.pdmodel.PDDocument.load(pdf) } catch (e: Throwable) { null }
@@ -63,6 +66,9 @@ class OcrService : Service() {
                         var unreadable = 0
                         var lastChapter = -1
                         while (next < total) {
+                            // checked before a page, never after the last one: a cancel that arrives with
+                            // the book already complete is a late one and completes the import instead
+                            if (isCancelled(id)) { stopped = true; break }
                             val end = minOf(next + Ocr.PAGES_PER_CHAPTER, total)
                             val raw = ArrayList<String>()
                             for (p in next until end) {
@@ -123,6 +129,8 @@ class OcrService : Service() {
                     }
                 }
                 try { layer?.close() } catch (e: Throwable) {}
+                runningIds = runningIds - id
+                if (stopped) { dropBook(store, id); continue }
                 // the source PDF stays: the page view reads it, and deleting it here took the page view
                 // away from every scanned book the moment its OCR finished. Store.delete still removes it
                 // with the book itself.
@@ -132,7 +140,41 @@ class OcrService : Service() {
     }
 
     companion object {
+        /**
+         * Books the reader cancelled while their pass was running. Per book, not per service: the person
+         * pressed cancel on the import in front of them, and stopping the queue would silently cancel a
+         * book they are not looking at.
+         */
+        private val cancelled = java.util.Collections.synchronizedSet(HashSet<String>())
+
+        /** The books this pass is working on right now. A cancel for anything else is a late one. */
+        @Volatile private var runningIds: Set<String> = emptySet()
+
         fun start(ctx: android.content.Context) =
             androidx.core.content.ContextCompat.startForegroundService(ctx, Intent(ctx, OcrService::class.java))
+
+        /**
+         * Stop one book's pass. A cancel that lands after that book's last page has been written does
+         * nothing: finished work is not discarded. The mark is dropped as soon as its cleanup runs, so
+         * importing the same file again later in the session is not cancelled before it starts.
+         */
+        fun cancel(id: String) {
+            if (id in runningIds) cancelled.add(id)
+        }
+
+        private fun isCancelled(id: String) = id in cancelled
+        private fun clearCancel(id: String) { cancelled.remove(id) }
+    }
+
+    /**
+     * Cancel: the book, its private copy and any chapters already written go, and the shelf is left as it
+     * was. Nothing here touches another book's work.
+     */
+    private fun dropBook(store: Store, id: String) {
+        runCatching { store.sourcePdf(id).delete() }
+        runCatching { store.delete(id) }
+        runCatching { store.setOcrNext(id, null) }
+        clearCancel(id)
+        Ocr.progress.value = OcrProgress()
     }
 }

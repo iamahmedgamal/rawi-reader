@@ -590,6 +590,16 @@ class MainActivity : ComponentActivity() {
             // a scan is prepared in the background, so its notice is information, not a decision
             if (store.ocrNext(d.id) != null) {
                 ReviewNotice(stringResource(R.string.review_scanned))
+                // A long scan can be stopped from here, and stopping it leaves nothing behind: the book,
+                // its private copy and the chapters already written go with it. A cancel that arrives
+                // after the last page is a late one and the import stands.
+                TextButton({
+                    com.iamahmedgamal.reader.extract.OcrService.cancel(d.id)
+                    reviewDoc = null
+                    reviewMachineRead = false
+                    docs = store.list()
+                    screen = "library"
+                }) { Text(stringResource(R.string.import_cancel)) }
             }
             store.unreadable(d.id)?.let { (bad, total) ->
                 if (bad > 0) ReviewNotice(
