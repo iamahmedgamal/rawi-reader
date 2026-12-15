@@ -1,0 +1,28 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Open book: two pages + spine, white on teal background -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,30 L54,78 C46,72 36,70 26,72 L26,32 C36,30 46,32 54,30 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,30 L54,78 C62,72 72,70 82,72 L82,32 C72,30 62,32 54,30 Z" />
+    <path
+        android:fillColor="#00696D"
+        android:pathData="M52,32 L56,32 L56,80 L52,80 Z" />
+    <path
+        android:fillColor="#00696D"
+        android:pathData="M30,38 L50,36 L50,40 L30,42 Z" />
+    <path
+        android:fillColor="#00696D"
+        android:pathData="M30,46 L50,44 L50,48 L30,50 Z" />
+    <path
+        android:fillColor="#00696D"
+        android:pathData="M58,36 L78,38 L78,42 L58,40 Z" />
+    <path
+        android:fillColor="#00696D"
+        android:pathData="M58,44 L78,46 L78,50 L58,48 Z" />
+</vector>

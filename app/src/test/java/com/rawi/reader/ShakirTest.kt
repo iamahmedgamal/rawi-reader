@@ -1,0 +1,217 @@
+package com.rawi.reader
+
+import com.rawi.reader.data.model.DEFAULT_VOICE_PROFILE_ID
+import com.rawi.reader.data.model.EngineType
+import com.rawi.reader.data.model.Language
+import com.rawi.reader.data.model.Mood
+import com.rawi.reader.data.model.Sentence
+import com.rawi.reader.data.model.READING_SPEEDS
+import com.rawi.reader.data.model.VOICE_PROFILES
+import com.rawi.reader.data.model.VoiceCategory
+import com.rawi.reader.data.model.defaultVoiceProfile
+import com.rawi.reader.tts.CachePolicy
+import com.rawi.reader.tts.EdgeTts
+import com.rawi.reader.tts.VoiceManager
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Shakir-default + offline behaviour, on the JVM (no phone, no network).
+ * These prove the DECISIONS (default voice, no flat fallback, offline
+ * message, SSML/cache correctness). They do NOT prove Microsoft's
+ * service accepts this client — that needs a real phone online.
+ */
+class ShakirTest {
+
+    private fun sentence(text: String, lang: Language = Language.ARABIC) =
+        Sentence(0, 0, 0, text, lang)
+
+    @Test
+    fun defaultVoice_isShakirEgyptianNeural() {
+        assertEquals("shakir", DEFAULT_VOICE_PROFILE_ID)
+        val profile = defaultVoiceProfile()
+        assertEquals("شاكر", profile.arabicName)
+        assertEquals("ar-EG-ShakirNeural", profile.edgeVoiceId)
+        assertEquals(profile, VOICE_PROFILES.first())
+    }
+
+    @Test
+    fun defaultEngine_isShakir_andNeedsInternet() {
+        assertEquals(EngineType.SHAKIR, VoiceManager.ENGINE_PRIORITY.first())
+        assertTrue(EngineType.SHAKIR.needsInternet())
+        assertFalse(EngineType.PIPER.needsInternet())
+        assertFalse(EngineType.SYSTEM.needsInternet())
+    }
+
+    @Test
+    fun offline_saysNeedsNet_neverFlatFallback() {
+        assertTrue(EdgeTts.OFFLINE_MESSAGE.contains("محتاج نت"))
+        assertTrue(EdgeTts.OFFLINE_MESSAGE.contains("أوفلاين"))
+        assertTrue(VoiceManager.isNeedsInternetError(EdgeTts.OFFLINE_MESSAGE))
+        // The core rule: no engine error auto-switches to another voice.
+        for (engine in EngineType.values()) {
+            assertFalse(
+                "auto-fallback must stay off for $engine",
+                VoiceManager.shouldAutoFallback(engine)
+            )
+        }
+    }
+
+    @Test
+    fun shakir_sameVoiceForArabicAndEnglish() {
+        assertTrue(EdgeTts.keepsSameVoiceAcrossLanguages(defaultVoiceProfile()))
+        assertEquals(
+            "ar-EG-ShakirNeural",
+            EdgeTts.voiceFor(defaultVoiceProfile(), sentence("hello", Language.ENGLISH))
+        )
+    }
+
+    @Test
+    fun ssml_escapesXml_andCarriesVoiceAndProsody() {
+        val ssml = EdgeTts.buildSsml(
+            "قال <أهلاً> & \"سلام\"",
+            defaultVoiceProfile(),
+            sentence("قال أهلاً"),
+            Mood.CALM,
+            1f
+        )
+        assertTrue(ssml.contains("ar-EG-ShakirNeural"))
+        assertTrue(ssml.contains("xml:lang='ar-EG'"))
+        assertTrue(ssml.contains("&lt;أهلاً&gt;"))
+        assertTrue(ssml.contains("&amp;"))
+        assertFalse(ssml.contains("<أهلاً>"))
+        assertTrue(ssml.contains("rate='+0%'"))
+    }
+
+    @Test
+    fun prosody_rateScalesWithUserSpeed() {
+        val profile = defaultVoiceProfile()
+        assertEquals("+0%", EdgeTts.ratePercent(1f, profile, Mood.CALM))
+        assertEquals("+100%", EdgeTts.ratePercent(2f, profile, Mood.CALM))
+        assertEquals("-50%", EdgeTts.ratePercent(0.5f, profile, Mood.CALM))
+    }
+
+    @Test
+    fun cacheKey_stableForSameSentence_changesWithRateOrText() {
+        val profile = defaultVoiceProfile()
+        val s = sentence("أهلاً بيك في راوي.")
+        val a = EdgeTts.cacheKey("أهلاً بيك في راوي.", profile, s, Mood.CALM, 1f)
+        val b = EdgeTts.cacheKey("أهلاً بيك في راوي.", profile, s, Mood.CALM, 1f)
+        val faster = EdgeTts.cacheKey("أهلاً بيك في راوي.", profile, s, Mood.CALM, 1.5f)
+        val other = EdgeTts.cacheKey("جملة تانية خالص.", profile, s, Mood.CALM, 1f)
+        assertEquals(a, b)
+        assertNotEquals(a, faster)
+        assertNotEquals(a, other)
+        assertEquals(64, a.length) // sha-256 hex
+    }
+
+    @Test
+    fun secMsGec_isUppercaseSha256Hex_andStableWithinFiveMinutes() {
+        val t = 1_700_000_100L
+        val token = EdgeTts.secMsGec(t)
+        assertEquals(64, token.length)
+        assertTrue(token.all { it in '0'..'9' || it in 'A'..'F' })
+        assertEquals(token, EdgeTts.secMsGec(t + 60)) // same 5-min window
+        assertNotEquals(token, EdgeTts.secMsGec(t + 3600))
+        val url = EdgeTts.wssUrl("abc123", t)
+        assertTrue(url.startsWith("wss://speech.platform.bing.com/"))
+        assertTrue(url.contains("ConnectionId=abc123"))
+        assertTrue(url.contains("Sec-MS-GEC=$token"))
+    }
+
+    @Test
+    fun wordBoundaries_parseAndMapToCharOffsets() {
+        val json = """
+            {"Metadata":[
+              {"Type":"WordBoundary","Data":{"Offset":1000000,"Duration":2000000,
+               "text":{"Text":"أهلاً","Length":5,"BoundaryType":"WordBoundary"}}},
+              {"Type":"WordBoundary","Data":{"Offset":3000000,"Duration":2000000,
+               "text":{"Text":"بيك","Length":3,"BoundaryType":"WordBoundary"}}}
+            ]}
+        """.trimIndent()
+        val boundaries = EdgeTts.parseWordBoundaries(json)
+        assertEquals(2, boundaries.size)
+        assertEquals("أهلاً", boundaries[0].word)
+        val offsets = EdgeTts.boundaryCharOffsets(boundaries, "أهلاً بيك في راوي.")
+        assertEquals(listOf(100L to 0, 300L to 6), offsets)
+        assertTrue(EdgeTts.parseWordBoundaries("not json").isEmpty())
+        assertTrue(EdgeTts.parseWordBoundaries("").isEmpty())
+    }
+
+    @Test
+    fun girlProfile_usesSalmaOnEdge() {
+        val girl = VOICE_PROFILES.first { it.id == "girl" }
+        assertEquals("ar-EG-SalmaNeural", girl.edgeVoiceId)
+    }
+
+    @Test
+    fun wordBoundaries_unicodeEscapedArabic_stillMaps() {
+        // Service may send Arabic words as \uXXXX escapes.
+        val json = "{\"Metadata\":[{\"Type\":\"WordBoundary\"," +
+            "\"Data\":{\"Offset\":1000000,\"Duration\":2000000," +
+            "\"text\":{\"Text\":\"\\u0623\\u0647\\u0644\\u0627\\u064b\"," +
+            "\"Length\":5,\"BoundaryType\":\"WordBoundary\"}}}]}"
+        val boundaries = EdgeTts.parseWordBoundaries(json)
+        assertEquals(1, boundaries.size)
+        assertEquals("أهلاً", boundaries[0].word)
+        assertEquals(listOf(100L to 0),
+            EdgeTts.boundaryCharOffsets(boundaries, "أهلاً بيك."))
+    }
+
+    @Test
+    fun adultWomanVoice_exists_andManDiffersFromShakir() {
+        val salma = VOICE_PROFILES.first { it.id == "salma" }
+        assertEquals(VoiceCategory.WOMAN, salma.category)
+        assertEquals("ar-EG-SalmaNeural", salma.edgeVoiceId)
+        assertEquals(1.0f, salma.pitch)
+        val man = VOICE_PROFILES.first { it.id == "man" }
+        assertNotEquals(defaultVoiceProfile().pitch, man.pitch)
+        // Every category Ahmed asked for is present, plus adult woman.
+        val categories = VOICE_PROFILES.map { it.category }.toSet()
+        assertTrue(categories.containsAll(VoiceCategory.values().toList()))
+    }
+
+    @Test
+    fun allCacheKeys_coversEveryProfileMoodSpeed() {
+        val s = sentence("جملة للاختبار.")
+        val keys = EdgeTts.allCacheKeys(s.text, s)
+        for (profile in VOICE_PROFILES) {
+            for (mood in Mood.values()) {
+                for (rate in READING_SPEEDS) {
+                    assertTrue(
+                        EdgeTts.cacheKey(s.text, profile, s, mood, rate) in keys
+                    )
+                }
+            }
+        }
+        // A different sentence shares no keys with this one.
+        val other = sentence("جملة تانية خالص.")
+        assertTrue(EdgeTts.allCacheKeys(other.text, other).intersect(keys).isEmpty())
+    }
+
+    @Test
+    fun cacheEviction_oldestFirst_respectsCapAndProtection() {
+        val mb = 1024L * 1024
+        val entries = listOf(
+            CachePolicy.Entry("a.mp3", 300 * mb, 1_000),
+            CachePolicy.Entry("b.mp3", 300 * mb, 2_000),
+            CachePolicy.Entry("c.mp3", 300 * mb, 3_000)
+        )
+        // 900MB over a 512MB cap: evict oldest two, keep newest.
+        assertEquals(
+            listOf("a.mp3", "b.mp3"),
+            CachePolicy.planEviction(entries)
+        )
+        // Protected oldest survives; the next oldest goes instead.
+        assertEquals(
+            listOf("b.mp3", "c.mp3"),
+            CachePolicy.planEviction(entries, protectedNames = setOf("a.mp3"))
+        )
+        // Under the cap: nothing evicted.
+        assertTrue(CachePolicy.planEviction(entries.take(1)).isEmpty())
+        assertEquals(512L * 1024 * 1024, CachePolicy.MAX_CACHE_BYTES)
+    }
+}

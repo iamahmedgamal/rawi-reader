@@ -1,0 +1,3 @@
+# Copy to local.properties and set your Android SDK path:
+#   cp local.properties.example local.properties
+sdk.dir=/home/hatch/workspace/rawi-app/tools/android-sdk
