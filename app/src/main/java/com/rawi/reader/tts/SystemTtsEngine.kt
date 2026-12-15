@@ -82,11 +82,14 @@ class SystemTtsEngine(private val appContext: Context) : TtsEngine {
     private suspend fun ensureInit(): Boolean {
         if (tts != null) return initResult == TextToSpeech.SUCCESS
         return suspendCancellableCoroutine { cont ->
-            val engine = TextToSpeech(appContext) { status ->
+            // the callback runs after this assignment, so it reads the variable rather than the val
+            // it used to name: a val cannot be referenced inside its own initialiser.
+            var created: TextToSpeech? = null
+            created = TextToSpeech(appContext) { status ->
                 initResult = status
                 if (status == TextToSpeech.SUCCESS) {
-                    tts = engine
-                    engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    tts = created
+                    created?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String) {
                             post { currentListener?.onStart() }
                         }
@@ -119,7 +122,7 @@ class SystemTtsEngine(private val appContext: Context) : TtsEngine {
                 if (cont.isActive) cont.resume(status == TextToSpeech.SUCCESS)
             }
             // Keep a reference even before init completes so stop() works.
-            tts = engine
+            tts = created
         }
     }
 

@@ -15,6 +15,7 @@ import com.rawi.reader.data.model.defaultVoiceProfile
 import com.rawi.reader.importer.TextCleaner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -83,6 +84,12 @@ class ShakirEngine(private val appContext: Context) : TtsEngine {
     companion object {
         const val CACHE_DIR_NAME = "shakir-cache"
         private const val GENERATE_TIMEOUT_MS = 45_000L
+
+        /** Three attempts: two drops in a row are common, three are not. */
+        private const val GENERATE_ATTEMPTS = 3
+
+        /** Pause before attempt 2 and 3: short enough to stay unnoticed, long enough to stop hammering. */
+        private val RETRY_DELAYS_MS = longArrayOf(400L, 1_200L)
 
         fun cacheDir(context: Context): File =
             File(context.filesDir, CACHE_DIR_NAME).apply { mkdirs() }
@@ -265,16 +272,28 @@ class ShakirEngine(private val appContext: Context) : TtsEngine {
                 }
 
                 val ssml = EdgeTts.buildSsml(spoken, voiceProfile, sentence, mood, rate)
-                val result = withTimeoutOrNull(GENERATE_TIMEOUT_MS) { generate(ssml) }
+                // The service closes one request in five or six without sending audio. One drop used to
+                // end the sentence; it is tried again with a growing pause instead, and a sentence is only
+                // a failure after the last attempt. The cached mp3 is still written once, at the end.
+                var result: Pair<ByteArray, String>? = null
+                var dropped = false
+                for (attempt in 0 until GENERATE_ATTEMPTS) {
+                    if (attempt > 0) delay(RETRY_DELAYS_MS[minOf(attempt - 1, RETRY_DELAYS_MS.lastIndex)])
+                    val outcome = runCatching { withTimeoutOrNull(GENERATE_TIMEOUT_MS) { generate(ssml) } }
+                    val pair = outcome.getOrNull()
+                    if (pair != null && pair.first.isNotEmpty()) {
+                        result = pair
+                        break
+                    }
+                    dropped = dropped || outcome.isFailure || pair != null
+                }
                 if (result == null) {
-                    listener?.let { postError(it, gen, EdgeTts.TIMEOUT_MESSAGE) }
+                    listener?.let {
+                        postError(it, gen, if (dropped) EdgeTts.SERVER_REJECTED_MESSAGE else EdgeTts.TIMEOUT_MESSAGE)
+                    }
                     return@withLock null
                 }
                 val (audio, metadataJson) = result
-                if (audio.isEmpty()) {
-                    listener?.let { postError(it, gen, EdgeTts.SERVER_REJECTED_MESSAGE) }
-                    return@withLock null
-                }
                 // Write via temp file so a killed app never leaves a half
                 // mp3 that later plays as garbage.
                 val tmp = File(dir, "$key.${UUID.randomUUID()}.tmp")

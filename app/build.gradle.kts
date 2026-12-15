@@ -61,12 +61,6 @@ android {
     }
 }
 
-repositories {
-    flatDir {
-        dirs("libs")
-    }
-}
-
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.06.00")
     implementation(composeBom)
@@ -109,7 +103,9 @@ dependencies {
     // Offline neural TTS (Piper voices) via sherpa-onnx, bundled as a local AAR
     // in app/libs (not on Maven Central). If the AAR is removed, PiperEngine
     // reports NOT_INSTALLED and the app falls back to system TTS.
-    implementation(name = "sherpa-onnx-2.0.3", ext = "aar")
+    // Kotlin DSL has no map form: a local AAR is a file dependency, and the flatDir repository above
+    // does not take part in it. Same artifact, same name, and it is the published v2.0.3 AAR.
+    implementation(files("libs/sherpa-onnx-2.0.3.aar"))
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 

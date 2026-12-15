@@ -125,7 +125,7 @@ fun LibraryScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
-                    onClick = { pickFile.launch("*/*") },
+                    onClick = { pickFile.launch(arrayOf("*/*")) },
                     enabled = !isImporting,
                     modifier = Modifier.weight(1f)
                 ) {

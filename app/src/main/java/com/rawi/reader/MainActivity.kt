@@ -60,7 +60,8 @@ fun parseShareIntent(intent: Intent?): ImportRequest? {
             else ImportRequest.Text(text)
         }
         Intent.ACTION_SEND_MULTIPLE -> {
-            val streams = intent.parcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
+            val streams = androidx.core.content.IntentCompat.getParcelableArrayListExtra(
+                intent, Intent.EXTRA_STREAM, Uri::class.java)
             streams?.firstOrNull()?.let { ImportRequest.File(it) }
         }
         Intent.ACTION_VIEW -> intent.data?.let { ImportRequest.File(it) }

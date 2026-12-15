@@ -79,15 +79,15 @@ class ReaderService : LifecycleService() {
         createChannel()
         mediaSession = MediaSessionCompat(this, "RawiSession").apply {
             setCallback(object : MediaSessionCompat.Callback() {
-                override fun onPlay() = controller.play()
-                override fun onPause() = controller.pause()
+                override fun onPlay() { this@ReaderService.controller.play() }
+                override fun onPause() { this@ReaderService.controller.pause() }
                 override fun onStop() {
-                    controller.stop()
+                    this@ReaderService.controller.stop()
                     stopSelf()
                 }
 
-                override fun onSkipToNext() = controller.skipSentence(1)
-                override fun onSkipToPrevious() = controller.skipSentence(-1)
+                override fun onSkipToNext() { this@ReaderService.controller.skipSentence(1) }
+                override fun onSkipToPrevious() { this@ReaderService.controller.skipSentence(-1) }
             })
             isActive = true
         }

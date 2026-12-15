@@ -166,14 +166,14 @@ val VOICE_PROFILES: List<VoiceProfile> = listOf(
     VoiceProfile(
         id = "boy", category = VoiceCategory.BOY,
         arabicName = "طفل ولد", description = "صوت طفولي مرح — صوت اصطناعي معدل النبرة، مش تسجيل لطفل حقيقي",
-        pitch = 1.5f, rateFactor = 1.1f,
+        pitch = 1.22f, rateFactor = 1.1f,
         audarVoiceId = "demo_male_2", piperVoiceId = null,
         systemVoiceHints = listOf("male", "رجل", "man")
     ),
     VoiceProfile(
         id = "girl", category = VoiceCategory.GIRL,
         arabicName = "طفلة بنت", description = "صوت طفولي مرح — صوت اصطناعي معدل النبرة، مش تسجيل لطفلة حقيقية",
-        pitch = 1.6f, rateFactor = 1.1f,
+        pitch = 1.24f, rateFactor = 1.1f,
         audarVoiceId = "demo_female_1", piperVoiceId = null,
         systemVoiceHints = listOf("female", "أنثى", "woman"),
         edgeVoiceId = SALMA_EDGE_VOICE_ID

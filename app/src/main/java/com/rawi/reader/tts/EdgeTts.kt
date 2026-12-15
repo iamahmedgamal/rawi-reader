@@ -5,6 +5,7 @@ import com.rawi.reader.data.model.READING_SPEEDS
 import com.rawi.reader.data.model.VOICE_PROFILES
 import com.rawi.reader.data.model.Mood
 import com.rawi.reader.data.model.Sentence
+import com.rawi.reader.data.model.VoiceCategory
 import com.rawi.reader.data.model.VoiceProfile
 import java.security.MessageDigest
 import kotlin.math.roundToInt
@@ -47,6 +48,10 @@ object EdgeTts {
     const val SEC_MS_GEC_VERSION = "1-130.0.2849.68"
     const val OUTPUT_FORMAT = "audio-24khz-48kbitrate-mono-mp3"
 
+    /** English paragraphs keep the profile's gender and drop its Arabic accent. */
+    const val ENGLISH_MALE_VOICE = "en-US-AndrewNeural"
+    const val ENGLISH_FEMALE_VOICE = "en-US-AvaNeural"
+
     /**
      * Sec-MS-GEC token, v1 form: SHA-256 of the Windows file-time
      * (100 ns ticks since 1601) rounded down to 5 minutes, concatenated
@@ -76,8 +81,18 @@ object EdgeTts {
 
     /** Voice for one sentence. Shakir stays Shakir for Arabic AND English
      *  (same narrator identity); only the girl profile uses Salma. */
-    fun voiceFor(profile: VoiceProfile, sentence: Sentence): String =
-        profile.edgeVoiceId
+    fun voiceFor(profile: VoiceProfile, sentence: Sentence): String {
+        // English is read in English. Handing an English paragraph to the Arabic voice made it read
+        // with an Arabic accent; these two are the same kind of voice as Shakir and Salma, one male
+        // and one female, so the profile's gender carries over instead of the language being ignored.
+        if (sentence.language == Language.ENGLISH) {
+            return when (profile.category) {
+                VoiceCategory.WOMAN, VoiceCategory.GIRL -> ENGLISH_FEMALE_VOICE
+                else -> ENGLISH_MALE_VOICE
+            }
+        }
+        return profile.edgeVoiceId
+    }
 
     fun langFor(voiceId: String): String =
         voiceId.split("-").take(2).joinToString("-").ifEmpty { "ar-EG" }
@@ -92,7 +107,7 @@ object EdgeTts {
     fun pitchPercent(profile: VoiceProfile, mood: Mood): String {
         val (moodPitch, _) = MoodMapper.systemSpeechParams(mood)
         // Keep pitch shifts gentle: a big shift makes a neural voice
-        // sound cartoonish. Profile pitch 1.5 -> +25%, 0.75 -> -12%.
+        // sound cartoonish. Profile pitch 1.22 -> +11%, 0.75 -> -12%.
         val combined = 1f + ((profile.pitch * moodPitch) - 1f) * 0.5f
         return percent(combined.coerceIn(0.7f, 1.4f))
     }
@@ -214,7 +229,7 @@ object EdgeTts {
             )
         }.toList()
 
-    /** Single-pass JSON string unescape, including \uXXXX — the service
+    /** Single-pass JSON string unescape, including the unicode escapes — the service
      *  may send Arabic words unicode-escaped, and a missed unescape makes
      *  the word unfindable in the spoken text (marker silently lost). */
     private fun unescapeJson(s: String): String {

@@ -6,8 +6,9 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.rawi.reader.data.model.ImportError
 import com.rawi.reader.data.model.ImportResult
-import org.apache.pdfbox.pdmodel.PDDocument
-import org.apache.pdfbox.text.PDFTextStripper
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.text.PDFTextStripper
 import org.jsoup.Jsoup
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
@@ -26,7 +27,18 @@ object FileImporter {
     const val MAX_FILE_BYTES: Long = 50L * 1024 * 1024
     const val MAX_CHARS: Int = 2_000_000
 
+    /** pdfbox-android reads its fonts from assets; it has to be told the context once per process. */
+    @Volatile private var pdfBoxReady = false
+
     fun importFromUri(context: Context, uri: Uri, displayNameHint: String? = null): ImportResult {
+        if (!pdfBoxReady) {
+            synchronized(this) {
+                if (!pdfBoxReady) {
+                    runCatching { PDFBoxResourceLoader.init(context.applicationContext) }
+                    pdfBoxReady = true
+                }
+            }
+        }
         return try {
             val resolver = context.contentResolver
             val displayName = displayNameHint ?: queryDisplayName(resolver, uri) ?: "كتاب"
