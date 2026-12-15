@@ -43,9 +43,10 @@ jobs:
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
           ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
+          set -o pipefail
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
           ./gradlew :app:testDebugUnitTest --tests '*LiveVoiceTest*' --no-daemon --console=plain -i \
-            | grep -E "live tts|BUILD" || true
+            | grep -E "live tts|BUILD"
 
       - name: upload apk
         uses: actions/upload-artifact@v4
@@ -53,6 +54,14 @@ jobs:
           name: rawi-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: upload live check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rawi-live-results
+          path: app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: warn
 
       - name: upload test results
         if: always()
