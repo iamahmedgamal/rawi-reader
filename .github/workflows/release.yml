@@ -16,6 +16,12 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    # The three password/alias secrets sit on the job so every step that runs gradle or apksigner
+    # sees them; the keystore itself arrives as a file in the decode step below.
+    env:
+      RAWI_STORE_PASSWORD: ${{ secrets.RAWI_STORE_PASSWORD }}
+      RAWI_KEY_PASSWORD: ${{ secrets.RAWI_KEY_PASSWORD }}
+      RAWI_KEY_ALIAS: ${{ secrets.RAWI_KEY_ALIAS }}
     steps:
       - uses: actions/checkout@v4
 
