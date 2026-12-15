@@ -61,11 +61,15 @@ class ShakirTest {
     }
 
     @Test
-    fun shakir_sameVoiceForArabicAndEnglish() {
-        assertTrue(EdgeTts.keepsSameVoiceAcrossLanguages(defaultVoiceProfile()))
+    fun shakir_englishUsesAnEnglishVoice_ofTheSameGender() {
+        assertTrue(EdgeTts.keepsNarratorGenderAcrossLanguages(defaultVoiceProfile()))
+        assertEquals(
+            "en-US-AndrewNeural",
+            EdgeTts.voiceFor(defaultVoiceProfile(), sentence("hello", Language.ENGLISH))
+        )
         assertEquals(
             "ar-EG-ShakirNeural",
-            EdgeTts.voiceFor(defaultVoiceProfile(), sentence("hello", Language.ENGLISH))
+            EdgeTts.voiceFor(defaultVoiceProfile(), sentence("أهلاً", Language.ARABIC))
         )
     }
 
@@ -109,17 +113,19 @@ class ShakirTest {
     }
 
     @Test
-    fun secMsGec_isUppercaseSha256Hex_andStableWithinFiveMinutes() {
+    fun secMsGec_isV2Token_andStableWithinFiveMinutes() {
         val t = 1_700_000_100L
         val token = EdgeTts.secMsGec(t)
-        assertEquals(64, token.length)
-        assertTrue(token.all { it in '0'..'9' || it in 'A'..'F' })
+        assertEquals(81, token.length) // 16 hex + "-" + 64 hex
+        assertEquals('-', token[16])
+        assertTrue(token.replace("-", "").all { it in '0'..'9' || it in 'A'..'F' })
         assertEquals(token, EdgeTts.secMsGec(t + 60)) // same 5-min window
         assertNotEquals(token, EdgeTts.secMsGec(t + 3600))
         val url = EdgeTts.wssUrl("abc123", t)
         assertTrue(url.startsWith("wss://speech.platform.bing.com/"))
         assertTrue(url.contains("ConnectionId=abc123"))
         assertTrue(url.contains("Sec-MS-GEC=$token"))
+        assertTrue(url.contains("Sec-MS-GEC-Version=2-143.0.3650.75"))
     }
 
     @Test

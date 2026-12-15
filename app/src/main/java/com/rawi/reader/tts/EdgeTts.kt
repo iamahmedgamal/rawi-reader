@@ -45,7 +45,10 @@ object EdgeTts {
     const val TRUSTED_CLIENT_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4"
     const val WSS_BASE =
         "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1"
-    const val SEC_MS_GEC_VERSION = "1-130.0.2849.68"
+    /** Which token format is in use; [tokenProvider] owns both the token and its version. */
+    var tokenProvider: EdgeTokenProvider = EdgeToken
+
+    val SEC_MS_GEC_VERSION: String get() = tokenProvider.version
     const val OUTPUT_FORMAT = "audio-24khz-48kbitrate-mono-mp3"
 
     /** English paragraphs keep the profile's gender and drop its Arabic accent. */
@@ -53,25 +56,14 @@ object EdgeTts {
     const val ENGLISH_FEMALE_VOICE = "en-US-AvaNeural"
 
     /**
-     * Sec-MS-GEC token, v1 form: SHA-256 of the Windows file-time
-     * (100 ns ticks since 1601) rounded down to 5 minutes, concatenated
-     * with the trusted client token, uppercase hex.
+     * Sec-MS-GEC token for the read-aloud connection.
      *
-     * Honest limitation: newer Edge clients use a v2 token format. If
-     * Microsoft stops accepting v1, synthesis fails with
-     * [SERVER_REJECTED_MESSAGE] instead of a silent flat fallback, and
-     * cached sentences keep working. This must be verified on a real
-     * phone with real internet — it cannot be proven from CI.
+     * The algorithm lives behind [EdgeTokenProvider] in its own file (see EdgeToken.kt,
+     * GPL-3.0, the only file under that licence) because it is the one piece of this app
+     * that reproduces someone else's protocol. Swapping [tokenProvider] for an Azure or
+     * offline implementation changes nothing else here.
      */
-    fun secMsGec(unixSeconds: Long): String {
-        var ticks = unixSeconds + 11_644_473_600L // seconds 1601 -> 1970
-        ticks -= ticks % 300L // round down to nearest 5 minutes
-        ticks *= 10_000_000L // seconds -> 100 ns ticks
-        val toHash = "$ticks$TRUSTED_CLIENT_TOKEN"
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(toHash.toByteArray(Charsets.US_ASCII))
-        return digest.joinToString("") { "%02X".format(it) }
-    }
+    fun secMsGec(unixSeconds: Long): String = tokenProvider.secMsGec(unixSeconds)
 
     fun wssUrl(connectionId: String, unixSeconds: Long): String =
         "$WSS_BASE?TrustedClientToken=$TRUSTED_CLIENT_TOKEN" +
@@ -287,7 +279,10 @@ object EdgeTts {
 
     /** English sentences keep the same narrator; this only documents the
      *  decision in one place for tests. */
-    fun keepsSameVoiceAcrossLanguages(profile: VoiceProfile): Boolean =
+    fun keepsNarratorGenderAcrossLanguages(profile: VoiceProfile): Boolean =
         voiceFor(profile, Sentence(0, 0, 0, "hello", Language.ENGLISH)) ==
-            voiceFor(profile, Sentence(0, 0, 0, "أهلاً", Language.ARABIC))
+            when (profile.category) {
+                VoiceCategory.WOMAN, VoiceCategory.GIRL -> ENGLISH_FEMALE_VOICE
+                else -> ENGLISH_MALE_VOICE
+            }
 }
