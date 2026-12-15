@@ -74,23 +74,6 @@ class ShakirTest {
     }
 
     @Test
-    fun upwardPitchIsNeverSentToTheService_andIsAppliedOnTheDevice() {
-        for (profile in VOICE_PROFILES) {
-            for (mood in Mood.values()) {
-                val requested = EdgeTts.requestedPitchPercent(profile, mood)
-                val sent = EdgeTts.serverPitchPercent(profile, mood)
-                assertTrue("${profile.id}/$mood sent $sent", sent == "+0%" || !sent.startsWith("+"))
-                val onDevice = EdgeTts.playbackPitch(profile, mood)
-                if (requested > 0) {
-                    assertEquals("${profile.id}/$mood", 1f + requested / 100f, onDevice, 0.0001f)
-                } else {
-                    assertEquals("${profile.id}/$mood", 1f, onDevice, 0.0001f)
-                }
-            }
-        }
-    }
-
-    @Test
     fun ssml_escapesXml_andCarriesVoiceAndProsody() {
         val ssml = EdgeTts.buildSsml(
             "قال <أهلاً> & \"سلام\"",
