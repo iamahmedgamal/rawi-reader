@@ -2,6 +2,7 @@ package com.rawi.reader.tts
 
 import android.content.Context
 import android.media.MediaPlayer
+import android.media.PlaybackParams
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Handler
@@ -208,7 +209,7 @@ class ShakirEngine(private val appContext: Context) : TtsEngine {
                 val offsets = EdgeTts.boundaryCharOffsets(boundaries, spoken)
                 withContext(Dispatchers.Main) {
                     if (myGeneration == generation) {
-                        playFile(file, listener, myGeneration, offsets, spoken.length, startChar)
+                        playFile(file, listener, myGeneration, offsets, spoken.length, startChar, mood)
                     }
                 }
             } catch (e: Exception) {
@@ -409,13 +410,22 @@ class ShakirEngine(private val appContext: Context) : TtsEngine {
         myGeneration: Int,
         offsets: List<Pair<Long, Int>>,
         spokenLength: Int,
-        startChar: Int
+        startChar: Int,
+        mood: Mood
     ) {
         stopPlayer()
         try {
             val mp = MediaPlayer().apply {
                 setDataSource(file.absolutePath)
                 setOnPreparedListener { player ->
+                    // The service refuses upward pitch shifts, so the part the profile
+                    // asks for above the original pitch is applied here instead.
+                    val pitch = EdgeTts.playbackPitch(voiceProfile, mood)
+                    if (pitch > 1f) {
+                        runCatching {
+                            player.playbackParams = PlaybackParams().setPitch(pitch).setSpeed(1f)
+                        }
+                    }
                     player.start()
                     listener.onStart()
                     startProgress(player, listener, myGeneration, offsets, spokenLength, startChar)

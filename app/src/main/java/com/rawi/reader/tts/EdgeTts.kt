@@ -93,21 +93,43 @@ object EdgeTts {
     fun ratePercent(rate: Float, profile: VoiceProfile, mood: Mood): String {
         val (_, moodRate) = MoodMapper.systemSpeechParams(mood)
         val combined = (rate * profile.rateFactor * moodRate).coerceIn(0.5f, 2f)
-        return percent(combined)
+        return percentFor(((combined - 1f) * 100f).roundToInt())
     }
 
-    fun pitchPercent(profile: VoiceProfile, mood: Mood): String {
+    /** The shift this profile asks for, in whole percent. May be positive. */
+    fun requestedPitchPercent(profile: VoiceProfile, mood: Mood): Int {
         val (moodPitch, _) = MoodMapper.systemSpeechParams(mood)
         // Keep pitch shifts gentle: a big shift makes a neural voice
         // sound cartoonish. Profile pitch 1.22 -> +11%, 0.75 -> -12%.
         val combined = 1f + ((profile.pitch * moodPitch) - 1f) * 0.5f
-        return percent(combined.coerceIn(0.7f, 1.4f))
+        return ((combined.coerceIn(0.7f, 1.4f) - 1f) * 100f).roundToInt()
     }
 
-    private fun percent(multiplier: Float): String {
-        val pct = ((multiplier - 1f) * 100f).roundToInt()
-        return if (pct >= 0) "+$pct%" else "$pct%"
+    /**
+     * What we ask the service for.
+     *
+     * Upward shifts are never sent: the service closes the connection with no
+     * audio at all for any positive pitch, percent or Hz (measured 2026-12-15:
+     * +2%, +5%, +11%, +9Hz, +13Hz and +20Hz each returned zero bytes, while
+     * -12% returned audio every time). Asking for one would hand the listener
+     * silence, which in a reading app is worse than any voice.
+     */
+    fun serverPitchPercent(profile: VoiceProfile, mood: Mood): String {
+        val pct = requestedPitchPercent(profile, mood)
+        return if (pct > 0) "+0%" else percentFor(pct)
     }
+
+    /** The part the service will not do, applied by the player on the device. */
+    fun playbackPitch(profile: VoiceProfile, mood: Mood): Float {
+        val pct = requestedPitchPercent(profile, mood)
+        return if (pct > 0) 1f + pct / 100f else 1f
+    }
+
+    /** Full requested shift as SSML text; used for cache keys, not for the request. */
+    fun pitchPercent(profile: VoiceProfile, mood: Mood): String =
+        percentFor(requestedPitchPercent(profile, mood))
+
+    private fun percentFor(pct: Int): String = if (pct >= 0) "+$pct%" else "$pct%"
 
     fun escapeXml(text: String): String = buildString(text.length) {
         for (ch in text) {
@@ -137,7 +159,7 @@ object EdgeTts {
         return "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' " +
             "xml:lang='$lang'>" +
             "<voice name='$voice'>" +
-            "<prosody pitch='${pitchPercent(profile, mood)}' " +
+            "<prosody pitch='${serverPitchPercent(profile, mood)}' " +
             "rate='${ratePercent(rate, profile, mood)}' volume='+0%'>" +
             escapeXml(text) +
             "</prosody></voice></speak>"
