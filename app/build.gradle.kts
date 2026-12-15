@@ -1,4 +1,10 @@
 import java.io.File
+import java.util.Base64
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
 
 // Where the upload key comes from, resolved once at configuration time. Nothing key-shaped is committed:
 // CI decodes RAWI_KEYSTORE_B64 (an Actions secret) into a temp file, a local signed build can set
@@ -12,17 +18,12 @@ val signingKeyFile: File? = run {
     when {
         !b64.isNullOrBlank() -> {
             val out = File(System.getProperty("java.io.tmpdir"), "rawi-upload.jks")
-            out.writeBytes(java.util.Base64.getMimeDecoder().decode(b64))
+            out.writeBytes(Base64.getMimeDecoder().decode(b64))
             out
         }
         !path.isNullOrBlank() -> File(path).takeIf { it.isFile }
         else -> null
     }
-}
-
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 android {

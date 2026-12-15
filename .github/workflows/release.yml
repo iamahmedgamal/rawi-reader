@@ -29,11 +29,6 @@ jobs:
           # the version the box builds with, so a dispatch cannot fail on a Gradle difference
           gradle-version: 8.10.2
 
-      # R8 stays off (the default in this project unless -Pminify is passed): the release variant is
-      # the build the box would have made, just somewhere with more than two minutes to make it.
-      - name: Build release APK
-        run: gradle :app:assembleRelease -Parm64=true -Pvcode=36 --no-daemon --stacktrace
-
       # The upload key never enters the repository: it arrives as the RAWI_KEYSTORE_B64 secret and is
       # decoded into a file the runner owns. These are the same four names a local signed build reads
       # from its environment, so the box and the runner sign the same way.
@@ -45,6 +40,11 @@ jobs:
           test -n "${RAWI_KEYSTORE_B64:-}"
           printf '%s' "$RAWI_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/rawi-upload.jks"
           echo "RAWI_KEYSTORE_PATH=$RUNNER_TEMP/rawi-upload.jks" >> "$GITHUB_ENV"
+
+      # R8 stays off (the default in this project unless -Pminify is passed): the release variant is
+      # the build the box would have made, just somewhere with more than two minutes to make it.
+      - name: Build release APK
+        run: gradle :app:assembleRelease -Parm64=true -Pvcode=36 --no-daemon --stacktrace
 
       - name: Sign and check the APK
         env:
