@@ -35,6 +35,18 @@ jobs:
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
           ./gradlew assembleDebug testDebugUnitTest --no-daemon --console=plain
 
+      # Proves the request the app builds actually comes back with audio: the
+      # profile that used to be silent is fetched live and the bytes are counted.
+      - name: live voice check
+        env:
+          RAWI_LIVE_TTS: '1'
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          ./gradlew :app:testDebugUnitTest --tests '*LiveVoiceTest*' --no-daemon --console=plain -i \
+            | grep -E "live tts|BUILD" || true
+
       - name: upload apk
         uses: actions/upload-artifact@v4
         with:

@@ -74,6 +74,23 @@ object EdgeTts {
      */
     fun secMsGec(unixSeconds: Long): String = tokenProvider.secMsGec(unixSeconds)
 
+    /**
+     * Headers the service expects on the websocket handshake, the same set the Edge
+     * client sends. The User-Agent has to name the same browser version as
+     * [EdgeToken.version]; when it named an older one the service accepted the
+     * connection and closed it without any audio.
+     */
+    fun handshakeHeaders(muid: String): Map<String, String> = linkedMapOf(
+        "Pragma" to "no-cache",
+        "Cache-Control" to "no-cache",
+        "Origin" to "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold",
+        "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0",
+        "Accept-Encoding" to "gzip, deflate, br",
+        "Accept-Language" to "en-US,en;q=0.9",
+        "Cookie" to "muid=$muid;",
+    )
+
     fun wssUrl(connectionId: String, unixSeconds: Long): String =
         "$WSS_BASE?TrustedClientToken=$TRUSTED_CLIENT_TOKEN" +
             "&ConnectionId=$connectionId" +

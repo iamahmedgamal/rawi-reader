@@ -85,11 +85,11 @@ class ShakirEngine(private val appContext: Context) : TtsEngine {
         const val CACHE_DIR_NAME = "shakir-cache"
         private const val GENERATE_TIMEOUT_MS = 45_000L
 
-        /** Three attempts: two drops in a row are common, three are not. */
-        private const val GENERATE_ATTEMPTS = 3
+        /** Four attempts: the service drops roughly one request in three. */
+        private const val GENERATE_ATTEMPTS = 4
 
-        /** Pause before attempt 2 and 3: short enough to stay unnoticed, long enough to stop hammering. */
-        private val RETRY_DELAYS_MS = longArrayOf(400L, 1_200L)
+        /** One second before each retry: the drop is random, so a pause is enough. */
+        private val RETRY_DELAYS_MS = longArrayOf(1_000L, 1_000L, 1_000L)
 
         fun cacheDir(context: Context): File =
             File(context.filesDir, CACHE_DIR_NAME).apply { mkdirs() }
@@ -322,17 +322,10 @@ class ShakirEngine(private val appContext: Context) : TtsEngine {
             val url = EdgeTts.wssUrl(connectionId, System.currentTimeMillis() / 1000)
             val request = Request.Builder()
                 .url(url)
-                .header("Pragma", "no-cache")
-                .header("Cache-Control", "no-cache")
-                .header("Origin", "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold")
-                .header(
-                    "User-Agent",
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-                        "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0"
-                )
-                .header("Accept-Encoding", "gzip, deflate, br")
-                .header("Accept-Language", "en-US,en;q=0.9")
-                .header("Cookie", "muid=${UUID.randomUUID().toString().replace("-", "").uppercase()};")
+                .apply {
+                    EdgeTts.handshakeHeaders(UUID.randomUUID().toString().replace("-", "").uppercase())
+                        .forEach { (name, value) -> header(name, value) }
+                }
                 .build()
 
             val audio = java.io.ByteArrayOutputStream()
