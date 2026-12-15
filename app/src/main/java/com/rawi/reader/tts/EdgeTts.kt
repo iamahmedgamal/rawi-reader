@@ -32,10 +32,10 @@ object EdgeTts {
             "لكن الجملة دي لسه ما اتولدتش. وصّل النت واضغط تشغيل تاني، " +
             "أو اختار صوت أوفلاين من الإعدادات بنفسك لو عايز تكمل من غير نت."
 
+    /** Plain words, no service or company names: the listener only needs to know
+     *  the sound did not come back and that trying again is worth it. */
     const val SERVER_REJECTED_MESSAGE =
-        "خدمة صوت شاكر رفضت الاتصال أو ما ردتش. ده ممكن يكون عطل مؤقت " +
-            "أو تغيير من Microsoft في الخدمة. جرّب تاني بعد شوية — " +
-            "ومش هنبدّل لصوت مسطح من وراك."
+        "الصوت مش رجع من الخدمة. جرّب تاني."
 
     const val TIMEOUT_MESSAGE =
         "صوت شاكر أخد وقت طويل وما ردش. اتأكد من النت واضغط تشغيل تاني."
