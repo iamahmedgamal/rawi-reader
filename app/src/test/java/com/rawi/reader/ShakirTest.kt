@@ -74,6 +74,25 @@ class ShakirTest {
     }
 
     @Test
+    fun pitchIsSentInHertz_neverAsAPercent() {
+        for (profile in VOICE_PROFILES) {
+            for (mood in Mood.values()) {
+                val hz = EdgeTts.pitchHz(profile, mood)
+                assertTrue("${profile.id}/$mood -> $hz", Regex("^[+-]\\d+Hz$").matches(hz))
+            }
+        }
+        val boy = VOICE_PROFILES.first { it.id == "boy" }
+        val girl = VOICE_PROFILES.first { it.id == "girl" }
+        val oldMan = VOICE_PROFILES.first { it.id == "old-man" }
+        assertEquals("+13Hz", EdgeTts.pitchHz(boy, Mood.CALM))
+        assertEquals("+26Hz", EdgeTts.pitchHz(girl, Mood.CALM))
+        assertEquals("-14Hz", EdgeTts.pitchHz(oldMan, Mood.CALM))
+        val ssml = EdgeTts.buildSsml("مرحبا", boy, sentence("مرحبا"), Mood.CALM, 1f)
+        assertTrue(ssml.contains("pitch='+13Hz'"))
+        assertFalse(ssml.contains("pitch='+11%'"))
+    }
+
+    @Test
     fun ssml_escapesXml_andCarriesVoiceAndProsody() {
         val ssml = EdgeTts.buildSsml(
             "قال <أهلاً> & \"سلام\"",

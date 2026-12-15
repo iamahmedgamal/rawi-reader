@@ -51,6 +51,15 @@ object EdgeTts {
     val SEC_MS_GEC_VERSION: String get() = tokenProvider.version
     const val OUTPUT_FORMAT = "audio-24khz-48kbitrate-mono-mp3"
 
+    /** Rough speaking pitch of each neural voice, to turn a percent shift into hertz. */
+    private val BASE_PITCH_HZ = mapOf(
+        "ar-EG-ShakirNeural" to 115f,
+        "ar-EG-SalmaNeural" to 220f,
+        "en-US-AndrewNeural" to 120f,
+        "en-US-AvaNeural" to 200f,
+    )
+    private const val DEFAULT_BASE_PITCH_HZ = 130f
+
     /** English paragraphs keep the profile's gender and drop its Arabic accent. */
     const val ENGLISH_MALE_VOICE = "en-US-AndrewNeural"
     const val ENGLISH_FEMALE_VOICE = "en-US-AvaNeural"
@@ -93,21 +102,39 @@ object EdgeTts {
     fun ratePercent(rate: Float, profile: VoiceProfile, mood: Mood): String {
         val (_, moodRate) = MoodMapper.systemSpeechParams(mood)
         val combined = (rate * profile.rateFactor * moodRate).coerceIn(0.5f, 2f)
-        return percent(combined)
+        return percentFor(((combined - 1f) * 100f).roundToInt())
     }
 
-    fun pitchPercent(profile: VoiceProfile, mood: Mood): String {
+    /** The shift this profile asks for, in whole percent. May be positive. */
+    fun requestedPitchPercent(profile: VoiceProfile, mood: Mood): Int {
         val (moodPitch, _) = MoodMapper.systemSpeechParams(mood)
         // Keep pitch shifts gentle: a big shift makes a neural voice
         // sound cartoonish. Profile pitch 1.22 -> +11%, 0.75 -> -12%.
         val combined = 1f + ((profile.pitch * moodPitch) - 1f) * 0.5f
-        return percent(combined.coerceIn(0.7f, 1.4f))
+        return ((combined.coerceIn(0.7f, 1.4f) - 1f) * 100f).roundToInt()
     }
 
-    private fun percent(multiplier: Float): String {
-        val pct = ((multiplier - 1f) * 100f).roundToInt()
-        return if (pct >= 0) "+$pct%" else "$pct%"
+    /**
+     * Prosody pitch for the request, in hertz.
+     *
+     * The service takes pitch as an absolute shift in hertz. Sent as a percent —
+     * what this app used to do — it closes the connection with no audio at all, in
+     * both directions: measured 2026-12-15, +0%, +1%, +2%, +5%, +11%, +12% and -12%
+     * each returned zero bytes over repeated calls, while the same voices with
+     * hertz shifts returned audio. So the percent is converted here, against the
+     * voice's rough speaking pitch, and a percent is never sent as pitch.
+     */
+    fun pitchHz(profile: VoiceProfile, mood: Mood, voiceId: String = profile.edgeVoiceId): String {
+        val baseHz = BASE_PITCH_HZ[voiceId] ?: DEFAULT_BASE_PITCH_HZ
+        val hz = (baseHz * requestedPitchPercent(profile, mood) / 100f).roundToInt()
+        return if (hz >= 0) "+${hz}Hz" else "${hz}Hz"
     }
+
+    /** The requested shift as text; cache keys and reports use this, not the request. */
+    fun pitchPercent(profile: VoiceProfile, mood: Mood): String =
+        percentFor(requestedPitchPercent(profile, mood))
+
+    private fun percentFor(pct: Int): String = if (pct >= 0) "+$pct%" else "$pct%"
 
     fun escapeXml(text: String): String = buildString(text.length) {
         for (ch in text) {
@@ -137,7 +164,7 @@ object EdgeTts {
         return "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' " +
             "xml:lang='$lang'>" +
             "<voice name='$voice'>" +
-            "<prosody pitch='${pitchPercent(profile, mood)}' " +
+            "<prosody pitch='${pitchHz(profile, mood, voice)}' " +
             "rate='${ratePercent(rate, profile, mood)}' volume='+0%'>" +
             escapeXml(text) +
             "</prosody></voice></speak>"
