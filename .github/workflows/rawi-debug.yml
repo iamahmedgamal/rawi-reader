@@ -15,8 +15,8 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
+      # The runner image already ships the Android SDK; android-actions/setup-android@v3
+      # fails on this image ("Failed to find package 'tools'"), so we point at the SDK directly.
       # The sherpa-onnx AAR is not on Maven and is too big to keep in the repository; it is the
       # published v2.0.3 artifact, fetched by name exactly as app/build.gradle.kts expects it.
       - name: sherpa-onnx AAR
@@ -27,7 +27,11 @@ jobs:
           ls -l app/libs
 
       - name: build and test
+        env:
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+          ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
+          ls "$ANDROID_SDK_ROOT/platforms" "$ANDROID_SDK_ROOT/build-tools"
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
           ./gradlew assembleDebug testDebugUnitTest --no-daemon --console=plain
 
