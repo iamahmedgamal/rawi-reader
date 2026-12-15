@@ -56,10 +56,11 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties     # platform 35, build-
 # app
 gradle :app:compileDebugKotlin      # fast check
 gradle :app:assembleDebug           # real packaging check
-# installable APK for a phone (release is unsigned by default, so sign with the throwaway test key)
+# installable APK for a phone (release is unsigned unless the upload key is in the environment)
 gradle :app:assembleRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease
-apksigner sign --ks app/keys/test.jks --ks-pass pass:testpass123 --key-pass pass:testpass123 --ks-key-alias test \
-  --out app/build/outputs/apk/release/rawi-0.1-debug-signed.apk app/build/outputs/apk/release/app-release-unsigned.apk
+# the upload key is never in the repository: point the four RAWI_* variables at it (see the signing note at the end)
+apksigner sign --ks "$RAWI_KEYSTORE_PATH" --ks-pass env:RAWI_STORE_PASSWORD --key-pass env:RAWI_KEY_PASSWORD \
+  --ks-key-alias "$RAWI_KEY_ALIAS" --out app/build/outputs/apk/release/rawi-0.1-debug-signed.apk app/build/outputs/apk/release/app-release-unsigned.apk
 # 2026-12-05: 45,051,367 bytes (43 MiB), versionName 0.1.0 versionCode 1, signer CN=Reader Test, minSdk 24, targetSdk 35
 # published as a prerelease on the private repo, asset rawi-0.1.0-test-d1faf55.apk, 45,051,367 bytes, sha256 ff5aa263...
 # https://github.com/iamahmedgamal/rawi-reader/releases/tag/reader-0.1.0-d1faf55
@@ -400,7 +401,8 @@ and Word, which have no page image and would need our own pagination.
 ## 2026-12-05 11:22 - defect batch for 0.1.5
 
 Built, not published: /downloads/rawi-0.1.5.apk, versionCode 5, 24,853,149 bytes, signed with the one
-key app/keys/test.jks (cert SHA-256 5b8dd237...ef6056, the same as 0.1.2-0.1.4).
+key that was then committed at `app/keys/test.jks` (cert SHA-256 5b8dd237...ef6056, the same as 0.1.2-0.1.4).
+That key is gone: removed from the repository and rotated on 2026-12-15, see the signing note at the end.
 
 Why 0.1.4 would not install over yesterday's build: not the key. Yesterday's APK (/downloads/rawi-4-arm64.apk,
 Dec 4 13:51) is versionCode 4 / 0.1.4 and today's 0.1.4 was also versionCode 4, so Android refused the
@@ -1410,7 +1412,8 @@ wiring a per-segment voice into the service before the engine lane has voices wo
 ## 01:29 — the test APK exists, and how it gets to the phone
 
 **Variant `devicetts`** (initWith debug): applicationId `com.iamahmedgamal.reader.test`, versionName ends `-test`,
-artifact `rawi-test-devicetts-devicetts.apk`, signed with the throwaway `app/keys/test.jks`. `BuildConfig.DEVICE_TTS`
+artifact `rawi-test-devicetts-devicetts.apk`, signed with the throwaway key that was then at `app/keys/test.jks`
+(removed and rotated 2026-12-15). `BuildConfig.DEVICE_TTS`
 is true only here; `ReadingService.startForeground` returns before it constructs `TextToSpeech` when it is false, so
 debug and release have no voice rather than a robotic one.
 
@@ -1425,7 +1428,7 @@ anything over 26,214,400 bytes):
   `init(..., "ara")`. It was 4.1 MB of an asset nothing loads.
 
 **Sizes**: 27,000,244 bytes straight out of AGP; re-zipped at `-9`, aligned with `zipalign -p 4` and signed with
-`apksigner` + `app/keys/test.jks` → **21,626,901 bytes**, `apksigner verify` clean. That is the file on Drive:
+`apksigner` + the throwaway key that was then at `app/keys/test.jks` → **21,626,901 bytes**, `apksigner verify` clean. That is the file on Drive:
 `rawi-test-devicetts-878e66d-arm64.apk`, id `1E1G7t6BnmZPhOdKSIIHWti3N0pskmUX0`.
 
 **Not done**: nothing has been installed, opened or photographed. There is no phone and no emulator on this box.
@@ -1527,7 +1530,8 @@ now happens only when a caller asks for it (`fix(raw, forceReverse = true)`), wh
   same way. Disk is not a constraint (492 GB free here).
 - Toolchain: JDK 17, Android SDK platform 35 with build-tools 35, Gradle 8.10.2.
 - Command: `gradle :app:assembleRelease` with **no** `-Pminify`. Output: `app/build/outputs/apk/release/*.apk`,
-  unsigned; sign it with `app/keys/test.jks` (storePassword and keyPassword `testpass123`, alias `test`).
+  unsigned; sign it with the upload key from the environment (`RAWI_KEYSTORE_PATH` plus the store and key
+  passwords and alias - see the signing note at the end of this file).
 - Nothing in the project needs changing for that to work: the same commit compiles and dexes here.
 
 ### The test APK, verified without a phone
@@ -1646,7 +1650,8 @@ runs nine emulator-free suites, with the emulator job behind a dispatch input, d
 
 Written 2026-12-06. The next person to touch this will ask, so: every APK this project has published was
 built by the workflow as `:app:assembleDebug` with `-Parm64 -Pvcode`, so every one of them is signed with
-the throwaway key committed at `app/keys/test.jks` (alias `test`), under the package
+the throwaway key that was then committed at `app/keys/test.jks` (alias `test`; removed and rotated
+2026-12-15, see the signing note at the end), under the package
 `com.iamahmedgamal.reader`. Certificate SHA-256 `5b8dd2375af7ee406f57b9a7924d0023aaff604c3bbd600f2d4c2d77a3ef6056`,
 checked on both the published `rawi-0.1.23-arm64.apk` and a locally built 0.1.26.
 
@@ -1688,3 +1693,25 @@ The full `ScreenShots` class OOM-kills the test JVM here at 29 frames (`exit val
 stated 640m heap; the box has 2 GB in total. Run by name, one or two tests at a time, e.g.
 `--tests "*ScreenShots.settingsSheet*"`. A bigger machine can use `-PtestHeap=2g`. Details and the
 current frame list: `docs/SCREENSHOTS.md`.
+
+## 2026-12-15 — the upload key is rotated and out of the repository
+
+The release upload key is no longer in this repository. The throwaway key that was committed at
+`app/keys/test.jks` (cert SHA-256 `5b8dd2375af7ee406f57b9a7924d0023aaff604c3bbd600f2d4c2d77a3ef6056`) sat in the
+public history next to its password, so it is treated as compromised and has been replaced. The file is deleted
+from the tree and the password is gone from every doc and script here.
+
+- New upload key: alias `rawi-upload-2026-12`, RSA 2048, PKCS#12, valid 2026-12-15 to 2052-12-18.
+  Certificate SHA-256 `2D:C4:B0:FC:C7:3E:B8:F5:C0:77:53:C8:9D:6D:DB:78:C2:97:43:6D:49:F4:9B:67:8E:78:40:1C:A4:8A:3C:63`.
+- Where it lives: the user's vault, plus four GitHub Actions secrets on this repository —
+  `RAWI_KEYSTORE_B64` (base64 of the `.jks`), `RAWI_STORE_PASSWORD`, `RAWI_KEY_PASSWORD`, `RAWI_KEY_ALIAS`.
+- How a build signs: `app/build.gradle.kts` reads those four names from the environment. `RAWI_KEYSTORE_B64` is
+  decoded to a temp file, or `RAWI_KEYSTORE_PATH` points at the `.jks`. With none of them set there is no upload
+  signing config at all: `assembleRelease` stays unsigned and a debug build falls back to the machine's own debug
+  keystore. No key path is hard-coded in the build.
+- `tools/build-apk.sh` stops unless the four variables are set, and `.github/workflows/release.yml` decodes the
+  secret and prints `apksigner verify --print-certs`, so the certificate a build actually carries is in the run log.
+- Every APK published before 2026-12-15 is signed with the old key, so a new-key build cannot install over one of
+  them: a device that installed an older build needs one uninstall.
+- Still to do: purge the old key from this repository's git history (rewrite and force-push, and take down the
+  public releases signed with it), and send the first new-key build somewhere private before any public release.

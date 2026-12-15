@@ -1,5 +1,25 @@
 import java.io.File
 
+// Where the upload key comes from, resolved once at configuration time. Nothing key-shaped is committed:
+// CI decodes RAWI_KEYSTORE_B64 (an Actions secret) into a temp file, a local signed build can set
+// RAWI_KEYSTORE_PATH to the same .jks, and the store password, key password and alias arrive as
+// RAWI_STORE_PASSWORD, RAWI_KEY_PASSWORD and RAWI_KEY_ALIAS. With no key in the environment there is no
+// upload signing config at all: debug builds fall back to the machine's own debug keystore and release
+// builds stay unsigned. A build that cannot sign says so instead of inventing a key.
+val signingKeyFile: File? = run {
+    val b64 = System.getenv("RAWI_KEYSTORE_B64")
+    val path = System.getenv("RAWI_KEYSTORE_PATH")
+    when {
+        !b64.isNullOrBlank() -> {
+            val out = File(System.getProperty("java.io.tmpdir"), "rawi-upload.jks")
+            out.writeBytes(java.util.Base64.getMimeDecoder().decode(b64))
+            out
+        }
+        !path.isNullOrBlank() -> File(path).takeIf { it.isFile }
+        else -> null
+    }
+}
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -19,14 +39,23 @@ android {
         if (project.hasProperty("arm64")) ndk { abiFilters += "arm64-v8a" }
     }
     signingConfigs {
-        // Fixed throwaway key so test builds always install over each other. The Play upload key is separate and never committed.
-        create("test") {
-            storeFile = file("keys/test.jks"); storePassword = "testpass123"; keyAlias = "test"; keyPassword = "testpass123"
+        // See signingKeyFile above: the upload key lives in the environment, never in the repository.
+        if (signingKeyFile != null) {
+            create("upload") {
+                storeFile = signingKeyFile
+                storePassword = System.getenv("RAWI_STORE_PASSWORD")
+                keyAlias = System.getenv("RAWI_KEY_ALIAS")
+                keyPassword = System.getenv("RAWI_KEY_PASSWORD")
+            }
         }
     }
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("test")
+            // The upload key when one is in the environment, so a test build and a release build of the same
+            // commit carry the same certificate; otherwise the machine's own debug keystore signs it. A debug
+            // APK signed by the machine key will not install over an older build signed by the upload key:
+            // uninstall once, then the upload key keeps every later build installable.
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
             // Shrunk even in test builds so the APK fits private sharing limits and the build tests what ships.
             // -Pnominify skips R8 for a local smoke build: on the 2 GB box R8 alone runs longer than one command
             // slice, so the local loop needs a way past it. An APK meant for a phone is built without the flag.
@@ -44,6 +73,8 @@ android {
             packaging { jniLibs { useLegacyPackaging = true } }
         }
         release {
+            // Signed with the upload key when the environment carries one; otherwise the APK is unsigned.
+            signingConfig = signingConfigs.findByName("upload")
             // Shrinking stays off by default so a plain release build is reproducible and fast; pass
             // -Pminify to produce the small build that goes to a phone by message (size matters there).
             isMinifyEnabled = project.hasProperty("minify")

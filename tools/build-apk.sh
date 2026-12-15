@@ -7,7 +7,8 @@
 # The gate: it reads the versionCode of every rawi-*.apk already in /downloads and refuses to build a
 # number that has shipped. Android will not install an APK whose versionCode is not higher than the
 # installed one, so a repeated number is a build he cannot install over his own library.
-# The key never changes: app/keys/test.jks, the same certificate as 0.1.2 through 0.1.4.
+# The upload key is not in the repository. Point RAWI_KEYSTORE_PATH at it and set RAWI_STORE_PASSWORD,
+# RAWI_KEY_PASSWORD and RAWI_KEY_ALIAS; without them the script stops rather than sign with something else.
 set -eu
 cd "$(dirname "$0")/.."
 VC=${1:?usage: tools/build-apk.sh <versionCode>}
@@ -42,7 +43,11 @@ export GRADLE_OPTS="-Xmx1100m -Dfile.encoding=UTF-8"
 
 UNSIGNED=app/build/outputs/apk/release/app-release-unsigned.apk
 OUT=/downloads/rawi-0.1.$VC.apk
-"$BT/apksigner" sign --ks app/keys/test.jks --ks-pass pass:testpass123 --key-pass pass:testpass123 \
-  --ks-key-alias test --out "$OUT" "$UNSIGNED"
+: "${RAWI_KEYSTORE_PATH:?set RAWI_KEYSTORE_PATH to the upload keystore; it is not in the repository}"
+: "${RAWI_STORE_PASSWORD:?set RAWI_STORE_PASSWORD}"
+: "${RAWI_KEY_PASSWORD:?set RAWI_KEY_PASSWORD}"
+: "${RAWI_KEY_ALIAS:?set RAWI_KEY_ALIAS}"
+"$BT/apksigner" sign --ks "$RAWI_KEYSTORE_PATH" --ks-pass env:RAWI_STORE_PASSWORD \
+  --key-pass env:RAWI_KEY_PASSWORD --ks-key-alias "$RAWI_KEY_ALIAS" --out "$OUT" "$UNSIGNED"
 "$BT/apksigner" verify --print-certs "$OUT" | grep -E "SHA-256 digest|DN:"
 ls -l "$OUT"

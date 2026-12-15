@@ -34,20 +34,33 @@ jobs:
       - name: Build release APK
         run: gradle :app:assembleRelease -Parm64=true -Pvcode=36 --no-daemon --stacktrace
 
-      # The release buildType has no signing config of its own, so the APK arrives unsigned and is
-      # signed here with the same throwaway test key the box uses, which is what lets it install over
-      # the builds already on the phone.
+      # The upload key never enters the repository: it arrives as the RAWI_KEYSTORE_B64 secret and is
+      # decoded into a file the runner owns. These are the same four names a local signed build reads
+      # from its environment, so the box and the runner sign the same way.
+      - name: Decode the upload key
+        env:
+          RAWI_KEYSTORE_B64: ${{ secrets.RAWI_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "${RAWI_KEYSTORE_B64:-}"
+          printf '%s' "$RAWI_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/rawi-upload.jks"
+          echo "RAWI_KEYSTORE_PATH=$RUNNER_TEMP/rawi-upload.jks" >> "$GITHUB_ENV"
+
       - name: Sign and check the APK
+        env:
+          RAWI_STORE_PASSWORD: ${{ secrets.RAWI_STORE_PASSWORD }}
+          RAWI_KEY_PASSWORD: ${{ secrets.RAWI_KEY_PASSWORD }}
+          RAWI_KEY_ALIAS: ${{ secrets.RAWI_KEY_ALIAS }}
         run: |
           set -euo pipefail
           BT="$ANDROID_HOME/build-tools/34.0.0"
-          unsigned=$(ls app/build/outputs/apk/release/*.apk | head -1)
-          test -n "$unsigned"
-          ls -l "$unsigned"
-          "$BT/zipalign" -p -f 4 "$unsigned" reader-0.1.36-arm64.apk
-          "$BT/apksigner" sign --ks app/keys/test.jks --ks-pass pass:testpass123 \
-            --key-pass pass:testpass123 --ks-key-alias test reader-0.1.36-arm64.apk
-          "$BT/apksigner" verify --print-certs reader-0.1.36-arm64.apk
+          apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          test -n "$apk"
+          ls -l "$apk"
+          "$BT/zipalign" -p -f 4 "$apk" reader-0.1.36-arm64.apk
+          "$BT/apksigner" sign --ks "$RAWI_KEYSTORE_PATH" --ks-pass env:RAWI_STORE_PASSWORD \
+            --key-pass env:RAWI_KEY_PASSWORD --ks-key-alias "$RAWI_KEY_ALIAS" reader-0.1.36-arm64.apk
+          "$BT/apksigner" verify --print-certs reader-0.1.36-arm64.apk | tee certs.txt
           "$BT/aapt" dump badging reader-0.1.36-arm64.apk | grep -E '^package'
           ls -l reader-0.1.36-arm64.apk
           sha256sum reader-0.1.36-arm64.apk
@@ -55,6 +68,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: rawi-0.1.36-arm64-release
-          path: reader-0.1.36-arm64.apk
+          path: |
+            reader-0.1.36-arm64.apk
+            certs.txt
           if-no-files-found: error
           retention-days: 7
