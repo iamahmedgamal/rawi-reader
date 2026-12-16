@@ -35,8 +35,8 @@ android {
         applicationId = "com.rawi.reader"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // sherpa-onnx ships native libs for several ABIs; arm64 covers real phones
@@ -99,6 +99,11 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        jniLibs {
+            // Belt and braces: if any Tesseract4Android coordinate ever resolves to two modules
+            // again, the shared libjpeg must not fail the merge.
+            pickFirsts += "**/libjpeg.so"
+        }
     }
 }
 
@@ -137,7 +142,9 @@ dependencies {
     // On-device OCR for scanned Arabic PDFs. Chosen over ML Kit because it runs with no Play
     // Services and reports a confidence per word, which is what lets an unreadable page be refused
     // instead of read aloud. The Arabic model ships in assets/tessdata.
-    implementation("com.github.adaptech-cz:Tesseract4Android:4.7.0")
+    // JitPack's root coordinate pulls both the plain and the OpenMP module, and the two ship the
+    // same libjpeg.so, which fails the native-lib merge. The submodule coordinate names exactly one.
+    implementation("com.github.adaptech-cz.Tesseract4Android:tesseract4android:4.7.0")
 
     // MediaSession / lock-screen + Bluetooth controls (no ExoPlayer needed:
     // audio comes from TTS engines, not a media player)
