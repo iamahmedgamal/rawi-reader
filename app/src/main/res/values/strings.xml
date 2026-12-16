@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">راوي</string>
+    <string name="library">مكتبتي</string>
+    <string name="settings">الإعدادات</string>
+    <string name="import_file">استيراد ملف</string>
+    <string name="paste_link">لصق رابط مقال</string>
+    <string name="paste_text">لصق نص</string>
+    <string name="no_books">لسه مفيش كتب هنا.\nشارك ملف من أي تطبيق، أو استورد PDF أو EPUB أو Word.</string>
+    <string name="play">تشغيل</string>
+    <string name="pause">إيقاف مؤقت</string>
+    <string name="stop">إيقاف</string>
+    <string name="speed">السرعة</string>
+    <string name="sleep_timer">مؤقت النوم</string>
+    <string name="mood">مزاج القراءة</string>
+    <string name="voice_engine">محرك الصوت</string>
+    <string name="delete">حذف</string>
+    <string name="cancel">إلغاء</string>
+    <string name="confirm_delete">حذف الكتاب؟</string>
+    <string name="confirm_delete_body">هيتمسح الكتاب وكل بياناته وتقدم القراءة من جهازك نهائياً.</string>
+    <string name="search_hint">ابحث في مكتبتك…</string>
+    <string name="dark_theme">المظهر الداكن</string>
+    <string name="about_free">مجاني — من غير حساب ومن غير اشتراك. كتبك على جهازك، وصوت شاكر الافتراضي بيولّد كل جملة أونلاين وبيخزنها عندك.</string>
+</resources>

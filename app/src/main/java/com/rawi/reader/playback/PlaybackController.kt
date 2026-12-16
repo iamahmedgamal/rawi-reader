@@ -1,0 +1,395 @@
+package com.rawi.reader.playback
+
+import android.content.Context
+import com.rawi.reader.data.BookRepository
+import com.rawi.reader.data.model.Book
+import com.rawi.reader.data.model.EngineType
+import com.rawi.reader.data.model.Mood
+import com.rawi.reader.data.model.READING_SPEEDS
+import com.rawi.reader.data.model.Sentence
+import com.rawi.reader.data.model.VOICE_PROFILES
+import com.rawi.reader.data.model.defaultVoiceProfile
+import com.rawi.reader.data.model.VoiceProfile
+import com.rawi.reader.data.prefs.SettingsStore
+import com.rawi.reader.tts.TtsEngine
+import com.rawi.reader.tts.VoiceManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class Highlight {
+    READ, CURRENT, UNREAD
+}
+
+data class PlaybackState(
+    val bookId: Long = 0,
+    val bookTitle: String = "",
+    val isPlaying: Boolean = false,
+    val currentSentence: Int = 0,
+    val currentCharOffset: Int = 0,
+    val totalSentences: Int = 0,
+    val rate: Float = 1f,
+    val mood: Mood = Mood.CALM,
+    val voiceProfile: VoiceProfile = defaultVoiceProfile(),
+    val engineType: EngineType = EngineType.SHAKIR,
+    val engineLabel: String = "",
+    val sleepTimerMinutesLeft: Int? = null,
+    val error: String? = null,
+    val isLoading: Boolean = false
+) {
+    /**
+     * Speed, voice or mood changed mid-reading. The position is part of the state,
+     * so it carries over untouched: the same sentence, from the same character.
+     * Kept as one named function so the promise is testable on the JVM.
+     */
+    fun withReadingSettings(
+        rate: Float = this.rate,
+        mood: Mood = this.mood,
+        profile: VoiceProfile = this.voiceProfile,
+    ): PlaybackState = copy(rate = rate, mood = mood, voiceProfile = profile)
+}
+
+/**
+ * The playback state machine. Owns: which sentence is reading, the exact
+ * char offset inside it, speed, mood, voice, engine + fallback, sleep timer,
+ * and persistence of the resume position (Room, on every sentence boundary,
+ * on pause, and on stop — never approximate).
+ *
+ * Speed / voice / mood changes apply WITHOUT restarting the book: the
+ * current sentence is re-spoken from its last reported character offset.
+ */
+private const val MAX_CONSECUTIVE_FAILURES = 3
+
+class PlaybackController(
+    private val appContext: Context,
+    private val engines: Map<EngineType, TtsEngine>,
+    private val repository: BookRepository,
+    private val settings: SettingsStore,
+    private val scope: CoroutineScope
+) {
+    private val _state = MutableStateFlow(PlaybackState())
+    val state: StateFlow<PlaybackState> = _state.asStateFlow()
+
+    private var sentences: List<Sentence> = emptyList()
+    private val _sentencesFlow = MutableStateFlow<List<Sentence>>(emptyList())
+    /** Sentences for the reader UI (highlight + auto-scroll). */
+    val sentencesFlow: StateFlow<List<Sentence>> = _sentencesFlow.asStateFlow()
+    private var currentBook: Book? = null
+    /** Sentences whose audio could not be generated. Retried at the end of the pass, never skipped. */
+    private val pendingRetry = linkedSetOf<Int>()
+    /** Consecutive sentences that failed to start: past this the service is down, not one sentence. */
+    private var consecutiveFailures = 0
+    private var activeEngine: TtsEngine? = null
+    private var loadJob: Job? = null
+    private var sleepJob: Job? = null
+
+    private val listener = object : TtsEngine.Listener {
+        override fun onStart() {
+            pendingRetry.remove(_state.value.currentSentence)
+            consecutiveFailures = 0
+        }
+
+        override fun onRangeStart(charOffset: Int) {
+            if (charOffset == Int.MAX_VALUE) return // file engines: end marker
+            _state.update {
+                if (charOffset > it.currentCharOffset) it.copy(currentCharOffset = charOffset)
+                else it
+            }
+        }
+
+        override fun onDone() {
+            scope.launch { advanceToNextSentence() }
+        }
+
+        override fun onError(message: String) {
+            scope.launch { handleEngineError(message) }
+        }
+    }
+
+    fun highlightFor(index: Int): Highlight {
+        val current = _state.value.currentSentence
+        return when {
+            index < current -> Highlight.READ
+            index == current -> Highlight.CURRENT
+            else -> Highlight.UNREAD
+        }
+    }
+
+    suspend fun loadBook(bookId: Long) {
+        loadJob?.cancel()
+        activeEngine?.stop()
+        _state.update { it.copy(isLoading = true, error = null, isPlaying = false) }
+        val (book, loaded) = repository.getBookWithSentences(bookId)
+            ?: run {
+                _state.update { it.copy(isLoading = false, error = "الكتاب مش موجود — ممكن يكون اتمسح.") }
+                return
+            }
+        currentBook = book
+        sentences = loaded
+        _sentencesFlow.value = loaded
+        val startSentence = book.progressSentence.coerceIn(0, (loaded.size - 1).coerceAtLeast(0))
+        val startOffset = if (startSentence == book.progressSentence) book.progressCharOffset else 0
+        loadJob = scope.launch {
+            settings.ensureShakirDefault()
+            val preferredEngine = settings.preferredEngine.first()
+            val savedVoiceId = settings.voiceProfileId.first()
+            val savedRate = settings.rate.first()
+            val savedVoice = VOICE_PROFILES.firstOrNull { it.id == savedVoiceId }
+                ?: defaultVoiceProfile()
+            _state.update {
+                it.copy(
+                    bookId = book.id,
+                    bookTitle = book.title,
+                    totalSentences = loaded.size,
+                    currentSentence = startSentence,
+                    currentCharOffset = startOffset,
+                    mood = book.lastMood,
+                    voiceProfile = savedVoice,
+                    rate = savedRate,
+                    isLoading = false,
+                    isPlaying = false
+                )
+            }
+            val engine = VoiceManager.resolveEngine(appContext, engines, preferredEngine)
+            activeEngine = engine
+            engine.setVoiceProfile(savedVoice)
+            _state.update {
+                it.copy(
+                    engineType = engine.type,
+                    engineLabel = VoiceManager.engineLabel(engine.type)
+                )
+            }
+        }
+    }
+
+    fun play() {
+        val s = _state.value
+        if (s.isLoading) {
+            _state.update { it.copy(error = "الكتاب لسه بيتحمّل — ثانية واحدة واضغط تشغيل تاني.") }
+            return
+        }
+        if (sentences.isEmpty() || s.bookId == 0L) {
+            _state.update { it.copy(error = "مفيش كتاب مفتوح للقراءة.") }
+            return
+        }
+        if (activeEngine == null) {
+            _state.update { it.copy(error = "الصوت لسه بيجهز — ثانية واحدة واضغط تشغيل تاني.") }
+            return
+        }
+        if (s.currentSentence >= sentences.size) {
+            seekToSentence(0)
+        }
+        _state.update { it.copy(isPlaying = true, error = null) }
+        speakCurrent()
+    }
+
+    /**
+     * Explicit user press on the offline card ("اقرأ بصوت الهاتف"):
+     * read with the phone's system voice for THIS session only. The saved
+     * preferred engine is NOT changed — Shakir stays the default next
+     * time the book is opened. Never called automatically.
+     */
+    fun playWithPhoneVoice() {
+        val engine = engines[EngineType.SYSTEM] ?: run {
+            _state.update { it.copy(error = "صوت الهاتف مش متاح على الجهاز ده.") }
+            return
+        }
+        activeEngine?.stop()
+        activeEngine = engine
+        engine.setVoiceProfile(_state.value.voiceProfile)
+        _state.update {
+            it.copy(
+                engineType = EngineType.SYSTEM,
+                engineLabel = VoiceManager.engineLabel(EngineType.SYSTEM),
+                error = null
+            )
+        }
+        play()
+    }
+
+    fun pause() {
+        activeEngine?.stop()
+        _state.update { it.copy(isPlaying = false) }
+        persistProgress()
+    }
+
+    fun stop() {
+        activeEngine?.stop()
+        sleepJob?.cancel()
+        sleepJob = null
+        _state.update { it.copy(isPlaying = false, sleepTimerMinutesLeft = null) }
+        persistProgress()
+    }
+
+    fun togglePlayPause() {
+        if (_state.value.isPlaying) pause() else play()
+    }
+
+    fun seekToSentence(index: Int) {
+        val wasPlaying = _state.value.isPlaying
+        activeEngine?.stop()
+        val clamped = index.coerceIn(0, (sentences.size - 1).coerceAtLeast(0))
+        _state.update { it.copy(currentSentence = clamped, currentCharOffset = 0) }
+        persistProgress()
+        if (wasPlaying) speakCurrent()
+    }
+
+    fun skipSentence(delta: Int) = seekToSentence(_state.value.currentSentence + delta)
+
+    /**
+     * Speed change mid-reading: re-speak the CURRENT sentence from its last
+     * reported character offset. The book never restarts.
+     */
+    fun setRate(newRate: Float) {
+        if (newRate !in READING_SPEEDS) return
+        val wasPlaying = _state.value.isPlaying
+        _state.update { it.withReadingSettings(rate = newRate) }
+        scope.launch { settings.setRate(newRate) }
+        if (wasPlaying) speakCurrent()
+    }
+
+    /** Voice change mid-reading: same rule — resume current sentence. */
+    fun setVoiceProfile(profile: VoiceProfile) {
+        val wasPlaying = _state.value.isPlaying
+        _state.update { it.withReadingSettings(profile = profile) }
+        activeEngine?.setVoiceProfile(profile)
+        scope.launch {
+            settings.setVoiceProfileId(profile.id)
+            currentBook?.let { repository.updatePreferences(it.id, _state.value.mood, profile.id) }
+        }
+        if (wasPlaying) speakCurrent()
+    }
+
+    /** Mood change mid-reading: same rule — resume current sentence. */
+    fun setMood(mood: Mood) {
+        val wasPlaying = _state.value.isPlaying
+        _state.update { it.withReadingSettings(mood = mood) }
+        scope.launch {
+            settings.setMood(mood)
+            currentBook?.let { repository.updatePreferences(it.id, mood, _state.value.voiceProfile.id) }
+        }
+        if (wasPlaying) speakCurrent()
+    }
+
+    /** Preferred engine change (Settings). Applies from the next sentence. */
+    fun setPreferredEngine(engineType: EngineType) {
+        scope.launch {
+            settings.setPreferredEngine(engineType)
+            val engine = VoiceManager.resolveEngine(appContext, engines, engineType)
+            val wasPlaying = _state.value.isPlaying
+            activeEngine?.stop()
+            activeEngine = engine
+            engine.setVoiceProfile(_state.value.voiceProfile)
+            _state.update {
+                it.copy(engineType = engine.type, engineLabel = VoiceManager.engineLabel(engine.type))
+            }
+            if (wasPlaying) speakCurrent()
+        }
+    }
+
+    fun setSleepTimer(minutes: Int?) {
+        sleepJob?.cancel()
+        sleepJob = null
+        if (minutes == null || minutes <= 0) {
+            _state.update { it.copy(sleepTimerMinutesLeft = null) }
+            scope.launch { settings.setSleepTimerMinutes(0) }
+            return
+        }
+        _state.update { it.copy(sleepTimerMinutesLeft = minutes) }
+        scope.launch { settings.setSleepTimerMinutes(minutes) }
+        sleepJob = scope.launch {
+            var left = minutes
+            while (left > 0) {
+                delay(60_000)
+                left--
+                _state.update { it.copy(sleepTimerMinutesLeft = left) }
+                if (left <= 0) {
+                    pause()
+                    _state.update { it.copy(sleepTimerMinutesLeft = null) }
+                }
+            }
+        }
+    }
+
+    private fun speakCurrent() {
+        val s = _state.value
+        val sentence = sentences.getOrNull(s.currentSentence) ?: run {
+            _state.update { it.copy(isPlaying = false) }
+            return
+        }
+        val engine = activeEngine ?: run {
+            _state.update {
+                it.copy(isPlaying = false, error = "الصوت لسه بيجهز — ثانية واحدة واضغط تشغيل تاني.")
+            }
+            return
+        }
+        engine.stop()
+        engine.speak(sentence, s.mood, s.rate, s.currentCharOffset, listener)
+        // Warm the cache for the next sentences while this one plays:
+        // no gap between sentences, and more of the book becomes
+        // available offline. Silent on failure by design.
+        for (ahead in 1..2) {
+            sentences.getOrNull(s.currentSentence + ahead)?.let { next ->
+                engine.prefetch(next, s.mood, s.rate)
+            }
+        }
+    }
+
+    private suspend fun advanceToNextSentence() {
+        val s = _state.value
+        if (!s.isPlaying) return
+        pendingRetry.remove(s.currentSentence)
+        consecutiveFailures = 0
+        val next = PlaybackOrder.next(s.currentSentence, sentences.size, pendingRetry)
+        if (next == null) {
+            _state.update { it.copy(isPlaying = false, currentSentence = sentences.size, currentCharOffset = 0) }
+            persistProgress()
+            return
+        }
+        _state.update { it.copy(currentSentence = next, currentCharOffset = 0) }
+        persistProgress()
+        speakCurrent()
+    }
+
+    private suspend fun handleEngineError(message: String) {
+        // NO silent fallback to a flatter voice — ever. If Shakir is offline (and the sentence is not
+        // cached) the user reads exactly that, in Arabic, and decides what to do. Switching engines is
+        // their explicit choice in Settings.
+        val s = _state.value
+        val recoverable = !VoiceManager.isNeedsInternetError(message)
+        if (recoverable && consecutiveFailures < MAX_CONSECUTIVE_FAILURES) {
+            // One sentence the service refused must not stop the book: note it, read on, come back to
+            // it at the end of the pass. The retry is never heard as a repeat or a pause.
+            pendingRetry.add(s.currentSentence)
+            consecutiveFailures++
+            val next = PlaybackOrder.next(s.currentSentence, sentences.size, pendingRetry)
+            if (next != null) {
+                _state.update { it.copy(currentSentence = next, currentCharOffset = 0) }
+                persistProgress()
+                speakCurrent()
+                return
+            }
+        }
+        consecutiveFailures = 0
+        _state.update { it.copy(isPlaying = false, error = message) }
+        persistProgress()
+    }
+
+    private fun persistProgress() {
+        val s = _state.value
+        if (s.bookId == 0L) return
+        scope.launch {
+            repository.updateProgress(s.bookId, s.currentSentence, s.currentCharOffset)
+        }
+    }
+
+    fun clearError() {
+        _state.update { it.copy(error = null) }
+    }
+}
