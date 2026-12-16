@@ -64,6 +64,7 @@ import com.rawi.reader.data.model.VOICE_PROFILES
 import com.rawi.reader.di.AppContainer
 import com.rawi.reader.data.model.Sentence
 import com.rawi.reader.data.model.VoiceProfile
+import com.rawi.reader.importer.OcrJobs
 import com.rawi.reader.playback.Highlight
 import com.rawi.reader.playback.PlaybackState
 import com.rawi.reader.playback.ReaderService
@@ -92,8 +93,13 @@ fun ReaderScreen(
     val controller = container.playbackController
     val state by controller.state.collectAsState()
     val sentences by controller.sentencesFlow.collectAsState()
+    // A scanned book is read page by page; the reader says which page is being read.
+    val ocrProgress by OcrJobs.progress.collectAsState()
 
-    LaunchedEffect(bookId) { controller.loadBook(bookId) }
+    LaunchedEffect(bookId) {
+        container.repository.resumeOcrIfNeeded(bookId)
+        controller.loadBook(bookId)
+    }
 
     fun ensureForeground() {
         val intent = Intent(context, ReaderService::class.java)
@@ -101,9 +107,15 @@ fun ReaderScreen(
         ContextCompat.startForegroundService(context, intent)
     }
 
+    val ocr = ocrProgress[bookId]
     ReaderContent(
         state = state,
         sentences = sentences,
+        ocrLine = when {
+            state.waitingForPage -> "بيستنى الصفحة الجاية"
+            else -> ocr?.takeIf { it.running && it.pageCount > 0 }
+                ?.let { "بيقرا الصفحة ${(it.page + 1).coerceAtMost(it.pageCount)} من ${it.pageCount}" }
+        },
         highlightFor = { controller.highlightFor(it) },
         onBack = onBack,
         onOpenSettings = onOpenSettings,
@@ -157,6 +169,8 @@ data class ReaderActions(
 fun ReaderContent(
     state: PlaybackState,
     sentences: List<Sentence>,
+    /** "بيقرا الصفحة ١٢ من ٢٧٩" while a scanned book is still being read. Null when idle. */
+    ocrLine: String? = null,
     highlightFor: (Int) -> Highlight,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -189,6 +203,13 @@ fun ReaderContent(
                     .navigationBarsPadding()
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
+                ocrLine?.let { line ->
+                    Text(
+                        line,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                }
                 if (state.totalSentences > 0) {
                     LinearProgressIndicator(
                         progress = {

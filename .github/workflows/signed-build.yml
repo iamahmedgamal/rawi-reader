@@ -1,0 +1,112 @@
+name: signed build
+
+# Builds Rawi with the upload key and prints the certificate the APK actually carries, so a wrong
+# or missing key shows up in the log instead of on someone's phone. Dispatch by hand: nothing here
+# runs on a push, so a commit costs no runner minutes.
+#
+# The key never enters the checkout: RAWI_KEYSTORE_B64 (an Actions secret) is decoded into a file on
+# the runner and RAWI_KEYSTORE_PATH points at it. The three password/alias secrets sit on the job so
+# every step that runs gradle or apksigner sees them.
+#
+# No step hides its own output. A step that pipes a tool into grep (or ends in `|| true`) can fail
+# while the job reports success — that already happened once in this project, in the live voice
+# check. Signing is done here with apksigner explicitly rather than left to gradle, so the log shows
+# the signature being applied and then read back.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: signed-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      RAWI_STORE_PASSWORD: ${{ secrets.RAWI_STORE_PASSWORD }}
+      RAWI_KEY_PASSWORD: ${{ secrets.RAWI_KEY_PASSWORD }}
+      RAWI_KEY_ALIAS: ${{ secrets.RAWI_KEY_ALIAS }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: sherpa-onnx AAR
+        run: |
+          mkdir -p app/libs
+          curl -sSL -o app/libs/sherpa-onnx-2.0.3.aar \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar
+          ls -l app/libs
+
+      - name: Decode the upload key
+        env:
+          RAWI_KEYSTORE_B64: ${{ secrets.RAWI_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${RAWI_KEYSTORE_B64:-}" ]; then
+            echo "RAWI_KEYSTORE_B64 is empty: no key, no signed build"
+            exit 1
+          fi
+          printf '%s' "$RAWI_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/rawi-upload.jks"
+          echo "RAWI_KEYSTORE_PATH=$RUNNER_TEMP/rawi-upload.jks" >> "$GITHUB_ENV"
+          ls -l "$RUNNER_TEMP/rawi-upload.jks"
+          keytool -list -keystore "$RUNNER_TEMP/rawi-upload.jks" \
+            -storepass "$RAWI_STORE_PASSWORD" | sed -n '1,6p'
+
+      - name: Which secrets and paths arrived
+        run: |
+          set -uo pipefail
+          echo "--- RAWI_ variables present (values hidden) ---"
+          env | grep '^RAWI_' | sed 's/=.*/=SET/' || echo "none"
+          echo "--- build-tools ---"
+          ls -d "$ANDROID_SDK_ROOT"/build-tools/*
+          ls "$ANDROID_SDK_ROOT"/build-tools/*/apksigner
+
+      - name: Build release and debug
+        run: |
+          set -euo pipefail
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          ./gradlew :app:assembleRelease :app:assembleDebug :app:testDebugUnitTest \
+            --no-daemon --console=plain
+
+      - name: Sign, verify and describe each APK
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | tail -1)
+          echo "using build-tools: $BT"
+          "$BT/apksigner" version
+          mkdir -p out
+          for variant in release debug; do
+            src=$(ls app/build/outputs/apk/$variant/*.apk | head -1)
+            out="out/rawi-$variant.apk"
+            echo "=== $variant: $src"
+            "$BT/zipalign" -p -f 4 "$src" "$out"
+            "$BT/apksigner" sign \
+              --ks "$RAWI_KEYSTORE_PATH" \
+              --ks-pass env:RAWI_STORE_PASSWORD \
+              --key-pass env:RAWI_KEY_PASSWORD \
+              --ks-key-alias "$RAWI_KEY_ALIAS" \
+              "$out"
+            ls -l "$out"
+            "$BT/apksigner" verify --print-certs "$out"
+            "$BT/aapt" dump badging "$out" | head -3
+            sha256sum "$out"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rawi-apks
+          path: out/*.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rawi-test-results
+          path: app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: warn

@@ -10,6 +10,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Tesseract4Android (the on-device OCR engine) is published on JitPack only.
+        maven { url = uri("https://jitpack.io") }
     }
 }
 rootProject.name = "Rawi"

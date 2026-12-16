@@ -134,6 +134,11 @@ dependencies {
     // PDF text extraction (Android port of Apache PDFBox)
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
+    // On-device OCR for scanned Arabic PDFs. Chosen over ML Kit because it runs with no Play
+    // Services and reports a confidence per word, which is what lets an unreadable page be refused
+    // instead of read aloud. The Arabic model ships in assets/tessdata.
+    implementation("com.github.adaptech-cz:Tesseract4Android:4.7.0")
+
     // MediaSession / lock-screen + Bluetooth controls (no ExoPlayer needed:
     // audio comes from TTS engines, not a media player)
     implementation("androidx.media:media:1.7.0")

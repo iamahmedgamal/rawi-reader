@@ -1,0 +1,74 @@
+name: rawi debug
+on:
+  workflow_dispatch:
+  push:
+    branches: [build/rawi-2026-12-15]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # The runner image already ships the Android SDK; android-actions/setup-android@v3
+      # fails on this image ("Failed to find package 'tools'"), so we point at the SDK directly.
+      # The sherpa-onnx AAR is not on Maven and is too big to keep in the repository; it is the
+      # published v2.0.3 artifact, fetched by name exactly as app/build.gradle.kts expects it.
+      - name: sherpa-onnx AAR
+        run: |
+          mkdir -p app/libs
+          curl -sSL -o app/libs/sherpa-onnx-2.0.3.aar \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar
+          ls -l app/libs
+
+      - name: build and test
+        env:
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          ls "$ANDROID_SDK_ROOT/platforms" "$ANDROID_SDK_ROOT/build-tools"
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          ./gradlew assembleDebug testDebugUnitTest --no-daemon --console=plain
+
+      # Proves the request the app builds actually comes back with audio: the
+      # profile that used to be silent is fetched live and the bytes are counted.
+      - name: live voice check
+        env:
+          RAWI_LIVE_TTS: '1'
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          set -o pipefail
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --tests '*LiveVoiceTest*' --no-daemon --console=plain -i 2>&1 \
+            | tee live-check.log
+          grep -E "live tts|BUILD" live-check.log || true
+
+      - name: upload apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: rawi-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: upload live check results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rawi-live-results
+          path: app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: warn
+
+      - name: upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rawi-test-results
+          path: app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: warn

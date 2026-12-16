@@ -12,6 +12,7 @@ import com.rawi.reader.data.model.defaultVoiceProfile
 import com.rawi.reader.data.model.VoiceProfile
 import com.rawi.reader.data.prefs.SettingsStore
 import com.rawi.reader.tts.TtsEngine
+import com.rawi.reader.importer.TextCleaner
 import com.rawi.reader.tts.VoiceManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -41,7 +42,9 @@ data class PlaybackState(
     val engineLabel: String = "",
     val sleepTimerMinutesLeft: Int? = null,
     val error: String? = null,
-    val isLoading: Boolean = false
+    val isLoading: Boolean = false,
+    /** True while the voice is waiting for the next page of a scan to be read. */
+    val waitingForPage: Boolean = false
 ) {
     /**
      * Speed, voice or mood changed mid-reading. The position is part of the state,
@@ -66,6 +69,12 @@ data class PlaybackState(
  */
 private const val MAX_CONSECUTIVE_FAILURES = 3
 
+/** How long playback waits for the next OCR'd page before stopping the book. */
+private const val WAIT_FOR_PAGE_MS = 45_000L
+
+/** How long "play" waits for a scan's first page with words in it (cover, title, index come first). */
+private const val WAIT_FOR_FIRST_PAGE_MS = 120_000L
+
 class PlaybackController(
     private val appContext: Context,
     private val engines: Map<EngineType, TtsEngine>,
@@ -87,6 +96,8 @@ class PlaybackController(
     private var consecutiveFailures = 0
     private var activeEngine: TtsEngine? = null
     private var loadJob: Job? = null
+    /** Watches a scanned book's text grow while its remaining pages are read. */
+    private var growJob: Job? = null
     private var sleepJob: Job? = null
 
     private val listener = object : TtsEngine.Listener {
@@ -123,6 +134,7 @@ class PlaybackController(
 
     suspend fun loadBook(bookId: Long) {
         loadJob?.cancel()
+        growJob?.cancel()
         activeEngine?.stop()
         _state.update { it.copy(isLoading = true, error = null, isPlaying = false) }
         val (book, loaded) = repository.getBookWithSentences(bookId)
@@ -156,6 +168,20 @@ class PlaybackController(
                     isPlaying = false
                 )
             }
+            // A scanned book is read page by page behind the voice. As each page lands the text
+            // grows, and the sentences the reader can reach grow with it, without moving the
+            // sentence being spoken: pages are only ever appended.
+            growJob = scope.launch {
+                repository.observeText(book.id).collect { text ->
+                    if (text == null) return@collect
+                    val grown = TextCleaner.process(text)
+                    if (grown.size > sentences.size) {
+                        sentences = grown
+                        _sentencesFlow.value = grown
+                        _state.update { it.copy(totalSentences = grown.size) }
+                    }
+                }
+            }
             val engine = VoiceManager.resolveEngine(appContext, engines, preferredEngine)
             activeEngine = engine
             engine.setVoiceProfile(savedVoice)
@@ -180,6 +206,26 @@ class PlaybackController(
         }
         if (activeEngine == null) {
             _state.update { it.copy(error = "الصوت لسه بيجهز — ثانية واحدة واضغط تشغيل تاني.") }
+            return
+        }
+        if (sentences.isEmpty() && s.bookId != 0L && repository.isOcrRunning(s.bookId)) {
+            // The book's first pages are a cover or an index and OCR has not reached real text yet.
+            // Play means "start as soon as there is something to read", not an error.
+            _state.update { it.copy(isPlaying = true, error = null, waitingForPage = true) }
+            scope.launch {
+                if (awaitFirstSentences()) {
+                    _state.update { it.copy(waitingForPage = false) }
+                    speakCurrent()
+                } else {
+                    _state.update {
+                        it.copy(
+                            isPlaying = false,
+                            waitingForPage = false,
+                            error = "الصفحات اللي في الكتاب مش واضحة — مفيش نص أقدر أقراه."
+                        )
+                    }
+                }
+            }
             return
         }
         if (s.currentSentence >= sentences.size) {
@@ -346,7 +392,14 @@ class PlaybackController(
         if (!s.isPlaying) return
         pendingRetry.remove(s.currentSentence)
         consecutiveFailures = 0
-        val next = PlaybackOrder.next(s.currentSentence, sentences.size, pendingRetry)
+        var next = PlaybackOrder.next(s.currentSentence, sentences.size, pendingRetry)
+        if (next == null && repository.isOcrRunning(s.bookId)) {
+            // The voice caught up with the pages read so far. Wait for the next page instead of
+            // stopping the book in the middle.
+            if (awaitMoreSentences(s.currentSentence)) {
+                next = PlaybackOrder.next(s.currentSentence, sentences.size, pendingRetry)
+            }
+        }
         if (next == null) {
             _state.update { it.copy(isPlaying = false, currentSentence = sentences.size, currentCharOffset = 0) }
             persistProgress()
@@ -355,6 +408,38 @@ class PlaybackController(
         _state.update { it.copy(currentSentence = next, currentCharOffset = 0) }
         persistProgress()
         speakCurrent()
+    }
+
+    /**
+     * Waits for the scan to hand over the next page. Returns true when there is more to read.
+     * Gives up after [WAIT_FOR_PAGE_MS] so a stalled scan cannot leave the reader spinning.
+     */
+    private suspend fun awaitMoreSentences(current: Int): Boolean {
+        val deadline = System.currentTimeMillis() + WAIT_FOR_PAGE_MS
+        _state.update { it.copy(waitingForPage = true) }
+        try {
+            while (System.currentTimeMillis() < deadline) {
+                delay(400)
+                if (!_state.value.isPlaying) return false
+                if (sentences.size > current + 1) return true
+                if (!repository.isOcrRunning(_state.value.bookId)) return sentences.size > current + 1
+            }
+            return sentences.size > current + 1
+        } finally {
+            _state.update { it.copy(waitingForPage = false) }
+        }
+    }
+
+    /** Waits for the first readable page of a scan whose opening pages have no words. */
+    private suspend fun awaitFirstSentences(): Boolean {
+        val deadline = System.currentTimeMillis() + WAIT_FOR_FIRST_PAGE_MS
+        while (System.currentTimeMillis() < deadline) {
+            if (sentences.isNotEmpty()) return true
+            if (!_state.value.isPlaying) return false
+            if (!repository.isOcrRunning(_state.value.bookId)) return sentences.isNotEmpty()
+            delay(400)
+        }
+        return sentences.isNotEmpty()
     }
 
     private suspend fun handleEngineError(message: String) {

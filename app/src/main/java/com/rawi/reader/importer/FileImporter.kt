@@ -136,6 +136,10 @@ object FileImporter {
         }
     }
 
+    /** The file's own name, for callers that need it before deciding how to import. */
+    fun displayNameFor(context: Context, uri: Uri): String? =
+        queryDisplayName(context.contentResolver, uri)
+
     private fun queryDisplayName(resolver: ContentResolver, uri: Uri): String? {
         return try {
             resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
