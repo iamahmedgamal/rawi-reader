@@ -56,7 +56,28 @@ class OcrWorker(
                 }
                 OcrJobs.set(bookId, startPage, total, running = true)
                 for (page in startPage until total) {
-                    val result = ocr.recognise(pdf, page)
+                    // A page that cannot be rendered — most likely out of memory on a big scan —
+                    // is marked unclear and the run moves on. One bad page must never close the app.
+                    val result = try {
+                        ocr.recognise(pdf, page)
+                    } catch (e: OutOfMemoryError) {
+                        null
+                    } catch (e: IllegalStateException) {
+                        null
+                    }
+                    if (result == null) {
+                        dao.upsert(
+                            OcrPageEntity(
+                                bookId = bookId,
+                                pageIndex = page,
+                                text = "",
+                                meanConfidence = 0,
+                                state = OcrQuality.STATE_UNCLEAR
+                            )
+                        )
+                        OcrJobs.set(bookId, page + 1, total, running = true)
+                        continue
+                    }
                     dao.upsert(
                         OcrPageEntity(
                             bookId = bookId,

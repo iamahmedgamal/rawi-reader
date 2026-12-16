@@ -95,6 +95,9 @@ class PdfOcr(private val context: Context, private val dpi: Int = DEFAULT_DPI) :
                 millis = System.currentTimeMillis() - started
             )
         } finally {
+            // One page in memory at a time: Tesseract drops its reference, the bitmap is freed.
+            // A 279-page scan on a phone must never hold two page images.
+            runCatching { tess?.clear() }
             bitmap.recycle()
         }
     }
