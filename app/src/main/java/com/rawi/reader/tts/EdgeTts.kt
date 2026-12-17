@@ -187,6 +187,44 @@ object EdgeTts {
             "</prosody></voice></speak>"
     }
 
+    /** SSML for a whole paragraph: same voice and prosody, one request. */
+    fun buildRunSsml(
+        spokenText: String,
+        profile: VoiceProfile,
+        sentence: Sentence,
+        mood: Mood,
+        rate: Float
+    ): String {
+        val voice = voiceFor(profile, sentence)
+        val lang = langFor(voice)
+        return "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' " +
+            "xml:lang='$lang'>" +
+            "<voice name='$voice'>" +
+            "<prosody pitch='${pitchHz(profile, mood, voice)}' " +
+            "rate='${ratePercent(rate, profile, mood)}' volume='+0%'>" +
+            escapeXml(spokenText) +
+            "</prosody></voice></speak>"
+    }
+
+    /** Cache key for one paragraph. Separate from sentence keys: the audio is different. */
+    fun runCacheKey(
+        spokenText: String,
+        profile: VoiceProfile,
+        mood: Mood,
+        rate: Float
+    ): String {
+        val material = listOf(
+            "run",
+            profile.edgeVoiceId,
+            ratePercent(rate, profile, mood),
+            pitchPercent(profile, mood),
+            spokenText
+        ).joinToString("\u0001")
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(material.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
     /** speech.config message sent first on the websocket. */
     fun configMessage(timestamp: String): String =
         "X-Timestamp:$timestamp\r\n" +

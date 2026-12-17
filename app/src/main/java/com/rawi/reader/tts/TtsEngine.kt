@@ -38,6 +38,24 @@ interface TtsEngine {
         listener: Listener
     )
 
+    /**
+     * True when this engine speaks a whole paragraph in one request, so the voice does not stop and
+     * restart between sentences. The controller then treats [Listener.onRangeStart] offsets as
+     * offsets inside [run] and advances by paragraph instead of by sentence.
+     */
+    val speaksRuns: Boolean get() = false
+
+    /**
+     * Speak a whole paragraph. Only engines with [speaksRuns] are called this way; the rest keep
+     * using [speak] one sentence at a time.
+     */
+    fun speakRun(run: com.rawi.reader.playback.ParagraphRun, mood: Mood, rate: Float, listener: Listener) {
+        speak(run.sentences.first(), mood, rate, 0, listener)
+    }
+
+    /** Optional: warm the audio for the paragraph that comes next. Silent on failure. */
+    fun prefetchRun(run: com.rawi.reader.playback.ParagraphRun, mood: Mood, rate: Float) {}
+
     /** Optional: generate/cache an upcoming sentence ahead of time.
      *  Must be silent on failure — never interrupt current playback. */
     fun prefetch(sentence: Sentence, mood: Mood, rate: Float) {}

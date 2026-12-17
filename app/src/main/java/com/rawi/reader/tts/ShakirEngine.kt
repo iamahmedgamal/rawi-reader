@@ -221,6 +221,117 @@ class ShakirEngine(private val appContext: Context) : TtsEngine {
 
     /** Generate (or find cached) audio ahead of time. Silent on failure:
      *  prefetch must never interrupt the sentence being heard. */
+    override val speaksRuns: Boolean get() = true
+
+    /**
+     * A whole paragraph in one request.
+     *
+     * Why: speaking sentence by sentence started a new player for every sentence — more than a
+     * thousand gaps in a 279-page book — and reset the voice's intonation at every full stop. One
+     * request per paragraph keeps the reading continuous, and the word boundaries the service sends
+     * back are what keeps the highlight moving.
+     */
+    override fun speakRun(
+        run: com.rawi.reader.playback.ParagraphRun,
+        mood: Mood,
+        rate: Float,
+        listener: TtsEngine.Listener
+    ) {
+        currentListener = listener
+        val myGeneration = ++generation
+        speakJob?.cancel()
+        speakJob = scope.launch {
+            try {
+                val spoken = run.spokenText
+                if (spoken.isBlank()) {
+                    postDone(listener, myGeneration)
+                    return@launch
+                }
+                val file = ensureRunAudio(run, spoken, mood, rate, listener, myGeneration)
+                    ?: return@launch
+                if (myGeneration != generation) return@launch
+                val boundaries = readBoundaries(file)
+                val offsets = EdgeTts.boundaryCharOffsets(boundaries, spoken)
+                withContext(Dispatchers.Main) {
+                    if (myGeneration == generation) {
+                        playFile(file, listener, myGeneration, offsets, spoken.length, 0)
+                    }
+                }
+            } catch (e: Exception) {
+                if (myGeneration == generation) {
+                    postError(listener, myGeneration, friendlyError(e))
+                }
+            }
+        }
+    }
+
+    /** Same cache rules as a sentence, keyed on the paragraph's spoken text. */
+    private suspend fun ensureRunAudio(
+        run: com.rawi.reader.playback.ParagraphRun,
+        spoken: String,
+        mood: Mood,
+        rate: Float,
+        listener: TtsEngine.Listener?,
+        gen: Int
+    ): File? {
+        val key = EdgeTts.runCacheKey(spoken, voiceProfile, mood, rate)
+        val dir = cacheDir(appContext)
+        val mp3 = File(dir, "$key.mp3")
+        if (mp3.exists() && mp3.length() > 0) {
+            runCatching { mp3.setLastModified(System.currentTimeMillis()) }
+            return mp3
+        }
+        val lock = keyLocks.computeIfAbsent(key) { Mutex() }
+        try {
+            return lock.withLock {
+                if (mp3.exists() && mp3.length() > 0) return@withLock mp3
+                if (!isOnline(appContext)) {
+                    listener?.let { postError(it, gen, EdgeTts.OFFLINE_MESSAGE) }
+                    return@withLock null
+                }
+                val ssml = EdgeTts.buildRunSsml(spoken, voiceProfile, run.sentences.first(), mood, rate)
+                var result: Pair<ByteArray, String>? = null
+                var dropped = false
+                for (attempt in 0 until GENERATE_ATTEMPTS) {
+                    if (attempt > 0) delay(RETRY_DELAYS_MS[minOf(attempt - 1, RETRY_DELAYS_MS.lastIndex)])
+                    val outcome = runCatching { withTimeoutOrNull(GENERATE_TIMEOUT_MS) { generate(ssml) } }
+                    val pair = outcome.getOrNull()
+                    if (pair != null && pair.first.isNotEmpty()) {
+                        result = pair
+                        break
+                    }
+                    dropped = dropped || outcome.isFailure || pair != null
+                }
+                if (result == null) {
+                    listener?.let {
+                        postError(it, gen, if (dropped) EdgeTts.SERVER_REJECTED_MESSAGE else EdgeTts.TIMEOUT_MESSAGE)
+                    }
+                    return@withLock null
+                }
+                val (audio, metadataJson) = result
+                val tmp = File(dir, "$key.${UUID.randomUUID()}.tmp")
+                tmp.writeBytes(audio)
+                if (!tmp.renameTo(mp3)) {
+                    tmp.copyTo(mp3, overwrite = true)
+                    tmp.delete()
+                }
+                if (metadataJson.isNotBlank()) {
+                    runCatching { File(dir, "$key.meta").writeText(metadataJson) }
+                }
+                runCatching { enforceCacheCap(appContext, protectedKey = key) }
+                mp3
+            }
+        } finally {
+            keyLocks.remove(key, lock)
+        }
+    }
+
+    override fun prefetchRun(run: com.rawi.reader.playback.ParagraphRun, mood: Mood, rate: Float) {
+        scope.launch {
+            runCatching { ensureRunAudio(run, run.spokenText, mood, rate, null, -1) }
+        }
+    }
+
     override fun prefetch(sentence: Sentence, mood: Mood, rate: Float) {
         scope.launch {
             runCatching {

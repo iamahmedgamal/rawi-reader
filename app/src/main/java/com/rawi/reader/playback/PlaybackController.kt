@@ -75,6 +75,10 @@ private const val WAIT_FOR_PAGE_MS = 45_000L
 /** How long "play" waits for a scan's first page with words in it (cover, title, index come first). */
 private const val WAIT_FOR_FIRST_PAGE_MS = 120_000L
 
+/** Cap on one spoken run: a paragraph is normally a few sentences, a very long one is split. */
+private const val MAX_RUN_SENTENCES = 12
+private const val MAX_RUN_CHARS = 1200
+
 class PlaybackController(
     private val appContext: Context,
     private val engines: Map<EngineType, TtsEngine>,
@@ -86,6 +90,9 @@ class PlaybackController(
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
     private var sentences: List<Sentence> = emptyList()
+    /** The paragraph currently being spoken as one piece, and the global index of its first sentence. */
+    private var currentRun: ParagraphRun? = null
+    private var runBase: Int = 0
     private val _sentencesFlow = MutableStateFlow<List<Sentence>>(emptyList())
     /** Sentences for the reader UI (highlight + auto-scroll). */
     val sentencesFlow: StateFlow<List<Sentence>> = _sentencesFlow.asStateFlow()
@@ -108,6 +115,17 @@ class PlaybackController(
 
         override fun onRangeStart(charOffset: Int) {
             if (charOffset == Int.MAX_VALUE) return // file engines: end marker
+            val run = currentRun
+            if (run != null && activeEngine?.speaksRuns == true) {
+                // Offsets arrive inside the paragraph's spoken text; map them back to a sentence.
+                val indexInRun = run.sentenceAtSpoken(charOffset)
+                val global = runBase + indexInRun
+                val char = run.displayCharInSentence(charOffset, indexInRun)
+                val sentenceChanged = global != _state.value.currentSentence
+                _state.update { it.copy(currentSentence = global, currentCharOffset = char) }
+                if (sentenceChanged) persistProgress()
+                return
+            }
             _state.update {
                 if (charOffset > it.currentCharOffset) it.copy(currentCharOffset = charOffset)
                 else it
@@ -261,12 +279,14 @@ class PlaybackController(
 
     fun pause() {
         activeEngine?.stop()
+        currentRun = null
         _state.update { it.copy(isPlaying = false) }
         persistProgress()
     }
 
     fun stop() {
         activeEngine?.stop()
+        currentRun = null
         sleepJob?.cancel()
         sleepJob = null
         _state.update { it.copy(isPlaying = false, sleepTimerMinutesLeft = null) }
@@ -376,15 +396,50 @@ class PlaybackController(
             return
         }
         engine.stop()
-        engine.speak(sentence, s.mood, s.rate, s.currentCharOffset, listener)
-        // Warm the cache for the next sentences while this one plays:
-        // no gap between sentences, and more of the book becomes
-        // available offline. Silent on failure by design.
-        for (ahead in 1..2) {
-            sentences.getOrNull(s.currentSentence + ahead)?.let { next ->
-                engine.prefetch(next, s.mood, s.rate)
+        // A paragraph is spoken as one request when the engine supports it and we are starting it
+        // from the beginning of a sentence. Resuming inside a sentence falls back to that sentence.
+        val run = if (engine.speaksRuns && s.currentCharOffset == 0) runFrom(s.currentSentence) else null
+        currentRun = run
+        if (run != null) {
+            runBase = s.currentSentence
+            engine.speakRun(run, s.mood, s.rate, listener)
+        } else {
+            engine.speak(sentence, s.mood, s.rate, s.currentCharOffset, listener)
+        }
+        // Warm the audio ahead of the voice, so the next paragraph starts without waiting.
+        // Silent on failure by design. A run engine warms the next paragraph; the rest warm the
+        // next two sentences.
+        if (engine.speaksRuns) {
+            val nextStart = runBase + (run?.sentences?.size ?: 1)
+            if (nextStart < sentences.size) runFrom(nextStart)?.let { engine.prefetchRun(it, s.mood, s.rate) }
+        } else {
+            for (ahead in 1..2) {
+                sentences.getOrNull(s.currentSentence + ahead)?.let { next ->
+                    engine.prefetch(next, s.mood, s.rate)
+                }
             }
         }
+    }
+
+    /**
+     * The rest of the paragraph that starts at [start], capped so one request stays a sensible size.
+     * A paragraph is everything the importer kept together; the cap only splits very long ones.
+     */
+    private fun runFrom(start: Int): ParagraphRun? {
+        val first = sentences.getOrNull(start) ?: return null
+        var end = start
+        var chars = 0
+        while (end < sentences.size &&
+            sentences[end].paragraphIndex == first.paragraphIndex &&
+            end - start < MAX_RUN_SENTENCES &&
+            chars + sentences[end].text.length <= MAX_RUN_CHARS
+        ) {
+            chars += sentences[end].text.length
+            end++
+        }
+        if (end <= start) end = start + 1
+        return ParagraphRun.of(sentences.subList(start, end))
+            .withSpokenText { TextCleaner.prepareForSpeech(it) }
     }
 
     private suspend fun advanceToNextSentence() {
@@ -392,12 +447,18 @@ class PlaybackController(
         if (!s.isPlaying) return
         pendingRetry.remove(s.currentSentence)
         consecutiveFailures = 0
-        var next = PlaybackOrder.next(s.currentSentence, sentences.size, pendingRetry)
+        val run = currentRun
+        val runEnd = if (run != null && activeEngine?.speaksRuns == true) {
+            runBase + run.sentences.size
+        } else {
+            s.currentSentence + 1
+        }
+        var next: Int? = if (runEnd < sentences.size) runEnd else null
         if (next == null && repository.isOcrRunning(s.bookId)) {
             // The voice caught up with the pages read so far. Wait for the next page instead of
             // stopping the book in the middle.
             if (awaitMoreSentences(s.currentSentence)) {
-                next = PlaybackOrder.next(s.currentSentence, sentences.size, pendingRetry)
+                next = if (runEnd < sentences.size) runEnd else null
             }
         }
         if (next == null) {
