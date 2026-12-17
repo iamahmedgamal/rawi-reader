@@ -15,7 +15,9 @@ import com.rawi.reader.importer.FileImporter
 import com.rawi.reader.importer.BookTitle
 import com.rawi.reader.importer.OcrBookText
 import com.rawi.reader.importer.OcrJobs
+import com.rawi.reader.importer.OcrLines
 import com.rawi.reader.importer.OcrQuality
+import com.rawi.reader.importer.OcrService
 import com.rawi.reader.importer.OcrWorker
 import com.rawi.reader.importer.PdfOcr
 import com.rawi.reader.importer.PendingImportStore
@@ -89,7 +91,8 @@ class BookRepository(
         val pdf = ocrPdfFile(bookId) ?: return@withContext
         if (ocrDao.pages(bookId).isEmpty()) return@withContext
         if (ocrWorker.isRunning(bookId)) return@withContext
-        ocrWorker.start(bookId, pdf)
+        runCatching { OcrService.start(context, bookId) }
+            .onFailure { ocrWorker.start(bookId, pdf) }
     }
 
     fun ocrProgress(bookId: Long): OcrJobs.Progress? = OcrJobs.of(bookId)
@@ -150,7 +153,10 @@ class BookRepository(
                     pageIndex = result.pageIndex,
                     text = result.text,
                     meanConfidence = result.meanConfidence,
-                    state = result.state
+                    state = result.state,
+                    linesJson = OcrLines.toJson(
+                        OcrLines.build(result.text, result.wordConfidences)
+                    )
                 )
             )
         }
@@ -159,8 +165,11 @@ class BookRepository(
             incoming.copyTo(stored, overwrite = true)
             incoming.delete()
         }
-        // Everything after the pages we already have is read in the background.
-        ocrWorker.start(id, stored)
+        // Everything after the pages we already have is read in the background. The service keeps
+        // the process alive when the app leaves the screen; if it cannot start, the worker still
+        // runs in-process for as long as the app lives.
+        runCatching { OcrService.start(context, id) }
+            .onFailure { ocrWorker.start(id, stored) }
         return ImportResult.Success(id, title, sentences.size)
     }
 

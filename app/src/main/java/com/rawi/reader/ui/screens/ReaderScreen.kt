@@ -46,7 +46,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -187,12 +191,17 @@ fun ReaderContent(
     sentences: List<Sentence>,
     /** "بيقرا الصفحة ١٢ من ٢٧٩" while a scanned book is still being read. Null when idle. */
     ocrLine: String? = null,
+    /** Whether the speed and sleep-timer panel starts open. Only the snapshots pass true. */
+    initialToolsOpen: Boolean = false,
     highlightFor: (Int) -> Highlight,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     actions: ReaderActions
 ) {
     val listState = rememberLazyListState()
+    // Speeds and the sleep timer used to sit on the page at all times, which is what made the
+    // reader look crowded. They live behind one button now; the transport stays on screen.
+    var toolsOpen by remember { mutableStateOf(initialToolsOpen) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -246,22 +255,6 @@ fun ReaderContent(
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                // Speeds: changeable mid-reading, no restart.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    for (speed in READING_SPEEDS) {
-                        RawiChip(
-                            selected = state.rate == speed,
-                            onClick = { actions.onSetRate(speed) },
-                            label = { Text("${speed}x") }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
@@ -285,31 +278,57 @@ fun ReaderContent(
                     IconButton(onClick = { actions.onSkip(1) }) {
                         Icon(navIcon(SentenceNav.NEXT), contentDescription = "الجملة التالية")
                     }
+                    // One way in to the settings that are not used every minute, with the current
+                    // speed on the button so the state is visible without opening it.
+                    TextButton(onClick = { toolsOpen = !toolsOpen }) {
+                        Text(if (toolsOpen) "إغلاق" else "${state.rate}x · أدوات")
+                    }
                 }
-                // Sleep timer
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("مؤقت النوم: ", style = MaterialTheme.typography.labelMedium)
-                    for (minutes in listOf<Int?>(null, 15, 30, 60)) {
-                        RawiChip(
-                            selected = state.sleepTimerMinutesLeft == minutes ||
-                                (minutes == null && state.sleepTimerMinutesLeft == null),
-                            onClick = { actions.onSetSleepTimer(minutes) },
-                            label = {
-                                Text(
-                                    when (minutes) {
-                                        null -> "بدون"
-                                        else -> "$minutes دقيقة" +
-                                            (state.sleepTimerMinutesLeft?.takeIf { it == minutes }?.let { " (متبقي $it)" } ?: "")
+                if (toolsOpen) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text("السرعة", style = MaterialTheme.typography.labelMedium)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            for (speed in READING_SPEEDS) {
+                                RawiChip(
+                                    selected = state.rate == speed,
+                                    onClick = { actions.onSetRate(speed) },
+                                    label = { Text("${speed}x") }
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text("مؤقت النوم", style = MaterialTheme.typography.labelMedium)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            for (minutes in listOf<Int?>(null, 15, 30, 60)) {
+                                RawiChip(
+                                    selected = state.sleepTimerMinutesLeft == minutes ||
+                                        (minutes == null && state.sleepTimerMinutesLeft == null),
+                                    onClick = { actions.onSetSleepTimer(minutes) },
+                                    label = {
+                                        Text(
+                                            when (minutes) {
+                                                null -> "بدون"
+                                                else -> "$minutes دقيقة" +
+                                                    (state.sleepTimerMinutesLeft
+                                                        ?.takeIf { it == minutes }
+                                                        ?.let { " (متبقي $it)" } ?: "")
+                                            }
+                                        )
                                     }
                                 )
                             }
-                        )
+                        }
                     }
                 }
             }

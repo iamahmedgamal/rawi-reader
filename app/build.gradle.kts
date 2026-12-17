@@ -35,8 +35,8 @@ android {
         applicationId = "com.rawi.reader"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.2.2"
+        versionCode = 6
+        versionName = "1.2.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // sherpa-onnx ships native libs for several ABIs; arm64 covers real phones

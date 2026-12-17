@@ -102,7 +102,7 @@ interface BookDao {
 
 @Database(
     entities = [BookEntity::class, BookTextEntity::class, OcrPageEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -110,6 +110,17 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun ocrPageDao(): OcrPageDao
 
     companion object {
+        /**
+         * v2 -> v3 adds the per-line confidences to each stored page. Existing rows keep an empty
+         * list: their pages were read before the column existed, and re-reading them would cost
+         * minutes for a diagnostic.
+         */
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `ocr_pages` ADD COLUMN `linesJson` TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+
         /**
          * v1 -> v2 adds the per-page OCR table. This is a real migration, not a destructive one:
          * a phone that already holds a library must keep it when the app updates.
@@ -145,7 +156,9 @@ data class OcrPageEntity(
     val text: String,
     val meanConfidence: Int,
     val state: String,
-    val extractedAt: Long = System.currentTimeMillis()
+    val extractedAt: Long = System.currentTimeMillis(),
+    /** Per-line confidences as JSON, for diagnosis only: no line is ever cut by these. */
+    val linesJson: String = "[]"
 )
 
 /** Page text that has been read out of a scanned PDF so far. */

@@ -84,7 +84,10 @@ class OcrWorker(
                             pageIndex = page,
                             text = result.text,
                             meanConfidence = result.meanConfidence,
-                            state = result.state
+                            state = result.state,
+                            linesJson = OcrLines.toJson(
+                                OcrLines.build(result.text, result.wordConfidences)
+                            )
                         )
                     )
                     // Rebuild the book text from the stored pages: what is in the cache is exactly

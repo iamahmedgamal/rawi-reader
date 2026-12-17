@@ -188,6 +188,7 @@ class WideReaderSnapshot {
         paparazzi.snapshot(name = "reader_wide_all_speeds") {
             RawiTheme(darkTheme = true) {
                 ReaderContent(
+                    initialToolsOpen = true,
                     state = PlaybackState(
                         bookId = 1,
                         bookTitle = "مقال طويل عن الذاكرة والمدينة",

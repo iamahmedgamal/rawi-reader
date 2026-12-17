@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rawi.reader.data.model.Book
+import com.rawi.reader.importer.OcrJobs
 import com.rawi.reader.data.model.ImportResult
 import com.rawi.reader.di.AppContainer
 import com.rawi.reader.ui.components.Hairline
@@ -73,6 +74,7 @@ fun LibraryScreen(
     var bookToDelete by remember { mutableStateOf<Book?>(null) }
     var showLinkDialog by remember { mutableStateOf(false) }
     var showTextDialog by remember { mutableStateOf(false) }
+    val ocrProgress by OcrJobs.progress.collectAsState()
 
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -95,6 +97,7 @@ fun LibraryScreen(
 
     LibraryContent(
         query = query,
+        ocrProgress = ocrProgress,
         onQueryChange = { query = it },
         books = books,
         isImporting = isImporting,
@@ -232,6 +235,8 @@ fun LibraryContent(
     query: String,
     onQueryChange: (String) -> Unit,
     books: List<Book>,
+    /** Books whose pages are still being read, so the list can say so. */
+    ocrProgress: Map<Long, OcrJobs.Progress> = emptyMap(),
     isImporting: Boolean,
     importMessage: String?,
     onImportFile: () -> Unit,
@@ -342,6 +347,9 @@ fun LibraryContent(
                     items(books, key = { it.id }) { book ->
                         BookRow(
                             book = book,
+                            // A scan being read in the background says so here, so the user does
+                            // not have to open the book to find out whether it is still working.
+                            ocrLine = ocrLineFor(ocrProgress[book.id]),
                             onOpen = { onOpenBook(book.id) },
                             onDelete = { onDeleteBook(book) }
                         )
@@ -352,8 +360,24 @@ fun LibraryContent(
     }
 }
 
+/**
+ * The line the library shows under a book whose pages are still being read, or null when the
+ * book is idle. Kept as a plain function so the wording and the page clamp can be tested.
+ */
+internal fun ocrLineFor(progress: OcrJobs.Progress?): String? {
+    if (progress == null || !progress.running || progress.pageCount <= 0) return null
+    val page = (progress.page + 1).coerceIn(1, progress.pageCount)
+    return "بيقرا الصفحة $page من ${progress.pageCount}"
+}
+
 @Composable
-fun BookRow(book: Book, onOpen: () -> Unit, onDelete: () -> Unit) {
+fun BookRow(
+    book: Book,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit,
+    /** Shown under the title while the book's pages are still being read. Null when idle. */
+    ocrLine: String? = null
+) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -381,6 +405,14 @@ fun BookRow(book: Book, onOpen: () -> Unit, onDelete: () -> Unit) {
                     "${book.sourceName} • ${book.totalSentences} جملة",
                     style = MaterialTheme.typography.bodySmall
                 )
+                ocrLine?.let { line ->
+                    Text(
+                        line,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
                 if (book.progressSentence > 0) {
                     val pct = if (book.totalSentences > 0) {
                         (book.progressSentence * 100 / book.totalSentences)

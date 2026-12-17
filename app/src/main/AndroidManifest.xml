@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -75,6 +76,13 @@
             android:name=".playback.ReaderService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Reading a scanned book takes minutes; without this the system may kill the app as soon
+             as it leaves the screen and the reading stops half way. -->
+        <service
+            android:name=".importer.OcrService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <meta-data
             android:name="android.app.lib_name"

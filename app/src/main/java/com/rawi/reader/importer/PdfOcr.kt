@@ -118,8 +118,36 @@ class PdfOcr(private val context: Context, private val dpi: Int = DEFAULT_DPI) :
         val renderer = PDFRenderer(doc)
         // PDF units are 72 per inch; the scale turns that into the dpi we measured with.
         val bitmap = renderer.renderImage(pageIndex, dpi / 72f)
-        maskDecorations(bitmap)
-        return bitmap
+        val straightened = straighten(bitmap)
+        maskDecorations(straightened)
+        return straightened
+    }
+
+    /**
+     * Rotates a tilted page straight. A page already within a degree is returned untouched — the
+     * test book's pages measure 0° to ±0.5°, so this only ever acts on a scan that needs it.
+     */
+    private fun straighten(bitmap: Bitmap): Bitmap {
+        val targetWidth = 400
+        val scale = targetWidth.toFloat() / bitmap.width
+        val w = targetWidth
+        val h = (bitmap.height * scale).toInt().coerceAtLeast(1)
+        if (h < 8) return bitmap
+        val small = Bitmap.createScaledBitmap(bitmap, w, h, false)
+        val pixels = IntArray(w * h)
+        small.getPixels(pixels, 0, w, 0, 0, w, h)
+        if (small !== bitmap) small.recycle()
+        val ink = BooleanArray(w * h) { i ->
+            val c = pixels[i]
+            val lum = ((c shr 16 and 0xFF) * 299 + (c shr 8 and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
+            lum < 128
+        }
+        val angle = SkewCorrector.estimate(ink, w, h)
+        if (angle == 0f) return bitmap
+        val matrix = android.graphics.Matrix().apply { postRotate(-angle) }
+        val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        if (rotated !== bitmap) bitmap.recycle()
+        return rotated
     }
 
     /**
