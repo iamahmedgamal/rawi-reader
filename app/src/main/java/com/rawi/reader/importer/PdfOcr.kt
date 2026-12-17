@@ -2,6 +2,8 @@ package com.rawi.reader.importer
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import com.googlecode.tesseract.android.TessBaseAPI
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -115,7 +117,39 @@ class PdfOcr(private val context: Context, private val dpi: Int = DEFAULT_DPI) :
     private fun renderPage(doc: PDDocument, pageIndex: Int): Bitmap {
         val renderer = PDFRenderer(doc)
         // PDF units are 72 per inch; the scale turns that into the dpi we measured with.
-        return renderer.renderImage(pageIndex, dpi / 72f)
+        val bitmap = renderer.renderImage(pageIndex, dpi / 72f)
+        maskDecorations(bitmap)
+        return bitmap
+    }
+
+    /**
+     * Paints the page's decorative stamp (the publisher's logo and its link) out of the image before
+     * OCR sees it, so it is never read as text. A body page has no such band and nothing is masked.
+     */
+    private fun maskDecorations(bitmap: Bitmap) {
+        val targetWidth = 500
+        val scale = targetWidth.toFloat() / bitmap.width
+        val w = targetWidth
+        val h = (bitmap.height * scale).toInt().coerceAtLeast(1)
+        if (h < 8) return
+        val small = Bitmap.createScaledBitmap(bitmap, w, h, false)
+        val pixels = IntArray(w * h)
+        small.getPixels(pixels, 0, w, 0, 0, w, h)
+        if (small !== bitmap) small.recycle()
+        val ink = BooleanArray(w * h) { i ->
+            val c = pixels[i]
+            val lum = ((c shr 16 and 0xFF) * 299 + (c shr 8 and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
+            lum < 128
+        }
+        val regions = DecorationMask.regions(ink, w, h)
+        if (regions.isEmpty()) return
+        val canvas = Canvas(bitmap)
+        val paint = Paint().apply { color = android.graphics.Color.WHITE; style = Paint.Style.FILL }
+        for (region in regions) {
+            val top = (region.first / scale).toInt()
+            val bottom = (region.last / scale).toInt()
+            canvas.drawRect(0f, top.toFloat(), bitmap.width.toFloat(), bottom.toFloat(), paint)
+        }
     }
 
     private fun open(pdf: ByteArray): PDDocument = PDDocument.load(ByteArrayInputStream(pdf))
@@ -126,8 +160,14 @@ class PdfOcr(private val context: Context, private val dpi: Int = DEFAULT_DPI) :
     }
 
     companion object {
-        /** Measured on the test book: reads well and stays quick. 300 dpi was worse, not better. */
-        const val DEFAULT_DPI = 120
+        /**
+         * Measured on page 5 of the test book (CER against a hand transcript, after the punctuation
+         * repair): 120 dpi 3.7%, 240 dpi 2.8%, 300 dpi 12.5% (the layout analysis falls apart),
+         * 400 dpi 2.4% but the page bitmap becomes 59 MB. 240 dpi is the best trade: a quarter fewer
+         * errors than 120, and 21 MB per page instead of 59 — an out-of-memory on the phone is a far
+         * worse failure than a fraction of a point.
+         */
+        const val DEFAULT_DPI = 240
         const val LANGUAGE = "ara"
 
         /**

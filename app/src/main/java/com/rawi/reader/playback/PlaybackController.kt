@@ -13,6 +13,9 @@ import com.rawi.reader.data.model.VoiceProfile
 import com.rawi.reader.data.prefs.SettingsStore
 import com.rawi.reader.tts.TtsEngine
 import com.rawi.reader.importer.TextCleaner
+import com.rawi.reader.data.model.Dialect
+import com.rawi.reader.tts.BreathMarks
+import com.rawi.reader.tts.SelectiveDiacritics
 import com.rawi.reader.tts.VoiceManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -396,9 +399,13 @@ class PlaybackController(
             return
         }
         engine.stop()
-        // A paragraph is spoken as one request when the engine supports it and we are starting it
-        // from the beginning of a sentence. Resuming inside a sentence falls back to that sentence.
-        val run = if (engine.speaksRuns && s.currentCharOffset == 0) runFrom(s.currentSentence) else null
+        // A paragraph is spoken as one request when the engine supports it. Resuming inside a
+        // sentence starts the paragraph from that character instead of re-reading the sentence.
+        val run = if (engine.speaksRuns) {
+            runFrom(s.currentSentence)?.startingAt(s.currentCharOffset)
+        } else {
+            null
+        }
         currentRun = run
         if (run != null) {
             runBase = s.currentSentence
@@ -427,10 +434,17 @@ class PlaybackController(
      */
     private fun runFrom(start: Int): ParagraphRun? {
         val first = sentences.getOrNull(start) ?: return null
+        // One sentence longer than a whole run stays on the single-sentence path. It is the same
+        // behaviour the reader had before paragraphs were spoken whole, and it never sends a
+        // request the service is likely to refuse.
+        if (first.text.length > MAX_RUN_CHARS) return null
         var end = start
         var chars = 0
         while (end < sentences.size &&
-            sentences[end].paragraphIndex == first.paragraphIndex &&
+            // A run is one voice: it must not cross into another paragraph, another language or
+            // another dialect. An English sentence inside an Arabic paragraph would otherwise be
+            // read with the Arabic voice for the whole run.
+            ParagraphRun.compatible(first, sentences[end]) &&
             end - start < MAX_RUN_SENTENCES &&
             chars + sentences[end].text.length <= MAX_RUN_CHARS
         ) {
@@ -439,7 +453,16 @@ class PlaybackController(
         }
         if (end <= start) end = start + 1
         return ParagraphRun.of(sentences.subList(start, end))
-            .withSpokenText { TextCleaner.prepareForSpeech(it) }
+            // The spoken copy only: a long unpunctuated sentence gets one place to breathe. The
+            // text on screen keeps every character it had.
+            .withSpokenTextBy { sentence, text ->
+                val prepared = TextCleaner.prepareForSpeech(text)
+                val marked = SelectiveDiacritics.apply(
+                    prepared,
+                    egyptian = sentence.dialect == Dialect.EGYPTIAN
+                )
+                BreathMarks.spoken(marked)
+            }
     }
 
     private suspend fun advanceToNextSentence() {

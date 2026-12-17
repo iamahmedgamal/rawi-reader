@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
@@ -163,6 +164,21 @@ data class ReaderActions(
     val onDismissError: () -> Unit = {}
 )
 
+/**
+ * Which arrow means which way, in one place.
+ *
+ * The screen is Arabic (RTL). Auto-mirrored icons flip with the layout: ArrowBack points left in
+ * English and right in Arabic. In Arabic "previous" is to the right and "next" is to the left, so
+ * previous takes the mirrored back arrow and next takes the mirrored forward arrow. Swapping these
+ * two puts the arrows the wrong way round on a real phone, which is what happened before.
+ */
+enum class SentenceNav { PREVIOUS, NEXT }
+
+fun navIcon(nav: SentenceNav): ImageVector = when (nav) {
+    SentenceNav.PREVIOUS -> Icons.AutoMirrored.Filled.ArrowBack
+    SentenceNav.NEXT -> Icons.AutoMirrored.Filled.ArrowForward
+}
+
 /** The reader page itself: state in, callbacks out. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -252,7 +268,7 @@ fun ReaderContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = { actions.onSkip(-1) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "الجملة السابقة")
+                        Icon(navIcon(SentenceNav.PREVIOUS), contentDescription = "الجملة السابقة")
                     }
                     Button(
                         enabled = !state.isLoading && state.totalSentences > 0,
@@ -267,7 +283,7 @@ fun ReaderContent(
                         Text(if (state.isPlaying) " إيقاف مؤقت" else " تشغيل")
                     }
                     IconButton(onClick = { actions.onSkip(1) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "الجملة التالية")
+                        Icon(navIcon(SentenceNav.NEXT), contentDescription = "الجملة التالية")
                     }
                 }
                 // Sleep timer
@@ -382,14 +398,10 @@ fun ReaderContent(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 itemsIndexed(sentences) { index, sentence ->
-                    // Paragraph start: show its detected dialect (فصحى / مصري / إنجليزي).
+                    // No dialect label above the text: the listener hears the voice, and a line
+                    // saying "فصحى" over every paragraph is noise on the page, not information.
                     if (index == 0 || sentences[index - 1].paragraphIndex != sentence.paragraphIndex) {
                         Spacer(Modifier.height(10.dp))
-                        Text(
-                            sentence.dialect.arabicLabel(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
                     }
                     val highlight = highlightFor(index)
                     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f

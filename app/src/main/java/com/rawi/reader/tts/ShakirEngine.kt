@@ -208,7 +208,8 @@ class ShakirEngine(private val appContext: Context) : TtsEngine {
                 val offsets = EdgeTts.boundaryCharOffsets(boundaries, spoken)
                 withContext(Dispatchers.Main) {
                     if (myGeneration == generation) {
-                        playFile(file, listener, myGeneration, offsets, spoken.length, startChar)
+                        playFile(file, listener, myGeneration, offsets, spoken.length, startChar,
+                            SilenceSkipper.zones(boundaries))
                     }
                 }
             } catch (e: Exception) {
@@ -254,7 +255,8 @@ class ShakirEngine(private val appContext: Context) : TtsEngine {
                 val offsets = EdgeTts.boundaryCharOffsets(boundaries, spoken)
                 withContext(Dispatchers.Main) {
                     if (myGeneration == generation) {
-                        playFile(file, listener, myGeneration, offsets, spoken.length, 0)
+                        playFile(file, listener, myGeneration, offsets, spoken.length, 0,
+                            SilenceSkipper.zones(boundaries))
                     }
                 }
             } catch (e: Exception) {
@@ -513,7 +515,8 @@ class ShakirEngine(private val appContext: Context) : TtsEngine {
         myGeneration: Int,
         offsets: List<Pair<Long, Int>>,
         spokenLength: Int,
-        startChar: Int
+        startChar: Int,
+        skipZones: List<SilenceSkipper.Zone> = emptyList()
     ) {
         stopPlayer()
         try {
@@ -522,7 +525,7 @@ class ShakirEngine(private val appContext: Context) : TtsEngine {
                 setOnPreparedListener { player ->
                     player.start()
                     listener.onStart()
-                    startProgress(player, listener, myGeneration, offsets, spokenLength, startChar)
+                    startProgress(player, listener, myGeneration, offsets, spokenLength, startChar, skipZones)
                 }
                 setOnCompletionListener {
                     progressJob?.cancel()
@@ -554,13 +557,19 @@ class ShakirEngine(private val appContext: Context) : TtsEngine {
         myGeneration: Int,
         offsets: List<Pair<Long, Int>>,
         spokenLength: Int,
-        startChar: Int
+        startChar: Int,
+        skipZones: List<SilenceSkipper.Zone> = emptyList()
     ) {
         progressJob?.cancel()
         progressJob = scope.launch {
             var lastReported = -1
             while (myGeneration == generation) {
                 val positionMs = runCatching { mp.currentPosition }.getOrNull() ?: break
+                // A long pause is heard as 450 ms: jump the rest of it. The file's own timeline is
+                // untouched, so the word boundaries still point at the right words.
+                SilenceSkipper.jumpFor(positionMs.toLong(), skipZones)?.let { target ->
+                    runCatching { mp.seekTo(target.toInt()) }
+                }
                 val durationMs = runCatching { mp.duration }.getOrNull() ?: 0
                 if (!runCatching { mp.isPlaying }.getOrDefault(false) && positionMs > 0) break
                 val charOffset = when {

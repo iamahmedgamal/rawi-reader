@@ -37,6 +37,33 @@ class ParagraphRunTest {
     }
 
     @Test
+    fun `resuming inside a sentence starts the paragraph from that character`() {
+        val run = ParagraphRun.of(listOf(a, b, c)).withSpokenText { it }
+        val resumed = run.startingAt(5)
+        assertEquals("the first part starts where the listener stopped",
+            a.text.substring(5), resumed.spokenText.substring(0, resumed.spokenOffsets[1] - 1))
+        // The marker lands on the character the listener stopped at, not at the sentence start.
+        assertEquals(5, resumed.displayCharInSentence(0, 0))
+        // The rest of the paragraph is still mapped to its own sentences.
+        assertEquals(1, resumed.sentenceAtSpoken(resumed.spokenOffsets[1]))
+        assertEquals(2, resumed.sentenceAtSpoken(resumed.spokenOffsets[2]))
+        assertEquals(0, resumed.displayCharInSentence(resumed.spokenOffsets[1], 1))
+    }
+
+    @Test
+    fun `a run never crosses a language or a dialect boundary`() {
+        // A run is one request in one voice, so it can only hold sentences that voice can read.
+        val english = sentence(3, "The house was still the same.").copy(language = Language.ENGLISH)
+        val egyptian = sentence(4, "الدنيا اتغيرت لكن البيت زي ما هو.").copy(dialect = Dialect.EGYPTIAN)
+        val mixed = listOf(a, english, egyptian, b)
+        val run = mixed.takeWhile { ParagraphRun.compatible(a, it) }
+        assertEquals(listOf(a), run)
+        assertTrue(ParagraphRun.compatible(a, b))
+        assertTrue(!ParagraphRun.compatible(a, english))
+        assertTrue(!ParagraphRun.compatible(a, egyptian))
+    }
+
+    @Test
     fun `an offset maps to the sentence that contains it`() {
         val run = ParagraphRun.of(listOf(a, b, c))
         assertEquals(0, run.sentenceAt(0))

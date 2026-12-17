@@ -27,7 +27,7 @@ object OcrBookText {
      * paragraph and the reader shows one dialect label per page, not one per line.
      */
     fun pageParagraph(pageText: String): String =
-        pageText.lines()
+        OcrRepair.repair(pageText).lines()
             .map { it.trim() }
             .filter { it.isNotEmpty() && !isJunkLine(it) }
             .joinToString(" ")

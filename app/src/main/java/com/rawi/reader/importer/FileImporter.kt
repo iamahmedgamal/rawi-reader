@@ -161,7 +161,8 @@ object FileImporter {
     }
 
     private fun titleFrom(displayName: String, cleaned: String): String {
-        val base = displayName.substringBeforeLast('.').trim()
+        // The file's name carries the download site and the download id; the library shows the book.
+        val base = BookTitle.clean(displayName)
         if (base.isNotEmpty() && base.length <= 120) return base
         // Fall back to the first non-empty line of the text.
         return cleaned.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(80)

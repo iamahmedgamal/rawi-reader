@@ -12,6 +12,7 @@ import com.rawi.reader.data.model.Mood
 import com.rawi.reader.data.model.Sentence
 import com.rawi.reader.importer.ArticleExtractor
 import com.rawi.reader.importer.FileImporter
+import com.rawi.reader.importer.BookTitle
 import com.rawi.reader.importer.OcrBookText
 import com.rawi.reader.importer.OcrJobs
 import com.rawi.reader.importer.OcrQuality
@@ -105,8 +106,7 @@ class BookRepository(
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: return ImportResult.Failure(ImportError.IO_ERROR)
         val displayName = displayNameHint ?: FileImporter.displayNameFor(context, uri) ?: "كتاب"
-        val title = displayName.substringBeforeLast('.').trim()
-            .ifEmpty { "كتاب بدون عنوان" }
+        val title = BookTitle.clean(displayName).ifEmpty { "كتاب بدون عنوان" }
         val incoming = File(ocrDir(), "incoming-${System.currentTimeMillis()}.pdf")
         incoming.writeBytes(bytes)
 
