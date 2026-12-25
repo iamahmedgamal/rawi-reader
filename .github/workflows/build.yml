@@ -1,28 +1,21 @@
-name: build
-# Standing rule from Ahmed, 2026-12-06: nothing builds on GitHub. No push trigger, no dispatch, no Actions
-# run of any kind, because the allowance is being spent on builds nobody asked to pay for. Every build
-# happens on the box, after the commit is pushed so a reset cannot lose the work.
-#
-# The push trigger and its '[apk]' marker are gone. What is left is a workflow file kept valid and
-# dispatchable by hand; dispatching it is still an Actions run, so the rule is: do not.
-# PREPARED, NOT DISPATCHED (2026-12-09): this file is ready for one dispatch of the 0.1.35 build at commit
-# 5f41afb, with the version pinned to 35 and Gradle at 8.10.2. It has NOT been dispatched: the standing rule
-# above is Ahmed's, and only he lifts it. Nothing here builds by itself - there is still no push trigger.
+name: ReadVoxa owner debug validation
+# Manual source only. Ahmed's standing rule: do not dispatch Actions. No public APK publishing.
 on:
   workflow_dispatch:
-# One run per ref: a superseded run is cancelled instead of billing twice. Actions minutes are the budget.
+    inputs:
+      version_code:
+        description: 'Private debug versionCode'
+        required: true
+        type: string
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
-  apk:
-    # No push reaches this job any more. The gate stays as a second lock: even if someone restores a push
-    # trigger, a commit without '[apk]' in its subject builds nothing, so a stray run costs no runner time.
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message || '', '[apk]')
+  debug:
+    if: github.actor == github.repository_owner
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -31,34 +24,22 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
         with:
-          # 8.10.2 is what the box builds with: a dispatch that fails on a Gradle difference costs a run
-          gradle-version: 8.10.2
-      - name: Build debug APK
-        # vcode is pinned, not the run number: this build has to be versionCode 35 so it is the same build
-        # the box makes, and so it installs over the test builds already out there
-        run: gradle :app:assembleDebug -Parm64=true -Pvcode=35 --no-daemon --stacktrace
-      # The file name is Gradle's to choose, not the workflow's: the last run built fine and the step after it
-      # failed on a hard-coded app-debug.apk. Find what was built, say what it is, and copy that.
-      - name: Collect the APK
+          gradle-version: 8.11.1
+      - name: Install target platform
+        run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+      - name: Build private debug APK
+        env:
+          VC: ${{ inputs.version_code }}
         run: |
           set -euo pipefail
-          ls -l app/build/outputs/apk/debug/
-          apk=$(ls app/build/outputs/apk/debug/*.apk | head -1)
-          test -n "$apk"
-          cp "$apk" reader-debug.apk
-          ls -l reader-debug.apk
-          sha256sum reader-debug.apk
+          [[ "$VC" =~ ^[1-9][0-9]*$ ]]
+          gradle :app:assembleDebug -Parm64 -Pvcode="$VC" --no-daemon --stacktrace
+          sha256sum app/build/outputs/apk/debug/*.apk
+      # A publicly readable repository must not publish the debug APK to a GitHub release or artifact.
       - uses: actions/upload-artifact@v4
+        if: github.event.repository.private
         with:
-          name: reader-debug-apk
-          path: reader-debug.apk
-      - name: Publish rolling release
-        uses: softprops/action-gh-release@v2
-        with:
-          # the same release the box publishes to, not a rolling `latest`: one experiment should not
-          # move a tag in the reader's repo
-          tag_name: v0.1.35-test
-          name: 0.1.35 test build
-          files: reader-debug.apk
-          prerelease: true
-          body: "vcode=35 sha=${{ github.sha }}"
+          name: readvoxa-private-debug
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 3
+          if-no-files-found: error
