@@ -6,6 +6,7 @@ import java.net.URI
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 // Where the upload key comes from, resolved once at configuration time. Nothing key-shaped is committed:
@@ -30,11 +31,11 @@ val signingKeyFile: File? = run {
 
 android {
     namespace = "com.iamahmedgamal.reader"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.iamahmedgamal.reader"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         versionCode = (project.findProperty("vcode") as String?)?.toInt() ?: 1
         versionName = "0.1." + ((project.findProperty("vcode") as String?) ?: "0")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -67,13 +68,9 @@ android {
             buildConfigField("boolean", "DEVICE_TTS", "false")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             testProguardFiles("proguard-rules.pro")
-            // Native libraries stay packed compressed, which is how every test build so far was made:
-            // the file fits inside what a private share can carry, and the platform unpacks them at
-            // install. This used to arrive from the removed test-only variant, whose packaging block
-            // applied to every variant; with the variant gone it is stated here, so the shape of a
-            // build is explicit rather than a side effect. Removing it costs 15 MB of download and
-            // buys nothing at install time.
-            packaging { jniLibs { useLegacyPackaging = true } }
+            // Keep ordinary private debug APKs compact. The validation flag exercises uncompressed
+            // 16K-aligned native entries as Play's generated release APK does. It does not bypass ELF checks.
+            packaging { jniLibs { useLegacyPackaging = !project.hasProperty("verify16kPackaging") } }
         }
         release {
             // Signed with the upload key when the environment carries one; otherwise the APK is unsigned.
@@ -82,6 +79,7 @@ android {
             // -Pminify to produce the small build that goes to a phone by message (size matters there).
             isMinifyEnabled = project.hasProperty("minify")
             isShrinkResources = project.hasProperty("minify")
+            packaging { jniLibs { useLegacyPackaging = false } }
             buildConfigField("boolean", "DEVICE_TTS", "false")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -100,9 +98,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
-    composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
@@ -127,9 +123,13 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+}
+
 dependencies {
     // the bundled voice: onnxruntime for Android, MIT-licensed, no account and no network at runtime
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
@@ -142,13 +142,11 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     // All free / Apache-2.0
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
-    implementation("com.github.adaptech-cz.Tesseract4Android:tesseract4android:4.7.0")
+    implementation("com.github.adaptech-cz.Tesseract4Android:tesseract4android:4.8.0")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     implementation("net.dankito.readability4j:readability4j:1.0.8")
-    // Frames of the real screens on the JVM: there is no phone and no emulator on the build box, and
-    // Paparazzi wants a Kotlin 2.0 build, which this is not. Roborazzi renders the real composables under
-    // Robolectric. Only used by the screenshots workflow.
+    // Keep the established JVM screenshot harness (Roborazzi under Robolectric).
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test.ext:junit:1.2.1")

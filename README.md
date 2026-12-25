@@ -7,7 +7,7 @@ Phase 1: share/paste link/pick file (PDF, EPUB, DOCX, TXT) -> on-device text ext
 Builds are local. Nothing runs in CI and nothing is deployed from this repo.
 
 ```
-# needs JDK 17 and an Android SDK with platform 35 + build-tools 35
+# needs JDK 17, Gradle 8.11.1 and an Android SDK with platform 36 + build-tools 35
 echo "sdk.dir=/path/to/android-sdk" > local.properties
 gradle :app:assembleDebug
 ```
