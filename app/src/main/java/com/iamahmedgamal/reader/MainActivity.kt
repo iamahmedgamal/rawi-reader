@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -727,6 +728,13 @@ class MainActivity : ComponentActivity() {
         var leadPct by remember { mutableStateOf(com.iamahmedgamal.reader.ui.TextSizePrefs.lead(this@MainActivity)) }
         var spacing by remember { mutableStateOf(false) }
         var accessibleText by remember { mutableStateOf(false) }
+        var details by remember { mutableStateOf(false) }
+        val timerLabel = when {
+            st.timerEndsAt < 0 -> stringResource(R.string.timer_end_chapter)
+            st.timerEndsAt > 0 -> java.lang.String.format(java.util.Locale.US, stringResource(R.string.minutes),
+                (((st.timerEndsAt - System.currentTimeMillis()) / 60000).coerceAtLeast(0) + 1).toInt())
+            else -> null
+        }
         var search by remember { mutableStateOf(false) }
         LaunchedEffect(pendingVoice) {
             if (pendingVoice) { pendingVoice = false; voice = true; voiceNotice = true }
@@ -739,8 +747,22 @@ class MainActivity : ComponentActivity() {
                 onChapters = { chapters = true },
                 onSearch = { search = true },
                 onVoice = if (bundledVoice) null else ({ voice = true }))
+        }, bottomBar = {
+            ReaderPlayerRail(
+                playing = st.playing, rateLabel = com.iamahmedgamal.reader.player.SpeedChoice.label(st.rate),
+                timerLabel = timerLabel,
+                onPrevious = { Reader.send(this@MainActivity, Reader.ACTION_PREV) },
+                onToggle = { Reader.send(this@MainActivity, Reader.ACTION_TOGGLE) },
+                onNext = { Reader.send(this@MainActivity, Reader.ACTION_NEXT) },
+                onSpeed = { speed = true }, onTimer = { timer = true },
+                onDisplay = { spacing = true }, onDetails = { details = true },
+            )
         }) { pad ->
-            Column(Modifier.padding(pad).fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            BoxWithConstraints(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp)) {
+            val statusLimit = maxHeight * .34f
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth().heightIn(max = statusLimit).verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
                 // where he is in the book belongs at the top, not next to the controls: it is the one
                 // thing he glances at, and the bar costs a line instead of a row of its own
                 if (st.sentCount > 0) {
@@ -756,61 +778,55 @@ class MainActivity : ComponentActivity() {
                     if (!resumeSeen && !st.playing && st.sentIdx > 0) showResume = true
                     if (st.playing) { showResume = false; resumeSeen = true }
                 }
-                ReaderHead(st.chapterTitle, showResume, voiceNotice && !st.voiceMissing) {
-                    Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", 0) }
-                }
-                // a scanned chapter that is still being read from the scan has nothing to speak yet: say
-                // what is happening and how far the reading has got, so the screen never looks stuck
-                if (com.iamahmedgamal.reader.ReaderNotice.showPreparing(st.preparing, st.playing, st.sentCount)) {
-                    Text(stringResource(R.string.ocr_waiting), Modifier.padding(top = 12.dp), textAlign = TextAlign.Center)
-                    if (st.preparingTotal > 0) {
-                        LinearProgressIndicator(progress = { st.preparingDone.toFloat() / st.preparingTotal }, Modifier.fillMaxWidth().padding(top = 8.dp))
-                        Text(java.lang.String.format(java.util.Locale.US,
-                                stringResource(R.string.ocr_progress), st.preparingDone, st.preparingTotal),
-                            Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall)
+                Text(st.chapterTitle, style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center, maxLines = 2)
+                if (showResume) Text(stringResource(R.string.resume_here),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                // The page gets the remaining space. Only the most relevant status is shown here;
+                // all secondary notices and their actions are preserved in Details.
+                val blockingVoice = !bundledVoice && !st.voiceLoading && !store.phoneVoiceChosen
+                when {
+                    st.ocrStoppedPage != null -> {
+                        Text(stringResource(R.string.ocr_stopped_short, st.ocrStoppedPage ?: 0),
+                            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                        if (st.ocrRetryable) TextButton({
+                            st.docId?.let { id -> store.clearOcrNote(id) }
+                            com.iamahmedgamal.reader.extract.OcrService.start(this@MainActivity)
+                            st.docId?.let { id -> Reader.open(this@MainActivity, id, play = false, reload = true) }
+                        }) { Text(stringResource(R.string.ocr_retry)) }
                     }
-                }
-                st.ocrStoppedPage?.let { page ->
-                    Text(stringResource(R.string.ocr_stopped_short, page), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                    if (st.ocrRetryable) TextButton({
-                        st.docId?.let { id -> store.clearOcrNote(id) }
-                        com.iamahmedgamal.reader.extract.OcrService.start(this@MainActivity)
-                        st.docId?.let { id -> Reader.open(this@MainActivity, id, play = false, reload = true) }
-                    }) { Text(stringResource(R.string.ocr_retry)) }
-                }
-                if (st.bookFinished) Text(stringResource(R.string.lib_finished), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
-                // One UI puts sideloaded apps to sleep and takes the foreground service with it; offer the
-                // system switch that keeps reading alive with the screen off, only while it is still on
-                val power = remember { getSystemService(android.os.PowerManager::class.java) }
-                val unlimited = remember { power?.isIgnoringBatteryOptimizations(packageName) ?: true }
-                if (!unlimited) {
-                    TextButton({ startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) {
-                        Text(stringResource(R.string.battery_hint), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                    com.iamahmedgamal.reader.ReaderNotice.showPreparing(st.preparing, st.playing, st.sentCount) -> {
+                        Text(stringResource(R.string.ocr_waiting), style = MaterialTheme.typography.bodyMedium)
+                        if (st.preparingTotal > 0) {
+                            LinearProgressIndicator(progress = { (st.preparingDone.toFloat() / st.preparingTotal).coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
+                            Text(java.lang.String.format(java.util.Locale.US, stringResource(R.string.ocr_progress),
+                                st.preparingDone, st.preparingTotal), style = MaterialTheme.typography.labelSmall)
+                        }
                     }
-                }
-                if (notifBlocked) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(stringResource(R.string.notif_blocked), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
-                }
-                // A build with no bundled voice says so and points at the build that has it. Nothing
-                // reads in a voice that was rejected, and nothing pretends the reading is fine.
-                if (!bundledVoice && !st.voiceLoading && !store.phoneVoiceChosen) {
-                    Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.voice_unavailable), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-                    TextButton({ voice = true }) { Text(stringResource(R.string.voice_model_action)) }
-                }
-                if (st.voiceMissing) {
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        stringResource(if (st.voiceWrongLocale) R.string.voice_not_arabic else R.string.no_voice),
-                        color = MaterialTheme.colorScheme.error
-                    )
-                    // the refusal and the fix belong together: pick an Arabic voice here, or go to the
-                    // phone's own settings when the engine has none installed at all
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    st.voiceMissing -> {
+                        Text(stringResource(if (st.voiceWrongLocale) R.string.voice_not_arabic else R.string.no_voice), color = MaterialTheme.colorScheme.error)
                         TextButton({ voice = true }) { Text(stringResource(R.string.pick_voice_here)) }
-                        TextButton({ startActivity(Intent("com.android.settings.TTS_SETTINGS")) }) { Text(stringResource(R.string.open_tts)) }
                     }
+                    st.voiceNeedsNetwork -> {
+                        Text(stringResource(R.string.voice_local_unavailable_title), color = MaterialTheme.colorScheme.error)
+                        TextButton({ details = true }) { Text(stringResource(R.string.reader_details)) }
+                    }
+                    blockingVoice -> {
+                        Text(stringResource(R.string.voice_unavailable), color = MaterialTheme.colorScheme.error)
+                        TextButton({ voice = true }) { Text(stringResource(R.string.voice_model_action)) }
+                    }
+                    st.voiceLoading -> Text(stringResource(R.string.voice_loading), style = MaterialTheme.typography.bodyMedium)
+                    st.bookFinished -> Text(stringResource(R.string.lib_finished), color = MaterialTheme.colorScheme.primary)
+                    st.machineRead && st.docId?.let { !store.machineReadKept(it) && !store.reviewed(it) } == true -> {
+                        Text(stringResource(R.string.import_machine_read), style = MaterialTheme.typography.labelMedium, maxLines = 2)
+                        TextButton({ details = true }) { Text(stringResource(R.string.reader_details)) }
+                    }
+                    notifBlocked -> {
+                        Text(stringResource(R.string.notif_blocked), style = MaterialTheme.typography.labelMedium, maxLines = 2)
+                        TextButton({ details = true }) { Text(stringResource(R.string.reader_details)) }
+                    }
+                    else -> Unit
+                }
                 }
                 // The page is the reading surface. A scan shows the page itself with the marker on the
                 // word being read; a book with no page image (EPUB, Word, a PDF with real text) is laid
@@ -894,41 +910,79 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.weight(1f).fillMaxWidth())
                     }
                 }
+            }
+            }
+        }
+        if (details) AlertDialog(
+            onDismissRequest = { details = false },
+            title = { Text(stringResource(R.string.reader_details)) },
+            confirmButton = { TextButton({ details = false }) { Text(stringResource(R.string.ok)) } },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                TextButton({
+                    details = false
+                    Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", 0) }
+                }) { Text(stringResource(R.string.from_start)) }
+                if (voiceNotice && !st.voiceMissing) Text(stringResource(R.string.import_no_voice), style = MaterialTheme.typography.bodyMedium)
+                // a scanned chapter that is still being read from the scan has nothing to speak yet: say
+                // what is happening and how far the reading has got, so the screen never looks stuck
+                if (com.iamahmedgamal.reader.ReaderNotice.showPreparing(st.preparing, st.playing, st.sentCount)) {
+                    Text(stringResource(R.string.ocr_waiting), Modifier.padding(top = 12.dp), textAlign = TextAlign.Center)
+                    if (st.preparingTotal > 0) {
+                        LinearProgressIndicator(progress = { st.preparingDone.toFloat() / st.preparingTotal }, Modifier.fillMaxWidth().padding(top = 8.dp))
+                        Text(java.lang.String.format(java.util.Locale.US,
+                                stringResource(R.string.ocr_progress), st.preparingDone, st.preparingTotal),
+                            Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                st.ocrStoppedPage?.let { page ->
+                    Text(stringResource(R.string.ocr_stopped_short, page), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    if (st.ocrRetryable) TextButton({
+                        st.docId?.let { id -> store.clearOcrNote(id) }
+                        com.iamahmedgamal.reader.extract.OcrService.start(this@MainActivity)
+                        st.docId?.let { id -> Reader.open(this@MainActivity, id, play = false, reload = true) }
+                    }) { Text(stringResource(R.string.ocr_retry)) }
+                }
+                if (st.bookFinished) Text(stringResource(R.string.lib_finished), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+                // One UI puts sideloaded apps to sleep and takes the foreground service with it; offer the
+                // system switch that keeps reading alive with the screen off, only while it is still on
+                val power = remember { getSystemService(android.os.PowerManager::class.java) }
+                val unlimited = remember { power?.isIgnoringBatteryOptimizations(packageName) ?: true }
+                if (!unlimited) {
+                    TextButton({ startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) {
+                        Text(stringResource(R.string.battery_hint), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                    }
+                }
+                if (notifBlocked) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.notif_blocked), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                }
+                // A build with no bundled voice says so and points at the build that has it. Nothing
+                // reads in a voice that was rejected, and nothing pretends the reading is fine.
+                if (!bundledVoice && !st.voiceLoading && !store.phoneVoiceChosen) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(R.string.voice_unavailable), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                    TextButton({ details = false; voice = true }) { Text(stringResource(R.string.voice_model_action)) }
+                }
+                if (st.voiceMissing) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        stringResource(if (st.voiceWrongLocale) R.string.voice_not_arabic else R.string.no_voice),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    // the refusal and the fix belong together: pick an Arabic voice here, or go to the
+                    // phone's own settings when the engine has none installed at all
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton({ details = false; voice = true }) { Text(stringResource(R.string.pick_voice_here)) }
+                        TextButton({ startActivity(Intent("com.android.settings.TTS_SETTINGS")) }) { Text(stringResource(R.string.open_tts)) }
+                    }
+                }
                 if (st.timerEndsAt < 0) Text(stringResource(R.string.timer_end_chapter), style = MaterialTheme.typography.labelMedium)
                 if (st.timerEndsAt > 0) {
                     val mins = ((st.timerEndsAt - System.currentTimeMillis()) / 60000).coerceAtLeast(0) + 1
                     Text(java.lang.String.format(java.util.Locale.US, stringResource(R.string.minutes), mins.toInt()),
                         style = MaterialTheme.typography.labelMedium)
-                }
-                // One chip that says the speed he is on and opens the list, instead of eleven chips that
-                // turn the bottom of the reading screen into a control panel; the sleep timer sits at the
-                // other end as the ghost chip the concept gives it.
-                ReaderChips(com.iamahmedgamal.reader.player.SpeedChoice.label(st.rate),
-                    onSpeed = { speed = true }, onSleep = { timer = true })
-                // size and leading under it: the two things he sets while reading, one press each, no screen
-                // what the page is actually drawn at: the reader's size times the phone's text size,
-                // held at the ceiling. The row shows that number, and says so when the ceiling is why
-                val sysScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-                val effPct = com.iamahmedgamal.reader.ui.TextSize.effective(textPct, sysScale)
-                com.iamahmedgamal.reader.TextChips(
-                    effPct = effPct,
-                    capped = com.iamahmedgamal.reader.ui.TextSize.capped(textPct, sysScale),
-                    onSmaller = {
-                        val v = com.iamahmedgamal.reader.ui.TextSize.step(textPct, -1)
-                        textPct = v; com.iamahmedgamal.reader.ui.TextSizePrefs.setSize(this@MainActivity, v)
-                    },
-                    onLarger = {
-                        val v = com.iamahmedgamal.reader.ui.TextSize.step(textPct, 1)
-                        textPct = v; com.iamahmedgamal.reader.ui.TextSizePrefs.setSize(this@MainActivity, v)
-                    },
-                    onSpacing = { spacing = true },
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ Reader.send(this@MainActivity, Reader.ACTION_PREV) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, stringResource(R.string.previous), Modifier.size(36.dp)) }
-                    FilledIconButton({ Reader.send(this@MainActivity, Reader.ACTION_TOGGLE) }, Modifier.size(72.dp)) {
-                        Icon(if (st.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            stringResource(if (st.playing) R.string.pause else R.string.play), Modifier.size(44.dp)) }
-                    IconButton({ Reader.send(this@MainActivity, Reader.ACTION_NEXT) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, stringResource(R.string.next), Modifier.size(36.dp)) }
                 }
                 // hearing the voice must not need playback first: one control speaks a short sample in the
                 // selected voice, on its own engine, and never prints an engine id
@@ -983,14 +1037,14 @@ class MainActivity : ComponentActivity() {
                                 Button({ store.markMachineReadKept(machineReadId) }) {
                                     Text(stringResource(R.string.import_machine_read_keep))
                                 }
-                                TextButton({ screen = "library" }) {
+                                TextButton({ details = false; screen = "library" }) {
                                     Text(stringResource(R.string.import_machine_read_other))
                                 }
                             }
                         }
                     }
                 }
-                VoiceLine(playingVoice) { voice = true }
+                VoiceLine(playingVoice) { details = false; voice = true }
                 // The bundled voice could not speak: one plain sentence saying what happened. No choice is
                 // offered and there is nothing to dismiss; the phone's voices are not a menu.
                 // The voice has three states and each one says what is true: the good voice reading (nothing
@@ -1015,13 +1069,14 @@ class MainActivity : ComponentActivity() {
                             Text(stringResource(R.string.voice_local_unavailable_title), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                             Text(stringResource(if (st.voiceNeedsNetworkReason == "offline-voice-missing") R.string.voice_offline_missing else R.string.voice_local_unavailable_body),
                                 style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
-                            TextButton({ voice = true }) { Text(stringResource(R.string.voice_use_phone)) }
+                            TextButton({ details = false; voice = true }) { Text(stringResource(R.string.voice_use_phone)) }
                             TextButton({ Reader.send(this@MainActivity, Reader.ACTION_RETRY_VOICE) }) { Text(stringResource(R.string.voice_retry)) }
                         }
                     }
                 }
-            }
-        }
+                }
+            },
+        )
         if (chapters) {
             val docId = st.docId
             // the page the scan has been read up to, so the list can show the part after the last finished
@@ -1076,13 +1131,30 @@ class MainActivity : ComponentActivity() {
         if (spacing) AlertDialog(onDismissRequest = { spacing = false },
             confirmButton = { TextButton({ spacing = false }) { Text(stringResource(R.string.ok)) } },
             title = { Text(stringResource(R.string.reader_display)) },
-            text = { Column {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { accessibleText = !accessibleText },
+            text = { Column(Modifier.heightIn(max = 430.dp).verticalScroll(rememberScrollState())) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = accessibleText,
+                    role = androidx.compose.ui.semantics.Role.Switch, onValueChange = { accessibleText = it }),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.reader_accessible_text), Modifier.weight(1f))
                     Switch(checked = accessibleText, onCheckedChange = null)
                 }
                 Text(stringResource(R.string.reader_accessible_hint), style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(12.dp))
+                val sysScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                val capped = com.iamahmedgamal.reader.ui.TextSize.capped(textPct, sysScale)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton({
+                        val v = com.iamahmedgamal.reader.ui.TextSize.step(textPct, -1)
+                        textPct = v; com.iamahmedgamal.reader.ui.TextSizePrefs.setSize(this@MainActivity, v)
+                    }) { Text(stringResource(R.string.text_smaller)) }
+                    Text(java.lang.String.format(java.util.Locale.US, stringResource(R.string.pct),
+                        com.iamahmedgamal.reader.ui.TextSize.effective(textPct, sysScale)))
+                    TextButton({
+                        val v = com.iamahmedgamal.reader.ui.TextSize.step(textPct, 1)
+                        textPct = v; com.iamahmedgamal.reader.ui.TextSizePrefs.setSize(this@MainActivity, v)
+                    }, enabled = !capped) { Text(stringResource(R.string.text_larger)) }
+                }
+                if (capped) Text(stringResource(R.string.text_cap_note), style = MaterialTheme.typography.labelSmall)
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.text_spacing_hint), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))

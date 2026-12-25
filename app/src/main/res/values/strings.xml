@@ -41,7 +41,7 @@
     <string name="text_smaller">A-</string>
     <string name="text_larger">A+</string>
     <string name="text_spacing">Spacing</string>
-    <string name="text_spacing_hint">Space between lines. Text size is the A- and A+ buttons under the reading bar.</string>
+    <string name="text_spacing_hint">Space between lines. Change the text size here using A- and A+.</string>
     <string name="search_book">Search this book</string>
     <string name="search_hint">Type a word</string>
     <string name="search_none">No results</string>
@@ -303,4 +303,5 @@
     <string name="reader_pdf_page">Original PDF page %1$d</string>
     <string name="reader_extracted_page">Extracted text — page %1$d</string>
     <string name="reader_text_not_ready">Text is not ready to show.</string>
+    <string name="reader_details">Reading details</string>
 </resources>

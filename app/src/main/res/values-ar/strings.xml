@@ -41,7 +41,7 @@
     <string name="text_smaller">أ-</string>
     <string name="text_larger">أ+</string>
     <string name="text_spacing">تباعد</string>
-    <string name="text_spacing_hint">المسافة بين السطور. حجم الخط من أ- وأ+ تحت شريط القراءة.</string>
+    <string name="text_spacing_hint">المسافة بين السطور. حجم الخط من أ- وأ+ هنا.</string>
     <string name="search_book">البحث في الكتاب</string>
     <string name="search_hint">اكتب كلمة</string>
     <string name="search_none">مفيش نتائج</string>
@@ -314,4 +314,5 @@
     <string name="reader_pdf_page">صفحة PDF الأصلية %1$d</string>
     <string name="reader_extracted_page">النص المستخرج · صفحة %1$d</string>
     <string name="reader_text_not_ready">النص لسه مش جاهز للعرض.</string>
+    <string name="reader_details">تفاصيل القراءة</string>
 </resources>
