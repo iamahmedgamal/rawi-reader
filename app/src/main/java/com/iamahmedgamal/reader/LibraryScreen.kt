@@ -453,7 +453,7 @@ private fun AddRow(icon: androidx.compose.ui.graphics.vector.ImageVector, name: 
 private fun RowMenu(onDelete: () -> Unit, onDropScan: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton({ open = true }, Modifier.size(28.dp)) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_actions), Modifier.size(18.dp)) }
+        IconButton({ open = true }, Modifier.size(48.dp)) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_actions), Modifier.size(18.dp)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.delete)) },
                 leadingIcon = { Icon(Icons.Default.Delete, null) },

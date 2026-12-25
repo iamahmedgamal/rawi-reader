@@ -165,6 +165,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     /** The bundled voice, when one is installed. Null means it falls through to whatever else may speak. */
     private var speechEngine: LocalRenderEngine? = null
     private var engineInitDone = false
+    private var engineGeneration = 0
     @Volatile private var destroyed = false
     /** Renders run here: a sentence takes a second or two, and the reading path must not wait for it. */
     private val renderThread = java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -235,6 +236,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun loadLocalEngine() {
+        val version = ++engineGeneration
         engineInitDone = false
         val old = speechEngine
         speechEngine = null
@@ -243,7 +245,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             val loaded = runCatching { VoiceCatalog.engine(applicationContext) }.getOrNull()
             if (destroyed) { runCatching { loaded?.close() }; return@execute }
             main.post {
-                if (destroyed) { runCatching { loaded?.close() }; return@post }
+                if (destroyed || version != engineGeneration) { runCatching { renderThread.execute { loaded?.close() } }.onFailure { loaded?.close() }; return@post }
                 speechEngine = loaded
                 engineInitDone = true
                 if (pendingPlay) { pendingPlay = false; playNow() } else publish()

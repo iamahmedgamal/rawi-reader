@@ -1,7 +1,6 @@
 package com.iamahmedgamal.reader.player
 
 import java.io.File
-import java.nio.file.Files
 import java.security.MessageDigest
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
@@ -50,7 +49,8 @@ object SupertonicPack {
         root.mkdirs()
         val destination = File(root, ID)
         if (installed(destination, deep = true)) return destination
-        val staging = Files.createTempDirectory(root.toPath(), "voice-part-").toFile()
+        val staging = File.createTempFile("voice-part-", ".stage", root)
+        require(staging.delete() && staging.mkdir())
         val found = mutableSetOf<String>()
         try {
             TarArchiveInputStream(BZip2CompressorInputStream(archive.inputStream().buffered())).use { tar ->

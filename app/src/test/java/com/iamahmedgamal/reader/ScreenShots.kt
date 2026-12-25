@@ -177,7 +177,7 @@ class ScreenShots {
         compose.setContent {
             Frame(light) {
                 androidx.compose.foundation.layout.Column(Modifier.padding(20.dp)) {
-                    com.iamahmedgamal.reader.VoiceLine(bundled = true, current = null) {}
+                    com.iamahmedgamal.reader.VoiceLine(label = "صوت عربي تجريبي") {}
                 }
             }
         }
@@ -189,7 +189,7 @@ class ScreenShots {
         compose.setContent {
             Frame(light) {
                 androidx.compose.foundation.layout.Column(Modifier.padding(20.dp)) {
-                    com.iamahmedgamal.reader.VoiceLine(bundled = false, current = "العربية، مصر") {}
+                    com.iamahmedgamal.reader.VoiceLine(label = "العربية، مصر") {}
                 }
             }
         }

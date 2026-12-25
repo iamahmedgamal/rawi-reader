@@ -39,10 +39,8 @@ class SupertonicDownload(private val context: Context) {
     /** Requires explicit acknowledgement of displayed terms. Downloading over metered/roaming is off. */
     fun start(accepted: Boolean): State = synchronized(lock) {
         if (!accepted) return@synchronized State(Phase.ABSENT)
-        when (val current = status()) {
-            State(Phase.INSTALLED, SupertonicPack.BYTES) -> return@synchronized current
-            else -> if (current.phase == Phase.DOWNLOADING) return@synchronized current
-        }
+        val current = status()
+        if (current.phase == Phase.INSTALLED || current.phase == Phase.DOWNLOADING) return@synchronized current
         runCatching {
             val target = archive()
             target.parentFile?.mkdirs()
