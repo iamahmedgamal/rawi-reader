@@ -1,6 +1,6 @@
 <resources>
     <string name="notif_where">فصل %1$d من %2$d · جملة %3$d من %4$d</string>
-    <string name="app_name">القارئ</string>
+    <string name="app_name">ريد فوكسا</string>
     <string name="library">المكتبة</string>
     <string name="empty">مكتبتك لسه فاضية. اختار ملف، أو الصق لينك، أو الصق نص، وابدأ.</string>
     <string name="paste_link">لصق لينك</string>
@@ -81,15 +81,15 @@
     <string name="keep_scan">سيبها زي ما هي</string>
     <string name="chapter_reading_now">بيتقرا دلوقتي</string>
     <string name="chapter_not_read_yet">لسه ما اتقراش</string>
-    <string name="intro_title">أهلا بيك في راوي</string>
+    <string name="intro_title">أهلا بيك في ريد فوكسا</string>
     <string name="intro_import_title">هات كتبك</string>
     <string name="intro_import">استورد PDF أو EPUB أو ملف وورد أو نص عادي. الكتاب اللي جواه نص بيبقى جاهز أول ما يدخل المكتبة.</string>
     <string name="intro_scan_title">الكتب الممسوحة بتاخد شوية وقت</string>
-    <string name="intro_scan">الكتاب الممسوح مفيش جواه نص، فراوي بيقرا صفحاته صفحة صفحة. الكتاب الممسوح الكبير بياخد في حدود نص دقيقة قبل ما أول جزء يبقى جاهز، وعداد الصفحات ماشي طول الوقت: صفحة ١٢ من ٦٤٥. أي جزء خلص تقدر تسمعه والباقي بيتقرا، والقراية بتكمل وانت على شاشة تانية.</string>
+    <string name="intro_scan">الكتاب الممسوح مفيش جواه نص، فريد فوكسا بيجهز صفحاته واحدة واحدة. عداد الصفحات بيبين التقدم، مثلا صفحة 12 من 645. تقدر تبدأ الجزء اللي خلص والباقي بيتجهز.</string>
     <string name="intro_voice_title">الصوت جاهز</string>
-    <string name="intro_voice">راوي بيجي بصوته الجاهز، والقراية بتشتغل على طول من غير ما تختار صوت ولا تظبط إعدادات.</string>
+    <string name="intro_voice">اختار صوت القراية لما يبقى متاح. تقدر تختار صوت من جهازك شغال من غير نت لو حابب، وكتابك بيفضل على جهازك.</string>
     <string name="intro_battery_title">القراية والشاشة مقفولة</string>
-    <string name="intro_battery">خلي راوي يشتغل من غير حدود البطارية، عشان القراية متقفش لما الشاشة تقفل.</string>
+    <string name="intro_battery">خلي ريد فوكسا يشتغل من غير حدود البطارية، عشان القراية متقفش لما الشاشة تقفل.</string>
     <string name="intro_start">يلا بينا</string>
     <string name="intro_credit">قائمة الكلمات: FrequencyWords ar_50k (Hermit Dave)، CC BY-SA 4.0، مختصرة إلى أعلى ٤٠٬٠٠٠ كلمة.</string>
     <string name="scan_drop_failed">مقدرناش نمسح النسخة. استنى لحد ما تجهيز الكتاب يخلص وجرب تاني.</string>
@@ -114,7 +114,7 @@
     <string name="voice_all">الكل</string>
     <string name="voice_loading">جار قراءة قائمة الأصوات…</string>
     <string name="voice_none">لا يوجد صوت مطابق</string>
-    <string name="voice_note">دي الأصوات المتثبتة على جهازك اللي بتشتغل من غير نت. ده اختيار إضافي، مش صوت راوي.</string>
+    <string name="voice_note">دي الأصوات المتثبتة على جهازك اللي بتشتغل من غير نت. ده اختيار إضافي، مش صوت ريد فوكسا.</string>
     <string name="voice_neural_shakir">شاكر (مصري)</string>
     <string name="voice_neural_hamed">حامد (سعودي)</string>
     <string name="voice_neural_detail">صوت التطبيق</string>
@@ -181,7 +181,7 @@
     <string name="voice_not_arabic">الصوت المختار ليس صوتا عربيا، فلا ينطق النص العربي. اختر صوتا عربيا.</string>
     <string name="lib_empty_title">ابدأ بأول كتاب</string>
     <string name="lib_empty_body">المكتبة فاضية. اختار ملف من الموبايل، أو الصق لينك أو نص.</string>
-    <string name="lib_scan_hint">لو الكتاب صور، راوي هيجهز النص الأول.</string>
+    <string name="lib_scan_hint">لو الكتاب صور، ريد فوكسا هيجهز النص الأول.</string>
     <string name="lib_add">أضف كتاب</string>
     <string name="lib_continue">كمل من مكانك</string>
     <string name="lib_start">ابدأ القراءة</string>
@@ -299,7 +299,7 @@
     <string name="voice_local_unavailable_title">الصوت مش متاح</string>
     <string name="voice_local_unavailable_body">مفيش صوت محلي يقدر يقرا الجزء ده. النص لسه عندك ومتبعتش لأي مكان.</string>
     <string name="voice_offline_missing">مفيش صوت متثبت للغة دي من غير نت. اختار صوت من جهازك.</string>
-    <string name="play_store">افتح راوي على جوجل بلاي</string>
+    <string name="play_store">افتح ريد فوكسا على جوجل بلاي</string>
     <string name="play_store_unavailable">مقدرناش نفتح جوجل بلاي.</string>
     <string name="ocr_retry">كمل تجهيز الكتاب</string>
     <string name="lib_search">دور على كتاب</string>

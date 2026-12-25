@@ -64,7 +64,7 @@ class DiacritizerDownload(private val context: Context) {
         target.parentFile?.mkdirs()
         runCatching {
             val req = DownloadManager.Request(Uri.parse(Diacritizer.URL))
-                .setTitle("Rawi diacritizer")
+                .setTitle(context.getString(com.iamahmedgamal.reader.R.string.app_name) + " — " + context.getString(com.iamahmedgamal.reader.R.string.diacritizer_title))
                 .setDestinationInExternalFilesDir(context, null, "diacritizer/ed_model_onnx.zip")
                 // a download this size is never started on a phone's data plan by us
                 .setAllowedOverMetered(false)

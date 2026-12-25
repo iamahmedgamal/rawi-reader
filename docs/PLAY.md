@@ -1,5 +1,6 @@
-# Google Play readiness (publish from the iJimmy personal account)
+# ReadVoxa — Google Play readiness (owner only)
 
+- Provisional listing: ReadVoxa — PDF Voice Reader (ريد فوكسا). Final name/brand review before publication; no change to package/application identity.
 - Personal account rules: new apps need a closed test with 12 testers for 14 days before production.
 - targetSdk 35 now. Bump yearly (Play requires the latest within a year of release).
 - Ship an AAB (`gradle :app:bundleRelease`) signed with a private upload key. Never commit it. Enrol in Play App Signing.
