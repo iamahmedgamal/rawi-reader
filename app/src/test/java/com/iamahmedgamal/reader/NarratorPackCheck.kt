@@ -21,6 +21,9 @@ import java.io.RandomAccessFile
 class NarratorPackCheck {
     @Test fun noDownloadWithoutExplicitAcceptance() {
         val ctx: Context = ApplicationProvider.getApplicationContext()
+        // This context is a fresh Robolectric test sandbox, not a user's filesystem.
+        ctx.getSharedPreferences("supertonic_pack", Context.MODE_PRIVATE).edit().clear().commit()
+        File(ctx.filesDir, "voicepacks").deleteRecursively()
         val flow = SupertonicDownload(ctx)
         assertEquals(SupertonicDownload.Phase.ABSENT, flow.start(accepted = false).phase)
         assertEquals(SupertonicDownload.Phase.ABSENT, flow.status().phase)
@@ -33,6 +36,7 @@ class NarratorPackCheck {
         assertTrue(SupertonicPack.verifyArchive(archive))
         val ctx: Context = ApplicationProvider.getApplicationContext()
         val root = File(ctx.filesDir, "voicepacks")
+        ctx.getSharedPreferences("supertonic_pack", Context.MODE_PRIVATE).edit().clear().commit()
         try {
             val installed = SupertonicPack.install(archive, root)
             assertEquals(SupertonicEngine.dir(ctx), installed)
@@ -44,6 +48,9 @@ class NarratorPackCheck {
             assertEquals(SupertonicDownload.Phase.FAILED, SupertonicDownload(ctx).status().phase)
             SupertonicPack.install(archive, root)
             assertEquals(SupertonicDownload.Phase.INSTALLED, SupertonicDownload(ctx).status().phase)
-        } finally { root.deleteRecursively() }
+        } finally {
+            root.deleteRecursively()
+            ctx.getSharedPreferences("supertonic_pack", Context.MODE_PRIVATE).edit().clear().commit()
+        }
     }
 }
