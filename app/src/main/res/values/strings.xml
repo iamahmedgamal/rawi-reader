@@ -185,7 +185,7 @@
     <string name="lib_add">Add a book</string>
     <string name="lib_continue">Continue where you left off</string>
     <string name="lib_start">Start reading</string>
-    <string name="lib_your_books">All books</string>
+    <string name="lib_your_books">My library</string>
     <string name="lib_time_left">About %1$d min left</string>
     <string name="lib_reading_now">Reading now</string>
     <string name="lib_chip_continue">Resume</string>
@@ -295,4 +295,5 @@
     <string name="lib_all_books">All books</string>
     <string name="lib_search_empty">No matching books.</string>
     <string name="voice_not_installed_label">Narrator not installed</string>
+    <string name="import_reason_too_large">This file is too large to process safely or storage is low. Split the file or free space, then try again.</string>
 </resources>

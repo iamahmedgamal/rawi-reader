@@ -38,7 +38,13 @@ object EpubReader {
     private const val MIN_TEXT = 40
 
 
-    fun read(files: Map<String, ByteArray>, fallbackTitle: String): Book {
+    fun read(files: Map<String, ByteArray>, fallbackTitle: String): Book =
+        read(object : EpubFiles {
+            override val keys = files.keys
+            override fun get(path: String) = files[path]
+        }, fallbackTitle)
+
+    fun read(files: EpubFiles, fallbackTitle: String): Book {
         val opfPath = packagePath(files) ?: throw ImportException("not a valid EPUB")
         val opfBytes = files[opfPath] ?: throw ImportException("EPUB package file is missing")
         val opf = Jsoup.parse(TextDecoding.decode(opfBytes), "", org.jsoup.parser.Parser.xmlParser())
@@ -56,6 +62,7 @@ object EpubReader {
         // is a property of the whole book, and it has to be known before the first chapter is normalised.
         class RawPart(val label: String?, val heading: String?, val raw: String)
         val raws = ArrayList<RawPart>()
+        var rawChars = 0L
         for (ref in opf.select("spine > itemref")) {
             val href = manifest[ref.attr("idref")] ?: continue
             val path = resolve(opfDir, href.substringBefore('#'))
@@ -64,6 +71,8 @@ object EpubReader {
             val raw = HtmlText.of(doc)
             if (raw.trim().length < MIN_TEXT) continue
             if (Boilerplate.isProducerPage(raw)) continue
+            rawChars += raw.length.toLong()
+            if (rawChars > ImportLimits.MAX_TEXT_CHARS) ImportLimits.tooLarge()
             val heading = doc.selectFirst("h1, h2, h3")?.text()?.trim()?.takeIf { it.isNotEmpty() && it.length <= 120 }
             raws.add(RawPart(toc[path], heading, raw))
         }
@@ -136,7 +145,7 @@ object EpubReader {
     // ---- package, spine and table of contents ----
 
     /** The package document, from the container when it is there and from the file list when it is not. */
-    private fun packagePath(files: Map<String, ByteArray>): String? {
+    private fun packagePath(files: EpubFiles): String? {
         files["META-INF/container.xml"]?.let { bytes ->
             Regex("full-path=\"([^\"]+)\"").find(TextDecoding.decode(bytes))?.let { return resolve("", it.groupValues[1]) }
         }
@@ -145,7 +154,7 @@ object EpubReader {
 
     /** Where the book's own table of contents says each file starts, keyed by the file it points at. */
     private fun tocLabels(
-        files: Map<String, ByteArray>,
+        files: EpubFiles,
         opf: Document,
         opfDir: String,
         manifest: Map<String, String>,
@@ -247,7 +256,7 @@ object HtmlText {
         if (text.length >= 40) return text
 
         // no block elements: take the innermost divs that hold text
-        val leaves = body.select("div").filter { it.select("div, p").isEmpty() && it.text().isNotBlank() }
+        val leaves = body.select("div").toList().filter { it.select("div, p").isEmpty() && it.text().isNotBlank() }
         text = leaves.joinToString("\n") { it.text().trim() }.trim()
         if (text.length >= 40) return text
         return body.text().trim()

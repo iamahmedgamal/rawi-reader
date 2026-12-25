@@ -183,6 +183,7 @@ class MainActivity : ComponentActivity() {
         com.iamahmedgamal.reader.extract.ImportReason.CANNOT_OPEN -> R.string.import_reason_cannot_open
         com.iamahmedgamal.reader.extract.ImportReason.LOCKED -> R.string.import_reason_locked
         com.iamahmedgamal.reader.extract.ImportReason.OLD_DOC -> R.string.import_reason_old_doc
+        com.iamahmedgamal.reader.extract.ImportReason.TOO_LARGE -> R.string.import_reason_too_large
         else -> R.string.import_reason_other
     }
 

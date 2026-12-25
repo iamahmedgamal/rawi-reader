@@ -188,14 +188,18 @@ private fun BookCell(r: LibRow, onOpen: () -> Unit, onDelete: () -> Unit, onDrop
  * opened, the position for one he has, and «خلصته» for one he read to the end whatever else the store kept.
  */
 @Composable
+private fun numberLabel(id: Int, vararg args: Any): String =
+    java.lang.String.format(java.util.Locale.US, stringResource(id), *args)
+
+@Composable
 private fun cellState(r: LibRow): String =
     when (LibraryView.cellOf(r.finished, r.status, r.cellNote != null, r.position)) {
         LibraryView.Cell.FINISHED -> stringResource(R.string.lib_finished)
         LibraryView.Cell.SCANNING -> stringResource(R.string.lib_status_scanning)
         // the note is the reason the book is where it is, so it is the state when there is one to give
-        LibraryView.Cell.NOTE -> r.cellNote.orEmpty()
-        LibraryView.Cell.PAGE -> stringResource(R.string.lib_page, r.position.drop(1).toIntOrNull() ?: 0)
-        LibraryView.Cell.CHAPTER -> stringResource(R.string.lib_chapter_pos, r.position.drop(1).toIntOrNull() ?: 0)
+        LibraryView.Cell.NOTE -> com.iamahmedgamal.reader.tools.TextTools.digitsToWestern(r.cellNote.orEmpty())
+        LibraryView.Cell.PAGE -> numberLabel(R.string.lib_page, r.position.drop(1).toIntOrNull() ?: 0)
+        LibraryView.Cell.CHAPTER -> numberLabel(R.string.lib_chapter_pos, r.position.drop(1).toIntOrNull() ?: 0)
         LibraryView.Cell.NEW -> stringResource(R.string.lib_status_new)
         LibraryView.Cell.READING -> stringResource(R.string.lib_status_reading)
     }
@@ -299,7 +303,7 @@ private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit) {
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 RowSupport(r)
                 r.timeLeft?.let {
-                    Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(com.iamahmedgamal.reader.tools.TextTools.digitsToWestern(it), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Spacer(Modifier.width(8.dp))
@@ -332,8 +336,8 @@ private fun RowSupport(r: LibRow) {
     val bits = ArrayList<String>()
     if (kind.isNotBlank()) bits.add(kind)
     when {
-        r.position.startsWith("p") -> bits.add(stringResource(R.string.lib_page, r.position.drop(1).toIntOrNull() ?: 0))
-        r.position.startsWith("c") -> bits.add(stringResource(R.string.lib_chapter_pos, r.position.drop(1).toIntOrNull() ?: 0))
+        r.position.startsWith("p") -> bits.add(numberLabel(R.string.lib_page, r.position.drop(1).toIntOrNull() ?: 0))
+        r.position.startsWith("c") -> bits.add(numberLabel(R.string.lib_chapter_pos, r.position.drop(1).toIntOrNull() ?: 0))
     }
     bits.add(stringResource(when (r.status) {
         LibraryView.Status.NEW -> R.string.lib_status_new
@@ -347,12 +351,12 @@ private fun RowSupport(r: LibRow) {
         // the chip «كمل» asks the question by existing, so the card carries the statement: the question
         // form on top of the chip was the same sentence twice, and it wrapped a lone «هنا؟» onto its own line
         r.note?.let {
-            Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(com.iamahmedgamal.reader.tools.TextTools.digitsToWestern(it), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (r.status == LibraryView.Status.SCANNING && r.scanTotal > 0) {
             LinearProgressIndicator(progress = { r.scanDone.toFloat() / r.scanTotal },
                 Modifier.fillMaxWidth().padding(top = 6.dp))
-            Text(stringResource(R.string.lib_scanning_progress, r.scanDone, r.scanTotal),
+            Text(numberLabel(R.string.lib_scanning_progress, r.scanDone, r.scanTotal),
                 fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
         }
     }

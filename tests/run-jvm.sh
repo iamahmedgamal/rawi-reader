@@ -98,6 +98,9 @@ run TinyVocaCheckKt tinyvoca \
 run ImportReasonCheck importreason \
   "$SRC/extract/ImportReason.kt" "$SRC/extract/ImportException.kt" tests/ImportReasonCheck.kt
 
+run ImportLimitsCheckKt importlimits \
+  "$SRC/extract/ImportReason.kt" "$SRC/extract/ImportException.kt" "$SRC/extract/ImportLimits.kt" tests/ImportLimitsCheck.kt
+
 run NumberWordsCheckKt numberwords \
   "$SRC/extract/NumberWords.kt" "$SRC/extract/Text.kt" "$SRC/data/Doc.kt" tests/NumberWordsCheck.kt
 
@@ -164,7 +167,7 @@ run SpeechRouteCheckKt route \
   "$SRC/data/Doc.kt" tests/SpeechRouteCheck.kt
 
 if [ -n "$JSOUP" ]; then
-  p1=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$')
+  p1=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|PdfWords\.kt$|OcrRepair\.kt$')
   run PhaseOneCheckKt phaseone $p1 \
     "$SRC/data/Doc.kt" "$SRC/data/Library.kt" "$SRC/data/ReplacementRules.kt" \
     "$SRC/player/Position.kt" "$SRC/player/SleepTimer.kt" "$SRC/player/PlaybackPlan.kt" \
@@ -215,7 +218,7 @@ run ChapteringCheckKt chaptering \
   "$SRC/extract/ChapterPages.kt" tests/ChapteringCheck.kt
 
 if [ -n "$JSOUP" ]; then
-  imp=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$')
+  imp=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|PdfWords\.kt$|OcrRepair\.kt$')
   CP="$JSOUP" run ImportCheckKt import $imp "$SRC/data/Doc.kt" "$SRC/data/ReplacementRules.kt" tests/ImportCheck.kt
 else
   echo "import: SKIPPED, jsoup jar not found in ~/.gradle"; fails=$((fails+1))
@@ -225,7 +228,7 @@ fi
 # The list is explicit on purpose: a glob drags in Android files and the failure then looks like a
 # missing class rather than a wrong file set.
 if [ -n "$JSOUP" ]; then
-  tm=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|OcrRepair\.kt$')
+  tm=$(ls "$SRC"/extract/*.kt | grep -v -E '(^|/)Ocr\.kt$|OcrService\.kt$|Importer\.kt$|PdfWords\.kt$|OcrRepair\.kt$')
   run TestMainKt main $tm \
     "$SRC/data/Doc.kt" "$SRC/data/ReplacementRules.kt" \
     "$SRC/player/AudioCache.kt" "$SRC/player/AudioFiles.kt" "$SRC/player/CachedAudio.kt" \

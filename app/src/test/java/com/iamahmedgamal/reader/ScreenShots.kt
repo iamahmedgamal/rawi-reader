@@ -51,26 +51,26 @@ class ScreenShots {
     private fun rows() = listOf(
         // one fact, one sentence: the card carries the statement and the «كمل» chip is its question,
         // and the cell shows the same statement in its smaller type
-        LibRow("a1", "الأيام", LibraryView.Kind.PDF, LibraryView.Status.READING, "c3", 0, 0,
+        LibRow("a1", "دفاتر الميناء", LibraryView.Kind.PDF, LibraryView.Status.READING, "c3", 0, 0,
             note = "القراءة وقفت عند الصفحة ٤٢",
             cellNote = "وقفت عند صفحة ٤٢",
             // the string the app composes once a book has five minutes of measured listening behind it
             timeLeft = "فاضل حوالي ٥٠ دقيقة"),
-        LibRow("a2", "مقدمة ابن خلدون", LibraryView.Kind.EPUB, LibraryView.Status.NEW, "", 0, 0),
-        LibRow("a3", "حكايات مصرية", LibraryView.Kind.PDF, LibraryView.Status.SCANNING, "p12", 3, 20),
-        LibRow("a4", "رسائل إلى ابنتي", LibraryView.Kind.TEXT, LibraryView.Status.NEW, "", 0, 0),
+        LibRow("a2", "على رصيف المحطة", LibraryView.Kind.EPUB, LibraryView.Status.NEW, "", 0, 0),
+        LibRow("a3", "حكايات شارع النور", LibraryView.Kind.PDF, LibraryView.Status.SCANNING, "p12", 3, 20),
+        LibRow("a4", "رسائل من الشتا", LibraryView.Kind.TEXT, LibraryView.Status.NEW, "", 0, 0),
         // the two new states, so a frame can show them: a place that had to move, and a book read to its end
-        LibRow("a5", "زقاق المدق", LibraryView.Kind.PDF, LibraryView.Status.READING, "p42", 0, 0,
+        LibRow("a5", "مقهى آخر النهار", LibraryView.Kind.PDF, LibraryView.Status.READING, "p42", 0, 0,
             note = "القراءة وقفت عند الصفحة ٤٢",
             cellNote = "وقفت عند صفحة ٤٢"),
         // the combination that used to contradict: read to the end and still carrying a place and a note.
         // The state machine says «خلصته» and nothing else, so the cell is never empty and never two states.
-        LibRow("a6", "بين القصرين", LibraryView.Kind.PDF, LibraryView.Status.READING, "p42", 0, 0,
+        LibRow("a6", "ضوء النافذة", LibraryView.Kind.PDF, LibraryView.Status.READING, "p42", 0, 0,
             note = "القراءة وقفت عند الصفحة ٤٢",
             cellNote = "وقفت عند صفحة ٤٢", finished = true),
         // a deliberately long status: the longest sentence the store can put under a cover. It has to stay
         // inside its own card, and two lines with an ellipsis is what that has to look like.
-        LibRow("a7", "السكرية", LibraryView.Kind.PDF, LibraryView.Status.READING, "p42", 0, 0,
+        LibRow("a7", "ورق الياسمين", LibraryView.Kind.PDF, LibraryView.Status.READING, "p42", 0, 0,
             note = "مكانك اتغير لأن الصفحة اتقصرت، رجعناك لأول جملة فيها",
             cellNote = "مكانك اتغير لأن الصفحة اتقصرت، رجعناك لأول جملة فيها"),
     )
@@ -90,6 +90,28 @@ class ScreenShots {
     @Test fun libraryWithBooks() {
         compose.setContent { Frame(light) { LibraryScreen(rows(), false, {}, {}, {}, {}, {}, {}, { 0L }) } }
         compose.onRoot().captureRoboImage("build/screenshots/library-books.png")
+    }
+
+    private fun englishRows() = listOf(
+        LibRow("e1", "Harbour Notebooks", LibraryView.Kind.PDF, LibraryView.Status.READING, "c3", 0, 0,
+            note = "Reading stopped at page 42", cellNote = "Page 42", timeLeft = "About 50 minutes left"),
+        LibRow("e2", "On the Station Platform", LibraryView.Kind.EPUB, LibraryView.Status.NEW, "", 0, 0),
+        LibRow("e3", "Stories from Lantern Street", LibraryView.Kind.PDF, LibraryView.Status.SCANNING, "p12", 3, 20),
+        LibRow("e4", "Letters from Winter", LibraryView.Kind.TEXT, LibraryView.Status.NEW, "", 0, 0)
+    )
+
+    @Test
+    @Config(sdk = [31], qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
+    fun libraryEnglish() {
+        compose.setContent { Frame(light) { LibraryScreen(englishRows(), false, {}, {}, {}, {}, {}, {}, { 0L }) } }
+        compose.onRoot().captureRoboImage("build/screenshots/library-english.png")
+    }
+
+    @Test
+    @Config(sdk = [31], qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
+    fun libraryEnglishDark() {
+        compose.setContent { Frame(dark) { LibraryScreen(englishRows(), false, {}, {}, {}, {}, {}, {}, { 0L }) } }
+        compose.onRoot().captureRoboImage("build/screenshots/library-english-dark.png")
     }
 
     @Test fun readingColumn() {
