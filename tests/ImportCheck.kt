@@ -73,6 +73,20 @@ fun main() {
         "OEBPS/ch2.xhtml" to "<html><body><p>" + "فقرة بلا عنوان في الفصل الثاني من الكتاب كله. ".repeat(3) + "</p></body></html>",
         "OEBPS/tiny.xhtml" to "<html><body><p>غلاف</p></body></html>"))
     val book = EpubReader.read(files, "fallback")
+    val tempZip = java.io.File.createTempFile("rawi-epub-", ".epub")
+    try {
+        ZipOutputStream(tempZip.outputStream()).use { archive ->
+            for ((path, bytes) in files) {
+                archive.putNextEntry(ZipEntry(path)); archive.write(bytes); archive.closeEntry()
+            }
+            archive.putNextEntry(ZipEntry("ignored-image.png")); archive.write(ByteArray(50000)); archive.closeEntry()
+        }
+        BoundedZip(tempZip, entryLimit = 16000).use { archive ->
+            val lazyBook = EpubReader.read(archive, "fallback")
+            ck("EPUB lazy zip path preserves text and chapter order without expanding images",
+                lazyBook.title == book.title && lazyBook.chapters == book.chapters)
+        }
+    } finally { tempZip.delete() }
     ck("epub title", book.title == "رواية العينة", book.title)
     ck("epub chapters in spine order, tiny skipped, missing ignored", book.chapters.size == 2, "${book.chapters.size}")
     ck("epub heading becomes title", book.chapters[0].title == "البداية", book.chapters[0].title)

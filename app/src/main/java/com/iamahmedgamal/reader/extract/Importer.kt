@@ -8,19 +8,20 @@ import com.iamahmedgamal.reader.data.Doc
 import com.iamahmedgamal.reader.data.Store
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import net.dankito.readability4j.Readability4J
 import org.jsoup.Jsoup
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.zip.ZipInputStream
 
 /** Everything runs on the device. Call from a background thread. */
 class Importer(private val ctx: Context, private val store: Store) {
     init { PDFBoxResourceLoader.init(ctx.applicationContext) }
 
     fun fromText(text: String, title: String?): Doc {
+        ImportLimits.checkTextLength(text.length)
         // the book's own text decides whether its marks are the reading or noise on top of it
         val keep = Tashkeel.keep(text)
         val clean = ArabicFix.normalize(Text.clean(text), keep)
@@ -43,6 +44,7 @@ class Importer(private val ctx: Context, private val store: Store) {
             el.select("p, h1, h2, h3, li, blockquote").joinToString("\n\n") { it.text() }
         }.orEmpty()
         val text = if (body.isBlank()) article.textContent.orEmpty() else body
+        ImportLimits.checkTextLength(text.length)
         if (text.length < 80) throw ImportException("no readable article text at this link")
         val title = article.title?.takeIf { it.isNotBlank() } ?: URL(url).host
         return store.add(title, Text.chapterize(ArabicFix.normalize(Text.clean(text)), title)).also { store.setKind(it.id, "link") }
@@ -60,7 +62,7 @@ class Importer(private val ctx: Context, private val store: Store) {
             ImportKind.PDF -> fromPdf(uri, title, password)
             ImportKind.EPUB -> fromEpub(uri, title)
             ImportKind.DOCX -> fromDocx(uri, title)
-            ImportKind.TEXT -> fromText(TextDecoding.decode(open(uri).use { it.readBytes() }), title)
+            ImportKind.TEXT -> fromText(TextDecoding.decode(open(uri).use { ImportLimits.read(it, ImportLimits.MAX_TEXT_BYTES) }), title)
             ImportKind.UNSUPPORTED -> {
                 // Keep routing and its existing pure regression suite on the same code path.
                 if (mime.contains("msword") || name.endsWith(".doc", ignoreCase = true))
@@ -84,13 +86,16 @@ class Importer(private val ctx: Context, private val store: Store) {
         // Keep a private copy: share-intent URIs expire, and background OCR can outlive the activity.
         val id = java.util.UUID.randomUUID().toString().take(12)
         val copy = store.sourcePdf(id)
-        open(uri).use { i -> copy.outputStream().use { o -> i.copyTo(o) } }
+        open(uri).use { i -> ImportLimits.copyFile(i, copy, ImportLimits.diskLimit(copy.parentFile!!, ImportLimits.MAX_PDF_BYTES)) }
         // A locked PDF is not a broken one: "it has a password" tells the reader what to do, "we could not open
         // it" only tells him the app failed. PDFBox throws InvalidPasswordException for exactly that case.
         val pdf = try {
             // the empty string is not a password: PDFBox accepts it for a file that only has an owner
             // password, and passing it would look like the reader typed something
-            if (password.isNullOrEmpty()) PDDocument.load(copy) else PDDocument.load(copy, password)
+            val maxScratch = ImportLimits.diskLimit(ctx.cacheDir, ImportLimits.MAX_PDF_BYTES)
+            if (maxScratch < 32L * 1024 * 1024) ImportLimits.tooLarge()
+            val memory = MemoryUsageSetting.setupMixed(32L * 1024 * 1024, maxScratch).setTempDir(ctx.cacheDir)
+            if (password.isNullOrEmpty()) PDDocument.load(copy, memory) else PDDocument.load(copy, password, memory)
         } catch (e: InvalidPasswordException) {
             copy.delete()
             // two sentences, not one: the first asks for a password, the second says the one given was
@@ -98,11 +103,14 @@ class Importer(private val ctx: Context, private val store: Store) {
             throw ImportException(
                 if (password.isNullOrEmpty()) "this PDF is locked with a password" else "wrong password for this PDF"
             )
+        } catch (e: ImportException) {
+            copy.delete(); throw e
         } catch (e: Exception) {
             copy.delete(); throw ImportException("cannot open this PDF")
         }
-        pdf.use { d ->
+        try { pdf.use { d ->
             val pages = d.numberOfPages
+            if (pages > ImportLimits.MAX_PDF_PAGES) ImportLimits.tooLarge()
             val stripper = PDFTextStripper().apply { sortByPosition = true }
             // Sample 5 pages spread over the book (a text title page in front of a scanned body is common).
             val picks = (0 until minOf(pages, 5)).map { it * pages / minOf(pages, 5) + 1 }.distinct()
@@ -118,8 +126,11 @@ class Importer(private val ctx: Context, private val store: Store) {
                     val unlocked = java.io.File.createTempFile("$id-", ".pdf", copy.parentFile)
                     try {
                         d.setAllSecurityToBeRemoved(true)
-                        d.save(unlocked)
+                        val limit = ImportLimits.diskLimit(unlocked.parentFile!!, ImportLimits.MAX_PDF_BYTES)
+                        ImportLimits.boundedOutput(unlocked.outputStream().buffered(), limit).use { d.save(it) }
                         if (!unlocked.renameTo(copy)) throw ImportException("cannot open this PDF")
+                    } catch (e: ImportException) {
+                        copy.delete(); throw e
                     } catch (e: Exception) {
                         copy.delete(); throw ImportException("cannot open this PDF")
                     } finally { unlocked.delete() }
@@ -137,9 +148,14 @@ class Importer(private val ctx: Context, private val store: Store) {
             }
             copy.delete()
             val pageTexts = ArrayList<String>()
+            var totalChars = 0L
             for (p in 1..pages) {
+                if (Thread.currentThread().isInterrupted) throw InterruptedException("import cancelled")
                 stripper.startPage = p; stripper.endPage = p
-                pageTexts.add(stripper.getText(d))
+                val page = stripper.getText(d)
+                totalChars += page.length.toLong()
+                if (totalChars > ImportLimits.MAX_TEXT_CHARS) ImportLimits.tooLarge()
+                pageTexts.add(page)
                 // a real text layer already knows where its words are, so the page view can mark them
                 // exactly as it does on a scan, with no recognition and no extra cost at read time
                 val words = PdfWords.words(d, p)
@@ -175,16 +191,17 @@ class Importer(private val ctx: Context, private val store: Store) {
                 store.setKeepTashkeel(id, keepTashkeel)
                 store.saveRawText(id, pageTexts.joinToString("\n"))
             }
+        } } catch(e: Exception) {
+            // The UUID belongs to this import, never to a prior book. Remove any partial boxes, metadata
+            // and copied PDF so retrying does not build up hidden files after a rejected import.
+            store.delete(id)
+            throw e
         }
     }
 
     private fun fromEpub(uri: Uri, title: String): Doc {
-        val files = HashMap<String, ByteArray>()
-        ZipInputStream(open(uri)).use { z ->
-            var e = z.nextEntry
-            while (e != null) { if (!e.isDirectory) files[e.name] = z.readBytes(); e = z.nextEntry }
-        }
-        val book = EpubReader.read(files, title)
+        val book = openZip(uri) { file -> BoundedZip(file).use { EpubReader.read(it, title) } }
+        ImportLimits.checkTextLength(book.raw.length)
         val machineRead = MachineRead.looksMachineRead(book.chapters.take(40).joinToString("\n") { it.text })
         return store.add(book.title, book.chapters).also {
             store.setKind(it.id, "epub")
@@ -196,16 +213,16 @@ class Importer(private val ctx: Context, private val store: Store) {
     }
 
     private fun fromDocx(uri: Uri, title: String): Doc {
-        var xml: String? = null
-        ZipInputStream(open(uri)).use { z ->
-            var e = z.nextEntry
-            while (e != null) { if (e.name == "word/document.xml") { xml = z.readBytes().toString(Charsets.UTF_8); break }; e = z.nextEntry }
-        }
-        val doc = xml ?: throw ImportException("not a valid Word file")
+        val doc = openZip(uri) { file ->
+            BoundedZip(file, ImportLimits.MAX_TEXT_BYTES, ImportLimits.MAX_TEXT_BYTES).use { zip ->
+                zip["word/document.xml"]?.let(TextDecoding::decode)
+            }
+        } ?: throw ImportException("not a valid Word file")
         // A manuscript marks its headings with Word's Heading styles; only when it does not are the
         // chapters guessed from the words in the text.
         // the Word file is where a vocalised book actually arrives, so the ratio is measured on its raw text
         val rawText = DocxReader.text(doc)
+        ImportLimits.checkTextLength(rawText.length)
         val keep = Tashkeel.keep(rawText)
         val chapterRaws = ArrayList<String>()
         val sections = DocxReader.sections(doc, title, keep, chapterRaws)
@@ -220,6 +237,16 @@ class Importer(private val ctx: Context, private val store: Store) {
             store.setKeepTashkeel(it.id, keep)
             store.saveRawText(it.id, rawText)
         }
+    }
+
+    private fun <T> openZip(uri: Uri, read: (java.io.File) -> T): T {
+        val tmp = java.io.File.createTempFile("import-", ".zip", ctx.cacheDir)
+        try {
+            open(uri).use { input ->
+                ImportLimits.copyFile(input, tmp, ImportLimits.diskLimit(ctx.cacheDir, ImportLimits.MAX_ZIP_BYTES))
+            }
+            return read(tmp)
+        } finally { tmp.delete() }
     }
 
     private fun connect(url: String): HttpURLConnection {
@@ -241,7 +268,7 @@ class Importer(private val ctx: Context, private val store: Store) {
     private fun download(url: String): String {
         val c = connect(url)
         try {
-            val bytes = c.inputStream.use { it.readBytes() }
+            val bytes = c.inputStream.use { ImportLimits.read(it, ImportLimits.MAX_ARTICLE_BYTES) }
             val cs = Regex("charset=([\\w-]+)", RegexOption.IGNORE_CASE).find(c.contentType.orEmpty())?.groupValues?.get(1)
                 ?.let { runCatching { java.nio.charset.Charset.forName(it) }.getOrNull() }
             return if (cs != null) String(bytes, cs) else TextDecoding.decode(bytes)
@@ -255,7 +282,10 @@ class Importer(private val ctx: Context, private val store: Store) {
         val tmp = java.io.File(ctx.cacheDir, "link-${System.nanoTime()}.$ext")
         try {
             val c = connect(url)
-            try { c.inputStream.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } } }
+            try {
+                val limit = if (kind == ImportKind.PDF) ImportLimits.MAX_PDF_BYTES else ImportLimits.MAX_ZIP_BYTES
+                c.inputStream.use { i -> ImportLimits.copyFile(i, tmp, ImportLimits.diskLimit(ctx.cacheDir, limit)) }
+            }
             finally { c.disconnect() }
             // A misleading response file name must not override the already resolved link kind.
             return fromUri(Uri.fromFile(tmp), null, name.takeIf { it.endsWith(".$ext", ignoreCase = true) } ?: "link.$ext")

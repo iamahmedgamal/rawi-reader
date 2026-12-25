@@ -242,7 +242,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         speechEngine = null
         renderThread.execute {
             runCatching { old?.close() }
-            val loaded = runCatching { VoiceCatalog.engine(applicationContext) }.getOrNull()
+            val loaded = if (store.phoneVoiceChosen) null else runCatching { VoiceCatalog.engine(applicationContext) }.getOrNull()
             if (destroyed) { runCatching { loaded?.close() }; return@execute }
             main.post {
                 if (destroyed || version != engineGeneration) { runCatching { renderThread.execute { loaded?.close() } }.onFailure { loaded?.close() }; return@post }
@@ -415,6 +415,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                 publish()
             }
             Reader.ACTION_VOICE -> {
+                if (store.phoneVoiceChosen) {
+                    val old = speechEngine
+                    speechEngine = null; engineGeneration++; engineInitDone = true
+                    runCatching { renderThread.execute { old?.close() } }
+                }
                 val resume = doc != null && (playing || Reader.state.value.voiceNeedsNetwork)
                 applyVoice()
                 Reader.state.value = Reader.state.value.copy(voiceMissing = false, voiceWrongLocale = false, voiceFallback = false,

@@ -1,13 +1,13 @@
-# Reader (working name)
+# ReadVoxa — PDF Voice Reader
 
-Native Android (Kotlin + Jetpack Compose) read-aloud app. Free tools only, everything runs on device.
+Native Android (Kotlin + Jetpack Compose) reading app. Open your own PDF, EPUB, DOCX, text or article link. OCR and document processing run locally. The natural narrator remains under validation; optional offline device voice is explicitly selected, never a remote speech API.
 
-Phase 1: share/paste link/pick file (PDF, EPUB, DOCX, TXT) -> on-device text extraction -> chapters -> system TTS in a foreground service, lock-screen controls, sleep timer, resume at the exact sentence.
+ReadVoxa is the provisional display name (Arabic: ريد فوكسا). The app identity, package and repository location remain unchanged. Google Play is the only intended release channel; public artifacts are blocked pending voice and device acceptance. No trademark clearance or availability claim is implied by this working name.
 
 Builds are local. Nothing runs in CI and nothing is deployed from this repo.
 
 ```
-# needs JDK 17 and an Android SDK with platform 35 + build-tools 35
+# needs JDK 17, Gradle 8.11.1 and an Android SDK with platform 36 + build-tools 35
 echo "sdk.dir=/path/to/android-sdk" > local.properties
 gradle :app:assembleDebug
 ```

@@ -72,7 +72,8 @@ class SupertonicEngine private constructor(private val tts: OfflineTts, private 
                 numThreads = 2, debug = false))
             val tts = OfflineTts(config = config)
             if (tts.numSpeakers() != 10 || tts.sampleRate() != 44100) { tts.release(); return null }
-            return SupertonicEngine(tts, 0)
+            val preset = context.getSharedPreferences("supertonic_pack", Context.MODE_PRIVATE).getInt("preset", 0).coerceIn(0,9)
+            return SupertonicEngine(tts, preset)
         }
     }
 }

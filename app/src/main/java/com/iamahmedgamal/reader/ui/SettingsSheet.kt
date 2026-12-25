@@ -47,6 +47,7 @@ fun SettingsSheet(
     onDiacritizer: () -> Unit = {},
     onPlayStore: (() -> Unit)? = null,
     onNarratorPack: (() -> Unit)? = null,
+    onLanguage: (() -> Unit)? = null,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -54,7 +55,7 @@ fun SettingsSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 0.dp,
         dragHandle = null,
-    ) { SettingsSheetBody(mode, onPick, diacritizer, onDiacritizer, onPlayStore, onNarratorPack) }
+    ) { SettingsSheetBody(mode, onPick, diacritizer, onDiacritizer, onPlayStore, onNarratorPack, onLanguage) }
 }
 
 /** The sheet's content, apart from the sheet that shows it, so a test frame renders what he sees. */
@@ -66,6 +67,7 @@ internal fun SettingsSheetBody(
     onDiacritizer: () -> Unit = {},
     onPlayStore: (() -> Unit)? = null,
     onNarratorPack: (() -> Unit)? = null,
+    onLanguage: (() -> Unit)? = null,
 ) {
     // the gesture bar is not in the harness, so the note is kept off the sheet's edge by the system inset
     // plus a small fixed margin: a one-line note clipped by a gesture bar is the kind of thing only a device
@@ -102,6 +104,12 @@ internal fun SettingsSheetBody(
         if (onNarratorPack != null) {
             androidx.compose.material3.TextButton(onNarratorPack, Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                 Text(stringResource(R.string.pack_open), fontSize = 15.sp)
+            }
+        }
+        if (onLanguage != null) {
+            HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            androidx.compose.material3.TextButton(onLanguage, Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Text(stringResource(R.string.lang_title), fontSize = 15.sp)
             }
         }
         if (onPlayStore != null) {

@@ -183,6 +183,7 @@ class MainActivity : ComponentActivity() {
         com.iamahmedgamal.reader.extract.ImportReason.CANNOT_OPEN -> R.string.import_reason_cannot_open
         com.iamahmedgamal.reader.extract.ImportReason.LOCKED -> R.string.import_reason_locked
         com.iamahmedgamal.reader.extract.ImportReason.OLD_DOC -> R.string.import_reason_old_doc
+        com.iamahmedgamal.reader.extract.ImportReason.TOO_LARGE -> R.string.import_reason_too_large
         else -> R.string.import_reason_other
     }
 
@@ -389,16 +390,25 @@ class MainActivity : ComponentActivity() {
             "link" -> InputDialog(stringResource(R.string.link_hint), false, { dialog = null }) { v, _ -> dialog = null; run(url_ = v.trim()) }
             "text" -> InputDialog(stringResource(R.string.text_hint), true, { dialog = null }) { v, t -> dialog = null; run(text_ = v, title = t) }
             "settings" -> {
-                // the optional model's row: its state is read from the download itself, and a tap is the
-                // only thing that starts one
-                val dl = remember { com.iamahmedgamal.reader.player.DiacritizerDownload(this@MainActivity) }
-                var dstate by remember(dialog) { mutableStateOf(dl.status()) }
+                // The old optional harakat model is used only by a private legacy-voice lab.
+                // Normal builds carry no legacy voice; do not offer a useless 82MB download.
+                val legacyLab = remember { com.iamahmedgamal.reader.player.TinyVoca.installed(this@MainActivity) }
+                val dl = remember(legacyLab) { if (legacyLab) com.iamahmedgamal.reader.player.DiacritizerDownload(this@MainActivity) else null }
+                var dstate by remember(dl) { mutableStateOf<com.iamahmedgamal.reader.player.Diacritizer.Status?>(null) }
+                val settingsScope = rememberCoroutineScope()
+                LaunchedEffect(dl) {
+                    if (dl != null) while (true) {
+                        dstate = withContext(Dispatchers.IO) { dl.status() }
+                        kotlinx.coroutines.delay(1200)
+                    }
+                }
                 com.iamahmedgamal.reader.ui.SettingsSheet(
                     mode = themeMode,
                     onPick = { m -> themeMode = m; store.theme = m },
                     onDismiss = { dialog = null },
                     diacritizer = dstate,
-                    onDiacritizer = { dl.start(); dstate = dl.status() },
+                    onDiacritizer = { dl?.let { download -> settingsScope.launch { dstate = withContext(Dispatchers.IO) { download.start(); download.status() } } } },
+                    onLanguage = { dialog = "lang" },
                     onNarratorPack = { dialog = "narrator" },
                     onPlayStore = { if (!com.iamahmedgamal.reader.data.PlayStore.open(this@MainActivity)) errorMsg = getString(R.string.play_store_unavailable) },
                 )
@@ -886,7 +896,10 @@ class MainActivity : ComponentActivity() {
                 // the voice that is reading, named: the neural voice when it is on, otherwise whatever the
                 // phone is set to. A voice that needs a connection says so on the same line.
                 val playingVoice = if (store.phoneVoiceChosen) st.voiceName ?: stringResource(R.string.voice_phone_reading)
-                    else stringResource(if (com.iamahmedgamal.reader.player.SupertonicEngine.installed(this@MainActivity)) R.string.pack_title else if (bundledVoice) R.string.voice_experimental else R.string.voice_not_installed_label)
+                    else if (com.iamahmedgamal.reader.player.SupertonicEngine.installed(this@MainActivity)) {
+                        val preset = getSharedPreferences("supertonic_pack", MODE_PRIVATE).getInt("preset", 0).coerceIn(0,9)
+                        java.lang.String.format(java.util.Locale.US, stringResource(R.string.pack_current_preset), preset + 1)
+                    } else stringResource(if (bundledVoice) R.string.voice_experimental else R.string.voice_not_installed_label)
                 // Tashkeel is a property of the book, not of the app: a vocalised book keeps its marks and
                 // prose does not. Shown only for a book that kept the text it arrived with, because only
                 // that book can be re-derived.
@@ -1023,6 +1036,7 @@ class MainActivity : ComponentActivity() {
             } })
         if (pack) com.iamahmedgamal.reader.ui.NarratorPackDialog(
             onDismiss = { pack = false },
+            onDeviceVoice = { voice = true },
             onReady = {
                 store.phoneVoiceChosen = false
                 bundledVoice = true

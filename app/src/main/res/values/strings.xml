@@ -1,6 +1,6 @@
 <resources>
     <string name="notif_where">Chapter %1$d of %2$d · sentence %3$d of %4$d</string>
-    <string name="app_name">Reader</string>
+    <string name="app_name">ReadVoxa</string>
     <string name="library">Library</string>
     <string name="empty">Your library is empty. Pick a file, paste a link or paste text to start.</string>
     <string name="paste_link">Paste link</string>
@@ -65,7 +65,7 @@
     <string name="stop">Stop</string>
     <string name="voice_in_use">Current</string>
     <string name="voice_current">Voice: %1$s</string>
-    <string name="battery_hint">To keep reading with the screen off, allow Rawi to run without battery limits</string>
+    <string name="battery_hint">To keep reading with the screen off, allow ReadVoxa to run without battery limits</string>
     <string name="delete_ask">Delete \"%1$s\"? Its text, its pages and your place in it go with it.</string>
     <string name="next">Next</string>
     <string name="previous">Previous</string>
@@ -81,15 +81,15 @@
     <string name="keep_scan">Keep it</string>
     <string name="chapter_reading_now">Being read now</string>
     <string name="chapter_not_read_yet">Not read yet</string>
-    <string name="intro_title">Welcome to Rawi</string>
+    <string name="intro_title">Welcome to ReadVoxa</string>
     <string name="intro_import_title">Bring your own books</string>
     <string name="intro_import">Import a PDF, an EPUB, a Word file or plain text. A book that already has text inside it is ready the moment it lands in the library.</string>
     <string name="intro_scan_title">Scanned books take a little longer</string>
-    <string name="intro_scan">A scanned book has no text inside it, so Rawi reads its pages one by one. A big scanned book takes about half a minute before its first part can be played, and the page counter moves the whole time: page 12 of 645. Any part that is already read can be played while the rest is still being read, and the reading keeps going while you are on another screen.</string>
+    <string name="intro_scan">A scanned book has no text layer, so ReadVoxa prepares its pages one by one. The page counter shows real progress, for example page 12 of 645. You can begin a prepared section while the remaining pages are still being processed.</string>
     <string name="intro_voice_title">The voice is built in</string>
-    <string name="intro_voice">Rawi comes with its own voice, and the reading starts right away. There is nothing to choose or set up.</string>
+    <string name="intro_voice">Choose a reading voice when available. An installed offline device voice is optional; your book stays on your device.</string>
     <string name="intro_battery_title">Reading with the screen off</string>
-    <string name="intro_battery">Allow Rawi to run without battery limits, so the reading does not stop when the screen goes dark.</string>
+    <string name="intro_battery">Allow ReadVoxa to run without battery limits, so the reading does not stop when the screen goes dark.</string>
     <string name="intro_start">Start</string>
     <string name="intro_credit">Word list: FrequencyWords ar_50k (Hermit Dave), CC BY-SA 4.0, reduced to the top 40,000 words.</string>
     <string name="scan_drop_failed">The scan could not be removed. Finish preparing the book first, then try again.</string>
@@ -114,7 +114,7 @@
     <string name="voice_all">All</string>
     <string name="voice_loading">Reading the voice list…</string>
     <string name="voice_none">No voices match</string>
-    <string name="voice_note">Only installed offline device voices are shown. They are an optional fallback, not Rawi narration.</string>
+    <string name="voice_note">Only installed offline device voices are shown. They are an optional fallback, not ReadVoxa narration.</string>
     <string name="voice_neural_shakir">Shakir (Egyptian)</string>
     <string name="voice_neural_hamed">Hamed (Saudi)</string>
     <string name="voice_neural_detail">The app voice</string>
@@ -181,11 +181,11 @@
     <string name="voice_not_arabic">The selected voice is not an Arabic voice, so it cannot read Arabic text. Pick an Arabic voice.</string>
     <string name="lib_empty_title">Start with your first book</string>
     <string name="lib_empty_body">The library is empty. Pick a file from the phone, or paste a link or text.</string>
-    <string name="lib_scan_hint">If the book is photos, Rawi prepares the text first.</string>
+    <string name="lib_scan_hint">If the book is photos, ReadVoxa prepares the text first.</string>
     <string name="lib_add">Add a book</string>
     <string name="lib_continue">Continue where you left off</string>
     <string name="lib_start">Start reading</string>
-    <string name="lib_your_books">All books</string>
+    <string name="lib_your_books">My library</string>
     <string name="lib_time_left">About %1$d min left</string>
     <string name="lib_reading_now">Reading now</string>
     <string name="lib_chip_continue">Resume</string>
@@ -288,7 +288,7 @@
     <string name="voice_local_unavailable_title">Narration is unavailable</string>
     <string name="voice_local_unavailable_body">No local narrator can read this part. Your text is still available and has not been sent anywhere.</string>
     <string name="voice_offline_missing">There is no installed offline voice for this language. Choose one on your device.</string>
-    <string name="play_store">View Rawi in Google Play</string>
+    <string name="play_store">View ReadVoxa in Google Play</string>
     <string name="play_store_unavailable">Could not open Google Play.</string>
     <string name="ocr_retry">Resume preparing the book</string>
     <string name="lib_search">Find a book</string>
@@ -306,4 +306,7 @@
     <string name="pack_use">Use candidate narrator</string>
     <string name="pack_download">Download 129 MB</string>
     <string name="pack_open">Local narrator pack</string>
+    <string name="import_reason_too_large">This file is too large to process safely or storage is low. Split the file or free space, then try again.</string>
+    <string name="pack_preset">Choose one consistent narrator voice (experimental)</string>
+    <string name="pack_current_preset">Local narrator %1$d (candidate)</string>
 </resources>

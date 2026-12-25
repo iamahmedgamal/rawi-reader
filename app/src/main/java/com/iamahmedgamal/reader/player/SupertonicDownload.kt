@@ -11,10 +11,20 @@ class SupertonicDownload(private val context: Context) {
     enum class Phase { ABSENT, DOWNLOADING, INSTALLED, FAILED }
     data class State(val phase: Phase, val done: Long = 0L)
     private val prefs = context.getSharedPreferences("supertonic_pack", Context.MODE_PRIVATE)
+    private var verifiedFingerprint: List<Pair<Long, Long>>? = null
+    private fun verifiedInstalled(): Boolean {
+        val dir = SupertonicEngine.dir(context)
+        if (!SupertonicPack.installed(dir)) return false
+        val signature = SupertonicPack.assets.keys.map { name -> File(dir, name).let { it.length() to it.lastModified() } }
+        if (signature == verifiedFingerprint) return true
+        val ok = SupertonicPack.installed(dir, deep = true)
+        if (ok) verifiedFingerprint = signature else prefs.edit().putBoolean("failed", true).apply()
+        return ok
+    }
     private val manager get() = context.getSystemService(DownloadManager::class.java)
     private fun archive() = File(requireNotNull(context.getExternalFilesDir(null)), "voicepacks/" + SupertonicPack.ID + ".tar.bz2")
     fun status(): State = synchronized(lock) {
-        if (SupertonicEngine.installed(context)) return@synchronized State(Phase.INSTALLED, SupertonicPack.BYTES)
+        if (verifiedInstalled()) return@synchronized State(Phase.INSTALLED, SupertonicPack.BYTES)
         val id = prefs.getLong("request", -1L)
         if (id < 0) return@synchronized State(if (prefs.getBoolean("failed", false)) Phase.FAILED else Phase.ABSENT)
         runCatching {
@@ -47,7 +57,7 @@ class SupertonicDownload(private val context: Context) {
             require(context.filesDir.usableSpace >= 300_000_000L)
             target.delete()
             val request = DownloadManager.Request(Uri.parse(SupertonicPack.URL))
-                .setTitle("Rawi voice model")
+                .setTitle(context.getString(com.iamahmedgamal.reader.R.string.app_name) + " — " + context.getString(com.iamahmedgamal.reader.R.string.pack_open))
                 .setAllowedOverMetered(false)
                 .setAllowedOverRoaming(false)
                 .setDestinationInExternalFilesDir(context, null, "voicepacks/" + target.name)
@@ -61,7 +71,7 @@ class SupertonicDownload(private val context: Context) {
         if (id >= 0) runCatching { manager.remove(id) }
         runCatching { archive().delete() }
         prefs.edit().remove("request").remove("failed").apply()
-        if (SupertonicEngine.installed(context)) State(Phase.INSTALLED, SupertonicPack.BYTES) else State(Phase.ABSENT)
+        if (verifiedInstalled()) State(Phase.INSTALLED, SupertonicPack.BYTES) else State(Phase.ABSENT)
     }
     private fun fail(id: Long): State {
         if (id >= 0) runCatching { manager.remove(id) }

@@ -1,4 +1,4 @@
-# Rawi Tools — the website
+# ReadVoxa Tools — the website
 
 The browser half of the tools suite, per docs/TOOLS-WEBSITE-PLAN.md (scope approved by Ahmed
 2026-12-04 night). Static files only; every tool runs in the visitor's browser, nothing is
@@ -7,7 +7,7 @@ no server code, no accounts.
 
 Decisions:
 - No domain, ever. Free host subdomain only.
-- Site name is ONE config value: `web/js/config.js` (working name "Rawi Tools" / راوي للأدوات).
+- Site name is ONE config value: `web/js/config.js` (provisional display name "ReadVoxa Tools" / ريد فوكسا للأدوات).
 
 What exists now:
 - `js/text-tools.js` — line-for-line port of the app's `tools/TextTools.kt` + `NumberWords.spell`

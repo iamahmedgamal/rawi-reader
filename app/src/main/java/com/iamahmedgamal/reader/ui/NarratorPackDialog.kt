@@ -2,6 +2,7 @@ package com.iamahmedgamal.reader.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,12 +19,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun NarratorPackDialog(onDismiss: () -> Unit, onReady: () -> Unit) {
+fun NarratorPackDialog(onDismiss: () -> Unit, onReady: () -> Unit, onDeviceVoice: (() -> Unit)? = null) {
     val context = LocalContext.current
     val dl = remember { SupertonicDownload(context.applicationContext) }
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf(SupertonicDownload.State(SupertonicDownload.Phase.ABSENT)) }
     var accepted by remember { mutableStateOf(false) }
+    val prefs = remember { context.getSharedPreferences("supertonic_pack", android.content.Context.MODE_PRIVATE) }
+    var preset by remember { mutableIntStateOf(prefs.getInt("preset", 0).coerceIn(0,9)) }
     var terms by remember { mutableStateOf(false) }
     var processing by remember { mutableStateOf(true) }
     var license by remember { mutableStateOf("") }
@@ -45,10 +48,18 @@ fun NarratorPackDialog(onDismiss: () -> Unit, onReady: () -> Unit) {
                 Text(stringResource(R.string.pack_description))
                 Text(stringResource(R.string.pack_privacy), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when (state.phase) {
-                    SupertonicDownload.Phase.INSTALLED -> Text(stringResource(R.string.pack_ready), color = MaterialTheme.colorScheme.primary)
+                    SupertonicDownload.Phase.INSTALLED -> {
+                        Text(stringResource(R.string.pack_ready), color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.pack_preset))
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            (0..9).forEach { id ->
+                                FilterChip(selected = preset == id, onClick = { preset = id }, label = { Text((id+1).toString()) })
+                            }
+                        }
+                    }
                     SupertonicDownload.Phase.DOWNLOADING -> {
                         LinearProgressIndicator(progress = { state.done.toFloat() / SupertonicPack.BYTES }, modifier = Modifier.fillMaxWidth())
-                        Text(stringResource(R.string.pack_progress, (100 * state.done / SupertonicPack.BYTES).toInt()))
+                        Text(java.lang.String.format(java.util.Locale.US, stringResource(R.string.pack_progress), (100 * state.done / SupertonicPack.BYTES).toInt()))
                         TextButton({ scope.launch { state = withContext(Dispatchers.IO) { dl.cancel() } } }) { Text(stringResource(R.string.cancel)) }
                     }
                     else -> {
@@ -62,7 +73,7 @@ fun NarratorPackDialog(onDismiss: () -> Unit, onReady: () -> Unit) {
         },
         confirmButton = {
             when (state.phase) {
-                SupertonicDownload.Phase.INSTALLED -> Button({ onReady(); onDismiss() }) { Text(stringResource(R.string.pack_use)) }
+                SupertonicDownload.Phase.INSTALLED -> Button({ prefs.edit().putInt("preset", preset).apply(); onReady(); onDismiss() }) { Text(stringResource(R.string.pack_use)) }
                 SupertonicDownload.Phase.DOWNLOADING -> TextButton(onDismiss) { Text(stringResource(R.string.ok)) }
                 else -> Button({
                     processing = true
@@ -70,6 +81,11 @@ fun NarratorPackDialog(onDismiss: () -> Unit, onReady: () -> Unit) {
                 }, enabled = accepted && !processing) { Text(stringResource(R.string.pack_download)) }
             }
         },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } }
+        dismissButton = {
+            Column {
+                if (onDeviceVoice != null) TextButton({ onDismiss(); onDeviceVoice() }) { Text(stringResource(R.string.voice_model_action)) }
+                TextButton(onDismiss) { Text(stringResource(R.string.cancel)) }
+            }
+        }
     )
 }

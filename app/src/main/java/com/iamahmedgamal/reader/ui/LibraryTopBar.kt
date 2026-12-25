@@ -28,13 +28,14 @@ fun LibraryTopBar(
     onLang: () -> Unit,
     onReplacements: () -> Unit,
     onSettings: () -> Unit,
+    showDeveloperActions: Boolean = BuildConfig.DEBUG,
 ) {
     TopAppBar(
-        title = { Text(stringResource(R.string.library)) },
+        title = { Text(stringResource(R.string.app_name)) },
         actions = {
             // Developer controls stay in debug builds. Tools, replacements and a language toggle are not
             // things a reader should meet on the shelf; the settings gear is the only action that ships.
-            if (BuildConfig.DEBUG) {
+            if (showDeveloperActions) {
                 IconButton(onTools) { Icon(Icons.Default.Build, stringResource(R.string.tools_title)) }
                 IconButton(onLang) { Icon(Icons.Default.Translate, stringResource(R.string.lang_toggle)) }
                 IconButton(onReplacements) { Icon(Icons.Default.Edit, stringResource(R.string.replacements_title)) }

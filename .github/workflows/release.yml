@@ -1,81 +1,64 @@
-name: release
-# PREPARED, NOT DISPATCHED (2026-12-09).
-#
-# Standing rule from Ahmed, 2026-12-06: nothing builds on GitHub. This file exists because the box
-# cannot build the release variant - every command there is killed at two minutes and the release
-# Kotlin compile needs about two and a half - so the only place this build can happen is a runner.
-# Dispatching it is an Actions run, and that is his decision, not ours. Do not dispatch.
+name: ReadVoxa owner Play bundle validation
+# PREPARED, NOT DISPATCHED. Ahmed's standing instruction prohibits all Actions runs.
+# Play is the only release destination: this builds an AAB, never a public APK or a GitHub release.
+# The in-project release gate still rejects artifacts until the voice/device/rights acceptance is complete.
 on:
   workflow_dispatch:
-
-# One run per ref: a superseded run is cancelled instead of billing twice.
+    inputs:
+      version_code:
+        description: 'Owner-confirmed Play versionCode, higher than any submitted version'
+        required: true
+        type: string
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
-  apk:
+  bundle:
+    if: github.actor == github.repository_owner
     runs-on: ubuntu-latest
-    # The three password/alias secrets sit on the job so every step that runs gradle or apksigner
-    # sees them; the keystore itself arrives as a file in the decode step below.
+    permissions:
+      contents: read
     env:
       RAWI_STORE_PASSWORD: ${{ secrets.RAWI_STORE_PASSWORD }}
       RAWI_KEY_PASSWORD: ${{ secrets.RAWI_KEY_PASSWORD }}
       RAWI_KEY_ALIAS: ${{ secrets.RAWI_KEY_ALIAS }}
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-
       - uses: gradle/actions/setup-gradle@v4
         with:
-          # the version the box builds with, so a dispatch cannot fail on a Gradle difference
-          gradle-version: 8.10.2
-
-      # The upload key never enters the repository: it arrives as the RAWI_KEYSTORE_B64 secret and is
-      # decoded into a file the runner owns. These are the same four names a local signed build reads
-      # from its environment, so the box and the runner sign the same way.
-      - name: Decode the upload key
+          gradle-version: 8.11.1
+      - name: Install target platform
+        run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+      - name: Decode existing upload key
         env:
           RAWI_KEYSTORE_B64: ${{ secrets.RAWI_KEYSTORE_B64 }}
         run: |
           set -euo pipefail
           test -n "${RAWI_KEYSTORE_B64:-}"
           printf '%s' "$RAWI_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/rawi-upload.jks"
+          chmod 600 "$RUNNER_TEMP/rawi-upload.jks"
           echo "RAWI_KEYSTORE_PATH=$RUNNER_TEMP/rawi-upload.jks" >> "$GITHUB_ENV"
-
-      # R8 stays off (the default in this project unless -Pminify is passed): the release variant is
-      # the build the box would have made, just somewhere with more than two minutes to make it.
-      - name: Build release APK
-        run: gradle :app:assembleRelease -Parm64=true -Pvcode=36 --no-daemon --stacktrace
-
-      - name: Sign and check the APK
+      - name: Build Play AAB
         env:
-          RAWI_STORE_PASSWORD: ${{ secrets.RAWI_STORE_PASSWORD }}
-          RAWI_KEY_PASSWORD: ${{ secrets.RAWI_KEY_PASSWORD }}
-          RAWI_KEY_ALIAS: ${{ secrets.RAWI_KEY_ALIAS }}
+          VC: ${{ inputs.version_code }}
         run: |
           set -euo pipefail
-          BT="$ANDROID_HOME/build-tools/34.0.0"
-          apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
-          test -n "$apk"
-          ls -l "$apk"
-          "$BT/zipalign" -p -f 4 "$apk" reader-0.1.36-arm64.apk
-          "$BT/apksigner" sign --ks "$RAWI_KEYSTORE_PATH" --ks-pass env:RAWI_STORE_PASSWORD \
-            --key-pass env:RAWI_KEY_PASSWORD --ks-key-alias "$RAWI_KEY_ALIAS" reader-0.1.36-arm64.apk
-          "$BT/apksigner" verify --print-certs reader-0.1.36-arm64.apk | tee certs.txt
-          "$BT/aapt" dump badging reader-0.1.36-arm64.apk | grep -E '^package'
-          ls -l reader-0.1.36-arm64.apk
-          sha256sum reader-0.1.36-arm64.apk
-
+          [[ "$VC" =~ ^[1-9][0-9]*$ ]]
+          gradle :app:bundleRelease -Pvcode="$VC" --no-daemon --stacktrace
+          aab=$(find app/build/outputs/bundle/release -maxdepth 1 -name '*.aab' -print -quit)
+          test -f "$aab"
+          LC_ALL=C jarsigner -verify "$aab" | tee "$RUNNER_TEMP/signing-verification.txt"
+          grep -F 'jar verified' "$RUNNER_TEMP/signing-verification.txt"
+          sha256sum "$aab"
+      # On the public repo, no artifact is exposed; the owner builds locally with the same existing key.
       - uses: actions/upload-artifact@v4
+        if: github.event.repository.private
         with:
-          name: rawi-0.1.36-arm64-release
-          path: |
-            reader-0.1.36-arm64.apk
-            certs.txt
+          name: readvoxa-private-play-bundle
+          path: app/build/outputs/bundle/release/*.aab
+          retention-days: 3
           if-no-files-found: error
-          retention-days: 7
