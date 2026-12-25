@@ -306,4 +306,15 @@
     <string name="lib_all_books">كل الكتب</string>
     <string name="lib_search_empty">مفيش كتب مطابقة للبحث.</string>
     <string name="voice_not_installed_label">صوت الراوي مش متاح</string>
+    <string name="pack_title">صوت الراوي المحلي (تجريبي)</string>
+    <string name="pack_description">العربي العام والفصحى والإنجليزي. تحميل مرة واحدة 129 ميجا على الواي فاي. لسه بنختبر جودة الصوت على أندرويد ومش بنوعد بلكنة مصرية أو أداء تمثيلي.</string>
+    <string name="pack_privacy">الصوت بيتولد على جهازك مش سيرفر، وهو صوت مولد آليا.</string>
+    <string name="pack_ready">اتأكدنا من سلامة الملفات. جاهز لتجربة الاستماع الخاصة.</string>
+    <string name="pack_progress">التحميل والتحقق: %1$d%%</string>
+    <string name="pack_failed">التحميل أو التحقق ما كملش. اتأكد من الواي فاي والمساحة وجرب تاني.</string>
+    <string name="pack_license">شوف ترخيص الموديل وقيود الاستخدام</string>
+    <string name="pack_accept">أنا موافق على الترخيص وقيود الاستخدام.</string>
+    <string name="pack_use">جرب صوت الراوي</string>
+    <string name="pack_download">حمل 129 ميجا</string>
+    <string name="pack_open">صوت الراوي المحلي</string>
 </resources>

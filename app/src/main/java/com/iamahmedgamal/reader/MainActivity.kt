@@ -399,9 +399,17 @@ class MainActivity : ComponentActivity() {
                     onDismiss = { dialog = null },
                     diacritizer = dstate,
                     onDiacritizer = { dl.start(); dstate = dl.status() },
+                    onNarratorPack = { dialog = "narrator" },
                     onPlayStore = { if (!com.iamahmedgamal.reader.data.PlayStore.open(this@MainActivity)) errorMsg = getString(R.string.play_store_unavailable) },
                 )
             }
+            "narrator" -> com.iamahmedgamal.reader.ui.NarratorPackDialog(
+                onDismiss = { dialog = null },
+                onReady = {
+                    store.phoneVoiceChosen = false
+                    if (Reader.state.value.docId != null) Reader.send(this@MainActivity, Reader.ACTION_MODEL_REFRESH)
+                }
+            )
             "lang" -> LangDialog(
                 current = com.iamahmedgamal.reader.ui.LocaleChoice.stored(this@MainActivity),
                 dismiss = { dialog = null }
@@ -689,7 +697,8 @@ class MainActivity : ComponentActivity() {
         var voiceNotice by remember { mutableStateOf(false) }
         // The bundled voice is the voice. When it is in the APK there is nothing to choose, so the list of the
         // phone voices is not offered at all: a menu of voices beside a bundled one is a menu with no meaning.
-        val bundledVoice = remember { com.iamahmedgamal.reader.player.VoiceCatalog.installed(this@MainActivity) }
+        var bundledVoice by remember { mutableStateOf(com.iamahmedgamal.reader.player.VoiceCatalog.installed(this@MainActivity)) }
+        var pack by remember { mutableStateOf(false) }
         // The reading size and leading belong to the reader, not to the phone's system text size: he sets
         // them while reading, and they are the same on the next book. Percentages, stored, applied by both
         // reading surfaces - the sentence column and the paginated page.
@@ -707,7 +716,7 @@ class MainActivity : ComponentActivity() {
                 onBack = { screen = "library"; docs = store.list() },
                 onChapters = { chapters = true },
                 onSearch = { search = true },
-                onVoice = if (bundledVoice) null else ({ voice = true }))
+                onVoice = { pack = true })
         }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 // where he is in the book belongs at the top, not next to the controls: it is the one
@@ -766,6 +775,7 @@ class MainActivity : ComponentActivity() {
                 if (!bundledVoice && !st.voiceLoading && !store.phoneVoiceChosen) {
                     Spacer(Modifier.height(12.dp))
                     Text(stringResource(R.string.voice_unavailable), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                    Button({ pack = true }) { Text(stringResource(R.string.pack_open)) }
                     TextButton({ voice = true }) { Text(stringResource(R.string.voice_model_action)) }
                 }
                 if (st.voiceMissing) {
@@ -876,7 +886,7 @@ class MainActivity : ComponentActivity() {
                 // the voice that is reading, named: the neural voice when it is on, otherwise whatever the
                 // phone is set to. A voice that needs a connection says so on the same line.
                 val playingVoice = if (store.phoneVoiceChosen) st.voiceName ?: stringResource(R.string.voice_phone_reading)
-                    else stringResource(if (bundledVoice) R.string.voice_experimental else R.string.voice_not_installed_label)
+                    else stringResource(if (com.iamahmedgamal.reader.player.SupertonicEngine.installed(this@MainActivity)) R.string.pack_title else if (bundledVoice) R.string.voice_experimental else R.string.voice_not_installed_label)
                 // Tashkeel is a property of the book, not of the app: a vocalised book keeps its marks and
                 // prose does not. Shown only for a book that kept the text it arrived with, because only
                 // that book can be re-derived.
@@ -928,7 +938,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                VoiceLine(playingVoice) { voice = true }
+                VoiceLine(playingVoice) { pack = true }
                 // The bundled voice could not speak: one plain sentence saying what happened. No choice is
                 // offered and there is nothing to dismiss; the phone's voices are not a menu.
                 // The voice has three states and each one says what is true: the good voice reading (nothing
@@ -1011,6 +1021,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             } })
+        if (pack) com.iamahmedgamal.reader.ui.NarratorPackDialog(
+            onDismiss = { pack = false },
+            onReady = {
+                store.phoneVoiceChosen = false
+                bundledVoice = true
+                Reader.send(this@MainActivity, Reader.ACTION_MODEL_REFRESH)
+            }
+        )
         if (spacing) AlertDialog(onDismissRequest = { spacing = false },
             confirmButton = { TextButton({ spacing = false }) { Text(stringResource(R.string.ok)) } },
             title = { Text(stringResource(R.string.text_spacing)) },

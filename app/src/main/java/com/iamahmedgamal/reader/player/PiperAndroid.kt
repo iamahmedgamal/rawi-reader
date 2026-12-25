@@ -94,10 +94,10 @@ object VoiceCatalog {
      * voice is worse than a screen that says there is no voice: it makes the app sound wrong and gives
      * nobody anything to act on.
      */
-    fun installed(context: Context): Boolean = TinyVoca.installed(context)
+    fun installed(context: Context): Boolean = SupertonicEngine.installed(context) || TinyVoca.installed(context)
 
     /** The voice that reads, or null when this build carries none. One place decides. */
-    fun engine(context: Context): LocalRenderEngine? = TinyVoca.engine(context)
+    fun engine(context: Context): LocalRenderEngine? = SupertonicEngine.open(context) ?: TinyVoca.engine(context)
 }
 
 /**

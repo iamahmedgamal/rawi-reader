@@ -211,3 +211,36 @@ gradle.taskGraph.whenReady {
     val releaseArtifact = allTasks.any { it.name in setOf("assembleRelease", "bundleRelease", "packageRelease", "packageReleaseBundle") }
     if (releaseArtifact) throw GradleException("Rawi release blocked: the natural narrator requires verified model rights and Android listening/device acceptance. Debug tests remain available.")
 }
+
+// The pinned static Sherpa Android AAR is a reproducible build input, not downloaded on app launch.
+val sherpaAar = layout.buildDirectory.file("generated/rawi-voice-runtime/sherpa-onnx-2.0.4.aar")
+val prepareSherpa by tasks.registering {
+    outputs.file(sherpaAar)
+    val expected = "0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087"
+    inputs.property("runtimeSha256", expected)
+    doLast {
+        val output = sherpaAar.get().asFile
+        fun digest(file: File): String = MessageDigest.getInstance("SHA-256").let { md ->
+            file.inputStream().buffered().use { input ->
+                val buf = ByteArray(65536)
+                while (true) { val n = input.read(buf); if (n < 0) break; md.update(buf, 0, n) }
+            }
+            md.digest().joinToString("") { "%02x".format(it) }
+        }
+        if (!output.isFile || output.length() != 42076452L || digest(output) != expected) {
+            output.parentFile.mkdirs()
+            val part = File.createTempFile("sherpa", ".part", output.parentFile)
+            try {
+                val con = URI("https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-static-link-onnxruntime-2.0.4.aar").toURL().openConnection()
+                con.connectTimeout = 20000; con.readTimeout = 60000
+                con.getInputStream().use { input -> part.outputStream().use { output -> input.copyTo(output) } }
+                check(part.length() == 42076452L && digest(part) == expected && part.renameTo(output)) { "Sherpa runtime integrity mismatch" }
+            } finally { part.delete() }
+        }
+    }
+}
+dependencies {
+    implementation(files(sherpaAar).builtBy(prepareSherpa))
+    implementation("org.apache.commons:commons-compress:1.27.1")
+}
+tasks.named("preBuild").configure { dependsOn(prepareSherpa) }

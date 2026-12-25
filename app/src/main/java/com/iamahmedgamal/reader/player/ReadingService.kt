@@ -165,7 +165,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     /** The bundled voice, when one is installed. Null means it falls through to whatever else may speak. */
     private var speechEngine: LocalRenderEngine? = null
     private var engineInitDone = false
-    private var destroyed = false
+    @Volatile private var destroyed = false
     /** Renders run here: a sentence takes a second or two, and the reading path must not wait for it. */
     private val renderThread = java.util.concurrent.Executors.newSingleThreadExecutor()
     /** A sentence the bundled voice could not say, so the next attempt falls back instead of looping. */
@@ -231,11 +231,19 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         // read with Google's engine when the phone has it: its Arabic voice is the one worth having, and
         // the system default on One UI is Samsung's
         tts = TextToSpeech(this, this, if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else null)
-        // Loading the ONNX session and copying a model cannot delay the first reader frame.
+        loadLocalEngine()
+    }
+
+    private fun loadLocalEngine() {
+        engineInitDone = false
+        val old = speechEngine
+        speechEngine = null
         renderThread.execute {
+            runCatching { old?.close() }
             val loaded = runCatching { VoiceCatalog.engine(applicationContext) }.getOrNull()
+            if (destroyed) { runCatching { loaded?.close() }; return@execute }
             main.post {
-                if (destroyed) return@post
+                if (destroyed) { runCatching { loaded?.close() }; return@post }
                 speechEngine = loaded
                 engineInitDone = true
                 if (pendingPlay) { pendingPlay = false; playNow() } else publish()
@@ -396,6 +404,14 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             Reader.ACTION_RATE -> setRate(intent.getFloatExtra("rate", 1f))
             Reader.ACTION_TIMER -> setTimer(intent.getIntExtra("min", 0))
             Reader.ACTION_RETRY_VOICE -> retryNeural()
+            Reader.ACTION_MODEL_REFRESH -> {
+                pauseNow()
+                onDeviceSkip = -1
+                store.phoneVoiceChosen = false
+                Reader.state.value = Reader.state.value.copy(voiceMissing = false, voiceWrongLocale = false, voiceFallback = false)
+                loadLocalEngine()
+                publish()
+            }
             Reader.ACTION_VOICE -> {
                 val resume = doc != null && (playing || Reader.state.value.voiceNeedsNetwork)
                 applyVoice()
@@ -1442,7 +1458,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         try { unregisterReceiver(noisy) } catch (ignored: IllegalArgumentException) { }
         playing = false; gen++; destroyed = true
         main.removeCallbacksAndMessages(null)
-        stopClip(); abandonFocus(); renderThread.shutdownNow()
+        stopClip(); abandonFocus()
+        val closing = speechEngine
+        speechEngine = null
+        runCatching { renderThread.execute { closing?.close() } }
+        renderThread.shutdown()
         tts?.shutdown(); session.release()
         if (wake?.isHeld == true) wake?.release()
         super.onDestroy()

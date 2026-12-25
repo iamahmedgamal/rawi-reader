@@ -295,4 +295,15 @@
     <string name="lib_all_books">All books</string>
     <string name="lib_search_empty">No matching books.</string>
     <string name="voice_not_installed_label">Narrator not installed</string>
+    <string name="pack_title">Local narrator • candidate</string>
+    <string name="pack_description">Arabic (general/MSA) and English. 129 MB one-time Wi-Fi download. Egyptian accent and expressive quality have not yet been verified on Android.</string>
+    <string name="pack_privacy">Speech is generated on this device, not a server. Audio is machine-generated.</string>
+    <string name="pack_ready">Model integrity verified. Ready for a private listening test.</string>
+    <string name="pack_progress">Downloading / verifying: %1$d%%</string>
+    <string name="pack_failed">Could not download or verify the model. Check Wi-Fi and free space, then retry.</string>
+    <string name="pack_license">Read model license (OpenRAIL-M)</string>
+    <string name="pack_accept">I accept the model license and its use restrictions.</string>
+    <string name="pack_use">Use candidate narrator</string>
+    <string name="pack_download">Download 129 MB</string>
+    <string name="pack_open">Local narrator pack</string>
 </resources>
