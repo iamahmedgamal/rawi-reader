@@ -1273,6 +1273,14 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             val at = runCatching { mp.currentPosition }.getOrDefault(0)
             val w = WordHighlight.indexAtMs(clipTimings, at)
             if (w != clipWord) { clipWord = w; wordIdx = w; publishState() }
+            if (playing && curSentence == sIdx) {
+                val offset = ClipResume.charAt(sentences.getOrNull(sIdx).orEmpty(), clipTimings, at)
+                if (offset != null) {
+                    lastChar = offset
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - lastProgressWrite >= 1500L) { lastProgressWrite = now; save() }
+                }
+            }
             main.postDelayed(this, 150)
         }
     }
@@ -1293,7 +1301,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         stopClip()
         if (!playing) return
         sIdx++
-        if (sIdx >= sentences.size) advanceChapter() else speakCurrent()
+        lastChar = 0; curSentence = -1
+        if (sIdx >= sentences.size) advanceChapter() else { save(); speakCurrent() }
     }
 
     /** The player failed mid-clip: fall back to the system voice for this sentence, once. */
@@ -1359,7 +1368,6 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             )
             mp.setDataSource(file.absolutePath)
             mp.prepare()
-            runCatching { mp.playbackParams = mp.playbackParams.setSpeed(rate) }
             mp.setOnCompletionListener { main.post {
                 if (clipPlayer === mp && SpeakRules.acceptsClip(generation, gen, playingSentence, sIdx, playing)) onClipDone()
             } }
@@ -1368,7 +1376,6 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                     onDeviceSkip = sentence; onClipFailed(sentence)
                 }
             }; true }
-            mp.start()
             clipPlayer = mp
             clipTimings = runCatching {
                 val tf = File(file.parentFile, file.name + ".timings.json")
@@ -1377,10 +1384,34 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             clipWord = -1
             spokenText = sentences.getOrNull(sentence).orEmpty()
             spokenFrom = 0
-            lastChar = 0
+            val seek = if (curSentence == sentence) ClipResume.seekMs(spokenText, clipTimings, lastChar) else 0
+            if (seek <= 0) lastChar = 0
             curSentence = sentence
-            startClipTicker()
-            publish()
+            fun begin() {
+                runCatching { mp.playbackParams = mp.playbackParams.setSpeed(rate) }
+                mp.start()
+                startClipTicker()
+                publish()
+            }
+            if (seek > 0) {
+                // Wait for the actual seek completion rather than risk briefly playing the first word.
+                var seekPending = true
+                fun failSeek() { onDeviceSkip = sentence; onClipFailed(sentence) }
+                mp.setOnSeekCompleteListener { player -> main.post {
+                    if (seekPending && clipPlayer === player && SpeakRules.acceptsClip(generation, gen, playingSentence, sIdx, playing)) {
+                        seekPending = false
+                        player.setOnSeekCompleteListener(null)
+                        runCatching { begin() }.onFailure { failSeek() }
+                    }
+                } }
+                mp.seekTo(seek.coerceAtMost((mp.duration - 1).coerceAtLeast(0)))
+                main.postDelayed({
+                    if (seekPending && clipPlayer === mp && SpeakRules.acceptsClip(generation, gen, playingSentence, sIdx, playing)) {
+                        seekPending = false
+                        failSeek()
+                    }
+                }, 3000)
+            } else begin()
             true
         } catch (e: Throwable) {
             runCatching { mp.release() }

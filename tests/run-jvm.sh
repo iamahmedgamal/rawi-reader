@@ -180,6 +180,9 @@ run WordHighlightCheckKt wordhighlight \
   "$SRC/player/WordHighlight.kt" "$SRC/player/WordTimings.kt" "$SRC/extract/PageAlign.kt" \
   "$SRC/extract/Json.kt" "$SRC/voice/ArabicG2P.kt" tests/WordHighlightCheck.kt
 
+run ClipResumeCheckKt clipresume \
+  "$SRC/player/ClipResume.kt" "$SRC/player/WordTimings.kt" "$SRC/extract/Json.kt" "$SRC/voice/ArabicG2P.kt" tests/ClipResumeCheck.kt
+
 run SpeakRulesCheckKt speakrules \
   "$SRC/player/SpeakRules.kt" "$SRC/player/Resume.kt" "$SRC/player/VoicePrivacy.kt" tests/SpeakRulesCheck.kt
 
