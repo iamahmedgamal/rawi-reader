@@ -302,4 +302,8 @@
     <string name="play_store">افتح راوي على جوجل بلاي</string>
     <string name="play_store_unavailable">مقدرناش نفتح جوجل بلاي.</string>
     <string name="ocr_retry">كمل تجهيز الكتاب</string>
+    <string name="lib_search">دور على كتاب</string>
+    <string name="lib_all_books">كل الكتب</string>
+    <string name="lib_search_empty">مفيش كتب مطابقة للبحث.</string>
+    <string name="voice_not_installed_label">صوت الراوي مش متاح</string>
 </resources>

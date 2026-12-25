@@ -876,7 +876,7 @@ class MainActivity : ComponentActivity() {
                 // the voice that is reading, named: the neural voice when it is on, otherwise whatever the
                 // phone is set to. A voice that needs a connection says so on the same line.
                 val playingVoice = if (store.phoneVoiceChosen) st.voiceName ?: stringResource(R.string.voice_phone_reading)
-                    else stringResource(if (android.os.Build.VERSION.SDK_INT >= 24 && com.iamahmedgamal.reader.BuildConfig.DEBUG) R.string.voice_experimental else R.string.voice_local_narrator)
+                    else stringResource(if (bundledVoice) R.string.voice_experimental else R.string.voice_not_installed_label)
                 // Tashkeel is a property of the book, not of the app: a vocalised book keeps its marks and
                 // prose does not. Shown only for a book that kept the text it arrived with, because only
                 // that book can be re-derived.

@@ -291,4 +291,8 @@
     <string name="play_store">View Rawi in Google Play</string>
     <string name="play_store_unavailable">Could not open Google Play.</string>
     <string name="ocr_retry">Resume preparing the book</string>
+    <string name="lib_search">Find a book</string>
+    <string name="lib_all_books">All books</string>
+    <string name="lib_search_empty">No matching books.</string>
+    <string name="voice_not_installed_label">Narrator not installed</string>
 </resources>

@@ -86,25 +86,9 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
-    // The voice that ships is the tiny-voca model, and it lives in the repository, so a release build has it.
-// The check stays anyway: a build that would ship without a voice must fail here rather than reach a
-// phone with nothing to read with. The piper voice this check used to require is gone: 63 MB of a voice
-// that was rejected on the ear, kept only as a fallback, and a fallback that reads in a rejected voice is
-// worse than a build that says it has none.
-val voiceDir = layout.projectDirectory.dir("src/main/assets/voice/tinyvoca")
-gradle.taskGraph.whenReady {
-    val ships = allTasks.any { it.name.contains("Release") || it.name.contains("Bundle") }
-    if (ships) {
-        val missing = listOf("model.onnx", "model.json").filter { !File(voiceDir.asFile, it).isFile }
-        if (missing.isNotEmpty()) {
-            throw GradleException(
-                "The bundled voice is missing (" + missing.joinToString(", ") + ") in " + voiceDir.asFile +
-                    ". A release build cannot ship a reader with no voice."
-            )
-        }
-    }
-}
-
+    // The previously bundled TinyVoca model is NOT cleared by its author for client use.
+    // The debug artifact and release resources must not silently distribute those weights.
+    sourceSets.getByName("main").assets.setSrcDirs(emptyList<String>())
 // The voice model must be read as a file descriptor (onnxruntime wants a path), and an aapt2-compressed
     // asset has none. Stored rather than deflated: it barely compresses anyway, and it keeps assets.openFd()
     // working, which is what OrtRunner copies from.
@@ -202,3 +186,28 @@ val prepareEnglishOcr by tasks.registering {
 }
 android.sourceSets.getByName("main").assets.srcDir(englishOcrAssets)
 tasks.named("preBuild").configure { dependsOn(prepareEnglishOcr) }
+
+// Stage only shareable assets. Keeping the previous research source in git preserves the existing
+// collaboration history; no APK includes it unless a developer explicitly opts into private lab work.
+val safeAssets = layout.buildDirectory.dir("generated/rawi-safe-assets")
+val prepareSafeAssets by tasks.registering(Sync::class) {
+    into(safeAssets)
+    from("src/main/assets") { exclude("voice/**") }
+}
+android.sourceSets.getByName("main").assets.srcDir(safeAssets)
+tasks.named("preBuild").configure { dependsOn(prepareSafeAssets) }
+if (project.hasProperty("experimentalTinyVoca")) {
+    val labAssets = layout.buildDirectory.dir("generated/rawi-lab-assets")
+    val prepareLabAssets by tasks.registering(Sync::class) {
+        into(labAssets)
+        from("src/main/assets") { include("voice/**") }
+    }
+    android.sourceSets.getByName("debug").assets.srcDir(labAssets)
+    tasks.named("preDebugBuild").configure { dependsOn(prepareLabAssets) }
+}
+// Do not create a public artifact before a commercially cleared narrator and device acceptance are
+// established. Compiling release Kotlin remains available for engineering validation.
+gradle.taskGraph.whenReady {
+    val releaseArtifact = allTasks.any { it.name in setOf("assembleRelease", "bundleRelease", "packageRelease", "packageReleaseBundle") }
+    if (releaseArtifact) throw GradleException("Rawi release blocked: the natural narrator requires verified model rights and Android listening/device acceptance. Debug tests remain available.")
+}

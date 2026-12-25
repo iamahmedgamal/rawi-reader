@@ -26,12 +26,12 @@ object Palette {
         Color(0xFF8C4A2F) to Color(0xFF5A2E1D),
         Color(0xFF3F5A4C) to Color(0xFF22332B),
         Color(0xFF7A6A3C) to Color(0xFF4A3F22),
-        Color(0xFF4A3B5A) to Color(0xFF2B2236),
+        Color(0xFF57513C) to Color(0xFF363222),
         Color(0xFF8A3B3B) to Color(0xFF4E2020),
-        Color(0xFF2F4A5A) to Color(0xFF1C2C36),
+        Color(0xFF344C50) to Color(0xFF203235),
     )
 
-    private val terracotta = Color(0xFFB4532A)
+    private val terracotta = Color(0xFF9B4325)
     private val terracottaTint = Color(0xFFE8A07A)
 
     fun light(): ColorScheme = lightColorScheme(

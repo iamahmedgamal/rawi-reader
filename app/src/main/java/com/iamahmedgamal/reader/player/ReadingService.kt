@@ -552,7 +552,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun pauseNow() {
-        playing = false; resumeAfterFocus = false
+        playing = false; resumeAfterFocus = false; pendingPlay = false
         store.wasPlaying = false
         interrupt()
         main.removeCallbacks(ocrPoll)
@@ -632,7 +632,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     /** The engine says which character of the sentence it is speaking; map it to a page word. */
     private fun onRange(id: String, start: Int) {
         val g = id.substringBefore(':').toIntOrNull() ?: return
-        if (g != gen) return
+        if (g != gen || !playing || id.substringAfter(':', "").toIntOrNull() != sIdx) return
         // the engine reports characters of what it was handed, which may be the tail of the sentence
         val at = spokenFrom + start
         lastChar = at

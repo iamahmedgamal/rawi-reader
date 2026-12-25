@@ -19,7 +19,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,11 +97,12 @@ fun LibraryScreen(
     }
     if (rows.isEmpty()) { sheet(); FirstBook(busy, { addOpen = true }); return }
     val last = rows.firstOrNull()
-    val rest = rows.drop(1)
+    var query by rememberSaveable { mutableStateOf("") }
+    val filtered = rows.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
     // The shelf is covers, not a list of titles: a book he recognises by its face is faster to find than
     // a line of text, and the state under it says where he got to in the same glance.
     LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
+        columns = GridCells.Adaptive(minSize = 140.dp),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -106,17 +114,22 @@ fun LibraryScreen(
                 Text(stringResource(R.string.importing), Modifier.padding(vertical = 8.dp), fontSize = 15.sp)
             }
         }
-        // the filled add button under the bar, from the approved concept: a person who has just installed
-        // the app does not know where the button is, and a text button at the shelf's bottom can sit below
-        // the fold. "I cannot find how to add a book" is the worst first minute an app can give.
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Button({ addOpen = true },
-                Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 48.dp)) {
-                Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.lib_add), maxLines = 1)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.lib_your_books), style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Button({ addOpen = true }, Modifier.heightIn(min = 48.dp), enabled = !busy) {
+                        Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.lib_add), maxLines = 1)
+                    }
+                }
+                OutlinedTextField(query, { query = it }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(), leadingIcon = { Icon(Icons.Default.Search, null) },
+                    label = { Text(stringResource(R.string.lib_search)) })
             }
         }
-        last?.let { r -> item(span = { GridItemSpan(maxLineSpan) }) {
+        last?.takeIf { query.isBlank() }?.let { r -> item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 // «بتقرأ دلوقتي» is a claim: a book he has opened and not finished earns it; a new or
                 // finished book keeps the plainer heading
@@ -127,14 +140,19 @@ fun LibraryScreen(
             }
         } }
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(stringResource(R.string.lib_your_books), Modifier.padding(top = 8.dp, bottom = 2.dp),
+            Text(stringResource(R.string.lib_all_books), Modifier.padding(top = 8.dp, bottom = 2.dp),
                 fontSize = 16.sp, style = MaterialTheme.typography.titleMedium)
         }
-        items(rest, key = { it.id }) { r ->
+        if (filtered.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+            Text(stringResource(R.string.lib_search_empty), Modifier.padding(vertical = 24.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(filtered, key = { it.id }) { r ->
             BookCell(r, onOpen = { onOpen(r) }, onDelete = { onDelete(r) },
                 onDropScan = { onDropScan(r) }, showDrop = scanBytesOf(r.id) > 80L * 1024 * 1024)
         }
     }
+    sheet()
 }
 
 /** One book on the shelf: its cover, its title, and where he got to, with the actions behind the ⋮. */
@@ -143,7 +161,7 @@ private fun BookCell(r: LibRow, onOpen: () -> Unit, onDelete: () -> Unit, onDrop
     Column {
         Cover(r, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clickable(onClick = onOpen))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(r.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 12.5.sp)
+            Text(r.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             RowMenu(onDelete = onDelete, onDropScan = if (showDrop) onDropScan else null)
         }
         // One status per book, and it stays inside its own card. Two things went wrong without this: a long
@@ -196,10 +214,14 @@ private fun Cover(r: LibRow, modifier: Modifier) {
     val pair = shades[(r.id.hashCode() and 0x7fffffff) % shades.size]
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
     // decoded once per path, with the tone that decides whether the page has ink on it worth showing alone
-    val page = remember(r.coverPath) {
-        r.coverPath?.let { path ->
+    val page by produceState<Pair<androidx.compose.ui.graphics.ImageBitmap, com.iamahmedgamal.reader.data.Covers.Style>?>(null, r.coverPath) {
+        value = withContext(Dispatchers.IO) { r.coverPath?.let { path ->
             runCatching {
-                val bmp = android.graphics.BitmapFactory.decodeFile(path)
+                val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeFile(path, options)
+                var sample = 1
+                while (maxOf(options.outWidth, options.outHeight) / sample > 900) sample *= 2
+                val bmp = android.graphics.BitmapFactory.decodeFile(path, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
                 if (bmp == null) null else {
                     val w = bmp.width.coerceAtLeast(1)
                     val h = bmp.height.coerceAtLeast(1)
@@ -225,18 +247,21 @@ private fun Cover(r: LibRow, modifier: Modifier) {
             }.getOrNull()
         }
     }
+    }
+    val loadedPage = page
     Box(
-        modifier.clip(shape).background(Brush.linearGradient(listOf(pair.first, pair.second))),
+        modifier.clip(shape).background(pair.first),
         contentAlignment = Alignment.Center,
     ) {
-        Text(r.title, color = Color(0xFFFFFFFF).copy(alpha = .94f), fontSize = 12.sp, maxLines = 4,
+        Box(Modifier.fillMaxHeight().width(4.dp).align(Alignment.CenterStart).background(pair.second))
+        Text(r.title, color = Color(0xFFFFFFFF).copy(alpha = .94f), fontSize = 15.sp, maxLines = 4,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(8.dp))
-        if (page != null && page.second != com.iamahmedgamal.reader.data.Covers.Style.DRAWN) {
-            Image(page.first, contentDescription = null, modifier = Modifier.matchParentSize(),
+        if (loadedPage != null && loadedPage.second != com.iamahmedgamal.reader.data.Covers.Style.DRAWN) {
+            Image(loadedPage.first, contentDescription = null, modifier = Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop)
             // a thin edge, so a page that is all paper still has a boundary against the shelf
             Box(Modifier.matchParentSize().border(1.dp, Color.Black.copy(alpha = .14f), shape))
-            if (page.second == com.iamahmedgamal.reader.data.Covers.Style.IMAGE_WITH_TITLE) {
+            if (loadedPage.second == com.iamahmedgamal.reader.data.Covers.Style.IMAGE_WITH_TITLE) {
                 // a title page is mostly paper: the drawn title stays, as a band over the bottom of the
                 // image, rather than a cell of blank margin
                 // the band is opaque enough to read over a page of text, and it sits under a short scrim so
