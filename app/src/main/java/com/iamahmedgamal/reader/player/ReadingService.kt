@@ -171,6 +171,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private val renderThread = java.util.concurrent.Executors.newSingleThreadExecutor()
     /** A sentence the bundled voice could not say, so the next attempt falls back instead of looping. */
     private var onDeviceSkip = -1
+    private var lastGeneratedPrune = 0L
     private val clientId: String by lazy {
         val p = getSharedPreferences("voice", MODE_PRIVATE)
         p.getString("cid", null) ?: java.util.UUID.randomUUID().toString().replace("-", "").also { p.edit().putString("cid", it).apply() }
@@ -1327,12 +1328,13 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (eng == null) { onDeviceSkip = sentence; speakCurrent(); return }
         val text = spokenFor(s)
         val generation = gen
-        val docId = doc?.id
+        val docId = doc?.id ?: run { pauseNow(); return }
         val chapter = chIdx
-        val out = File(File(cacheRoot(), "ondevice/" + eng.id),
+        val out = File(File(GeneratedAudioFiles.book(cacheDir, docId), eng.id),
             AudioCache.key(eng.id, settingsFor(sentence), text) + ".wav")
         val timingsFile = File(out.parentFile, out.name + ".timings.json")
         renderThread.execute {
+            if (!store.exists(docId)) return@execute
             // One render, two artefacts: the wav to play, and the word timings that move the mark. The model
             // hands over no alignments (its ONNX graph has a single audio output), so the timings are
             // estimated from the waveform: each word takes a share of the duration in proportion to its
@@ -1341,11 +1343,21 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             val cached = out.isFile && AudioFiles.usable(out.length()) && timingsFile.isFile
             val ok = cached || runCatching {
                 val pcm = eng.render(text)
-                if (pcm.isEmpty()) false
+                if (pcm.isEmpty() || !store.exists(docId)) false
                 else eng.wavOf(pcm, out).also { wrote ->
                     if (wrote) writeTimings(timingsFile, WordTimings.estimate(text, pcm, eng.sampleRate))
                 }
             }.getOrDefault(false)
+            // A delete while generation was running must not recreate the deleted book's derived audio.
+            if (!store.exists(docId)) { store.deleteGeneratedAudio(docId); return@execute }
+            if (ok) {
+                out.setLastModified(System.currentTimeMillis())
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (lastGeneratedPrune == 0L || now - lastGeneratedPrune >= 60000L) {
+                    lastGeneratedPrune = now
+                    runCatching { GeneratedAudioFiles.prune(cacheDir, out) }
+                }
+            }
             main.post {
                 if (!SpeakRules.acceptsClip(generation, gen, sentence, sIdx, playing) || doc?.id != docId || chIdx != chapter) return@post
                 if (ok && playLocalWav(out, sentence)) return@post

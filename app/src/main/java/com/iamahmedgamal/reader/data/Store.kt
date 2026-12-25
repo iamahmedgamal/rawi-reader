@@ -181,6 +181,10 @@ class Store(private val ctx: Context) {
         PageBoxes.decode(File(File(File(dir, "boxes"), id), "$page.txt").readText())
     }.getOrDefault(emptyList())
 
+    /** Cheap metadata check for generated audio workers; does not reopen the full book. */
+    fun exists(id: String): Boolean = File(dir, "$id.meta").isFile && File(dir, "$id.json").isFile
+    fun deleteGeneratedAudio(id: String) = com.iamahmedgamal.reader.player.GeneratedAudioFiles.deleteBook(ctx.cacheDir, id)
+
     fun load(id: String): Doc? = runCatching {
         val j = JSONObject(File(dir, "$id.json").readText())
         val a = j.getJSONArray("chapters")
@@ -320,7 +324,9 @@ class Store(private val ctx: Context) {
             listOf("p", "ocr", "o", "f", "sw", "lw", "lm", "cf", "tk", "mr", "rv", "mrk", "pg", "cn", "on", "fin").forEach { remove("${it}_$id") }
             if (lastDocId == id) { remove("last"); putBoolean("was_playing", false) }
         }.apply()
-        sourcePdf(id).delete()
+        val sourceDeleted = sourcePdf(id).delete()
+        runCatching { deleteGeneratedAudio(id) }
+        sourceDeleted
     }
 
     fun progress(id: String): Progress {
