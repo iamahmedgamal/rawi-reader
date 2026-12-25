@@ -51,7 +51,13 @@ object Chaptering {
         for ((i, raw) in pages.withIndex()) {
             val t = raw.trim()
             if (t.isEmpty()) continue
-            if (sb.isNotEmpty()) sb.append(if (endsSentence(sb)) "\n" else " ")
+            if (sb.isNotEmpty()) {
+                // Guard notices must be standalone lines: Text.sentences deliberately removes those
+                // lines. A space after a notice would also remove the first sentence of the next page.
+                val previousNotice = sb.toString().substringAfterLast('\n').trim().startsWith('\u0001')
+                val nextNotice = t.startsWith('\u0001')
+                sb.append(if (previousNotice || nextNotice || endsSentence(sb)) "\n" else " ")
+            }
             sb.append(t)
             if (i == pages.lastIndex) break
         }

@@ -184,6 +184,8 @@ class MainActivity : ComponentActivity() {
     /** The plain reason behind a failed import. Never the exception's own message. */
     private fun importReason(t: Throwable): Int = when (com.iamahmedgamal.reader.extract.ImportReason.of(t)) {
         com.iamahmedgamal.reader.extract.ImportReason.NETWORK -> R.string.import_reason_network
+        com.iamahmedgamal.reader.extract.ImportReason.LINK_REFUSED -> R.string.import_reason_link_refused
+        com.iamahmedgamal.reader.extract.ImportReason.SERVER_ERROR -> R.string.import_reason_server_error
         com.iamahmedgamal.reader.extract.ImportReason.UNSUPPORTED -> R.string.import_reason_unsupported
         com.iamahmedgamal.reader.extract.ImportReason.NOT_ARTICLE -> R.string.import_reason_not_article
         com.iamahmedgamal.reader.extract.ImportReason.UNREADABLE -> R.string.import_reason_unreadable
@@ -202,6 +204,7 @@ class MainActivity : ComponentActivity() {
         title: String? = null,
         password: String? = null,
     ) {
+        if (busy) return // one import at a time; repeated taps cannot launch competing jobs
         busy = true
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {

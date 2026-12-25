@@ -45,6 +45,14 @@ fun main(args: Array<String>) {
     ck("that chapter starts on page 1", late[0].pageStart == 1)
     ck("the heading chapter starts on page 2", late[1].pageStart == 2)
 
+    // A guard notice is shown on its own line, never spoken and never allowed to swallow a later page.
+    val brokenPage = "\u0001n2"
+    val approximatePage = "\u0001a3\nThe third page is still readable."
+    val guarded = Chaptering.of(listOf("A sentence before the missing page", brokenPage, approximatePage, "The fourth page is readable."), 8, ::rangeTitle).single()
+    ck("guard notices stay standalone in a chapter", guarded.text.lines().containsAll(listOf(brokenPage, "\u0001a3")))
+    val spokenGuarded = com.iamahmedgamal.reader.extract.Text.sentences(guarded.text)
+    ck("later pages remain speakable after guard notices", spokenGuarded.any { it.contains("third page") } && spokenGuarded.any { it.contains("fourth page") })
+
     // heading detection must not fire on ordinary sentences
     ck("a long sentence is not a heading", !Chaptering.isHeading("الفصل الذي تحدثنا عنه في الكتاب السابق كان طويلا جدا ومملا ولم ينته بعد إلى الآن"))
     ck("a sentence ending in a full stop is not a heading", !Chaptering.isHeading("الفصل الأول."))

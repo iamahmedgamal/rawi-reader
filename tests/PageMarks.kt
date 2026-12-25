@@ -75,6 +75,17 @@ fun main() {
         "line=${lost.pages[1].trim()}")
     check("it keeps no text of its own", !lost.pages[1].contains(normal.trim().take(30)))
 
+    // A Latin text layer is real reading material, not a failed Arabic OCR score.
+    val english = "This short book is written in English and every page should remain readable."
+    val trusted = PageText.guardPages(listOf(PageText.Page(english, trustedTextLayer = true)), dict)
+    check("an English PDF text layer survives unchanged", trusted.pages == listOf(english) && trusted.unreadable == 0)
+    val uncertain = PageText.guardPages(listOf(PageText.Page(english)), dict)
+    check("unverified Latin OCR is still subject to the original guard", uncertain.unreadable == 1)
+    val lostLatin = PageText.guardPages(listOf(PageText.Page(english, alphabetLost = true, trustedTextLayer = true)), dict)
+    check("a font that lost its alphabet is not rescued by the text-layer flag", lostLatin.unreadable == 1)
+    val mixed = "Chapter 1. Welcome to the book. مرحبا"
+    check("Latin-heavy bilingual text layer survives", PageText.guardPages(listOf(PageText.Page(mixed, trustedTextLayer = true)), dict).pages.single() == mixed)
+
     // a chapter keeps the mark where the page was, so the reader paints it in place
     val chapters = Text.chapterize(book, "كتاب")
     check("chaptering keeps the marks", chapters.any { c -> c.text.lines().any { PageText.isMark(it.trim()) } })

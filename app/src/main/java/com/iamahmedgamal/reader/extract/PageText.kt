@@ -91,7 +91,25 @@ object PageText {
         }
 
     /** One page as the extractor hands it over: its joined text, and whether its font lost the alphabet. */
-    data class Page(val text: String, val alphabetLost: Boolean = false)
+    data class Page(
+        val text: String,
+        val alphabetLost: Boolean = false,
+        /** The PDF text layer supplied this page; Arabic OCR dictionary scores do not measure English. */
+        val trustedTextLayer: Boolean = false,
+    )
+
+    private fun quality(page: Page, dict: Set<String>): Quality {
+        if (page.alphabetLost || page.text.none { it.isLetter() }) return Quality.NOT_TEXT
+        // A text-layer PDF containing English or Latin-heavy bilingual prose is not an Arabic OCR
+        // sample. The Arabic dictionary would give every such page a zero and delete its words.
+        // Only bypass the Arabic score for an actual text layer, never for raw OCR guesses.
+        if (page.trustedTextLayer) {
+            val latin = page.text.count { it.isLetter() && Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN }
+            val letters = page.text.count { it.isLetter() }
+            if (latin * 2 >= letters) return Quality.NORMAL
+        }
+        return quality(readableScore(page.text, dict))
+    }
 
     /**
      * A run of pages after the guard: each page's guarded text, the same pages joined for the chapterer,
@@ -110,8 +128,7 @@ object PageText {
         var approximate = 0
         val out = pages.mapIndexed { i, p ->
             val n = firstPage + i
-            if (p.alphabetLost) { unreadable++; markLine(n, Quality.NOT_TEXT) }
-            else when (val q = quality(readableScore(p.text, dict))) {
+            when (val q = quality(p, dict)) {
                 Quality.NORMAL -> p.text
                 Quality.APPROXIMATE -> { approximate++; markLine(n, q) + "\n" + p.text }
                 Quality.NOT_TEXT -> { unreadable++; markLine(n, q) }

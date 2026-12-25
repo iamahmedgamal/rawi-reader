@@ -34,6 +34,7 @@ class Importer(private val ctx: Context, private val store: Store) {
     }
 
     fun fromUrl(url: String): Doc {
+        if (!ImportKinds.classifyLink(url)) throw ImportException("unsupported file type (link)")
         val kind = ImportKinds.linkKind(url)
         if (kind != ImportKind.UNSUPPORTED) return fromFileLink(url, kind)
         val html = download(url)
@@ -54,19 +55,18 @@ class Importer(private val ctx: Context, private val store: Store) {
     fun fromUri(uri: Uri, mimeHint: String?, nameHint: String? = null, password: String? = null): Doc {
         val name = nameHint ?: displayName(uri)
         val mime = mimeHint ?: ctx.contentResolver.getType(uri) ?: ""
-        val lower = name.lowercase()
         val title = name.substringBeforeLast('.').ifBlank { "Document" }
-        return when {
-            mime.contains("pdf") || lower.endsWith(".pdf") -> fromPdf(uri, title, password)
-            mime.contains("epub") || lower.endsWith(".epub") -> fromEpub(uri, title)
-            mime.contains("wordprocessingml") || lower.endsWith(".docx") -> fromDocx(uri, title)
-            mime.startsWith("text/") || lower.endsWith(".txt") || lower.endsWith(".md") ->
-                fromText(TextDecoding.decode(open(uri).use { it.readBytes() }), title)
-            // The old Word format is not a corrupt .docx and not an unknown file: it is a format he can convert
-            // in one step, so it gets its own sentence instead of the generic "unsupported".
-            mime.contains("msword") || lower.endsWith(".doc") ->
-                throw ImportException("the old .doc format is not supported")
-            else -> throw ImportException("unsupported file type ($mime)")
+        return when (ImportKinds.classify(name, mime)) {
+            ImportKind.PDF -> fromPdf(uri, title, password)
+            ImportKind.EPUB -> fromEpub(uri, title)
+            ImportKind.DOCX -> fromDocx(uri, title)
+            ImportKind.TEXT -> fromText(TextDecoding.decode(open(uri).use { it.readBytes() }), title)
+            ImportKind.UNSUPPORTED -> {
+                // Keep routing and its existing pure regression suite on the same code path.
+                if (mime.contains("msword") || name.endsWith(".doc", ignoreCase = true))
+                    throw ImportException("the old .doc format is not supported")
+                throw ImportException("unsupported file type ($mime)")
+            }
         }
     }
 
@@ -147,7 +147,7 @@ class Importer(private val ctx: Context, private val store: Store) {
                 // worse than silence, but silence is not the same as absence, so it keeps its line
                 val lost = ArabicFix.looksUnreadable(page)
                 if (page.isNotBlank() && !lost) readable++
-                PageText.Page(page, alphabetLost = lost)
+                PageText.Page(page, alphabetLost = lost, trustedTextLayer = true)
             }
             if (readable == 0) throw ImportException("this PDF has no readable text")
             // one run of pages through the shared guard: the text with its marks, and the count the reader is told
@@ -216,16 +216,24 @@ class Importer(private val ctx: Context, private val store: Store) {
             setRequestProperty("User-Agent", "Mozilla/5.0 (Android) Reader/0.1")
             setRequestProperty("Accept-Language", "ar,en;q=0.8")
         }
-        if (c.responseCode !in 200..299) throw ImportException("server answered ${c.responseCode}")
-        return c
+        try {
+            val code = c.responseCode
+            if (code !in 200..299) throw ImportException("server answered $code")
+            return c
+        } catch (e: Exception) {
+            c.disconnect()
+            throw e
+        }
     }
 
     private fun download(url: String): String {
         val c = connect(url)
-        val bytes = c.inputStream.use { it.readBytes() }
-        val cs = Regex("charset=([\\w-]+)", RegexOption.IGNORE_CASE).find(c.contentType.orEmpty())?.groupValues?.get(1)
-            ?.let { runCatching { java.nio.charset.Charset.forName(it) }.getOrNull() }
-        return if (cs != null) String(bytes, cs) else TextDecoding.decode(bytes)
+        try {
+            val bytes = c.inputStream.use { it.readBytes() }
+            val cs = Regex("charset=([\\w-]+)", RegexOption.IGNORE_CASE).find(c.contentType.orEmpty())?.groupValues?.get(1)
+                ?.let { runCatching { java.nio.charset.Charset.forName(it) }.getOrNull() }
+            return if (cs != null) String(bytes, cs) else TextDecoding.decode(bytes)
+        } finally { c.disconnect() }
     }
 
     /** A link straight to a PDF, EPUB or Word file: fetch it and import it like a picked file. */
@@ -234,8 +242,11 @@ class Importer(private val ctx: Context, private val store: Store) {
         val name = java.net.URLDecoder.decode(url.substringBefore('#').substringBefore('?').substringAfterLast('/'), "UTF-8")
         val tmp = java.io.File(ctx.cacheDir, "link-${System.nanoTime()}.$ext")
         try {
-            connect(url).inputStream.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
-            return fromUri(Uri.fromFile(tmp), null, name.ifBlank { "link.$ext" })
+            val c = connect(url)
+            try { c.inputStream.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } } }
+            finally { c.disconnect() }
+            // A misleading response file name must not override the already resolved link kind.
+            return fromUri(Uri.fromFile(tmp), null, name.takeIf { it.endsWith(".$ext", ignoreCase = true) } ?: "link.$ext")
         } finally { tmp.delete() } // every importer keeps its own copy
     }
 }
