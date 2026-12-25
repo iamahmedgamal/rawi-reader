@@ -726,6 +726,7 @@ class MainActivity : ComponentActivity() {
         var textPct by remember { mutableStateOf(com.iamahmedgamal.reader.ui.TextSizePrefs.size(this@MainActivity)) }
         var leadPct by remember { mutableStateOf(com.iamahmedgamal.reader.ui.TextSizePrefs.lead(this@MainActivity)) }
         var spacing by remember { mutableStateOf(false) }
+        var accessibleText by remember { mutableStateOf(false) }
         var search by remember { mutableStateOf(false) }
         LaunchedEffect(pendingVoice) {
             if (pendingVoice) { pendingVoice = false; voice = true; voiceNotice = true }
@@ -815,11 +816,37 @@ class MainActivity : ComponentActivity() {
                 // word being read; a book with no page image (EPUB, Word, a PDF with real text) is laid
                 // out as pages of our own, with the same marker. The floating sentence is gone: what is
                 // on screen is the page, because that is what he asked to look at.
-                val chapterText = remember(st.docId, st.chapterIdx) {
-                    st.docId?.let { id -> store.load(id)?.chapters?.getOrNull(st.chapterIdx)?.text.orEmpty() }.orEmpty()
+                val textId = st.docId
+                val textChapter = st.chapterIdx
+                // Key the state itself, not only the producer, so old book/page text is never
+                // displayed under a new cursor while the private file is being loaded.
+                val chapterText = key(textId, textChapter, st.sentCount) {
+                    val loaded by produceState("") {
+                        value = withContext(Dispatchers.IO) {
+                            textId?.let { id -> store.load(id)?.chapters?.getOrNull(textChapter)?.text.orEmpty() }.orEmpty()
+                        }
+                    }
+                    loaded
                 }
                 val hasScan = remember(st.docId, st.page) { st.docId?.let { store.sourcePdf(it).isFile } == true }
-                if (hasScan && st.page > 0) {
+                if (accessibleText) {
+                    val sourcePage = st.page
+                    val extracted = key(textId, sourcePage, st.sentCount, hasScan) {
+                        val loaded by produceState<String?>(null) {
+                            // Do not run a full document or source-page read on the main thread.
+                            value = if (!hasScan || sourcePage <= 0) null else withContext(Dispatchers.IO) {
+                                textId?.let { store.readPageText(it, sourcePage) }
+                            }
+                        }
+                        loaded
+                    }
+                    AccessibleReadingText(
+                        text = if (hasScan) extracted else chapterText,
+                        sourcePage = if (hasScan && sourcePage > 0) sourcePage else null,
+                        scale = com.iamahmedgamal.reader.ui.TextSize.scale(textPct),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    )
+                } else if (hasScan && st.page > 0) {
                     val shown = remember(st.docId, st.page, st.word, st.sentence) {
                         val id = st.docId
                         if (id == null) st.page to emptyList<com.iamahmedgamal.reader.extract.PageAlign.Word>()
@@ -833,6 +860,7 @@ class MainActivity : ComponentActivity() {
                             com.iamahmedgamal.reader.player.WordHighlight.locate(st.sentence, w, st.page) { p -> store.boxes(id, p) }
                         }
                     }
+                    val pageLabel = stringResource(R.string.reader_pdf_page, shown.first)
                     // the page keeps its aspect, so the slot is centred around it rather than the
                     // page being stretched to the slot
                     Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
@@ -840,6 +868,7 @@ class MainActivity : ComponentActivity() {
                             factory = { c -> PageView(c) },
                             modifier = Modifier.fillMaxSize(),
                             update = { v ->
+                                v.contentDescription = pageLabel
                                 v.open(st.docId?.let { store.sourcePdf(it) })
                                 v.showPage(shown.first)
                                 v.setHighlight(shown.second.map { android.graphics.Rect(it.left, it.top, it.right, it.bottom) })
@@ -856,7 +885,10 @@ class MainActivity : ComponentActivity() {
                             leading = com.iamahmedgamal.reader.ui.TextSize.leading(leadPct),
                             modifier = Modifier.weight(1f).fillMaxWidth())
                     } else {
-                        TextPageSurface(chapterText, st.sentence, st.word,
+                        val alignedWord = if (com.iamahmedgamal.reader.player.WordHighlight.alignsWithPage(st.spoken, st.sentence))
+                            st.word else -1
+                        TextPageSurface(chapterText, st.sentence, alignedWord,
+                            sentenceIndex = st.sentIdx,
                             scale = com.iamahmedgamal.reader.ui.TextSize.scale(textPct),
                             leading = com.iamahmedgamal.reader.ui.TextSize.leading(leadPct),
                             modifier = Modifier.weight(1f).fillMaxWidth())
@@ -1043,8 +1075,15 @@ class MainActivity : ComponentActivity() {
             } })
         if (spacing) AlertDialog(onDismissRequest = { spacing = false },
             confirmButton = { TextButton({ spacing = false }) { Text(stringResource(R.string.ok)) } },
-            title = { Text(stringResource(R.string.text_spacing)) },
+            title = { Text(stringResource(R.string.reader_display)) },
             text = { Column {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { accessibleText = !accessibleText },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.reader_accessible_text), Modifier.weight(1f))
+                    Switch(checked = accessibleText, onCheckedChange = null)
+                }
+                Text(stringResource(R.string.reader_accessible_hint), style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.text_spacing_hint), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {

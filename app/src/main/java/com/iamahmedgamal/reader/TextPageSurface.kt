@@ -4,6 +4,8 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.text.TextPaint
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.iamahmedgamal.reader.extract.PageText
 import com.iamahmedgamal.reader.pager.PageLayout
+import com.iamahmedgamal.reader.pager.GeneratedPageCursor
 
 /**
  * The reading surface for a book with no page image: paginates the chapter, shows the page the voice
@@ -38,16 +41,21 @@ fun TextPageSurface(
     scale: Float = 1f,
     /** The reader's leading on top of that size, 1f = the designed line. */
     leading: Float = 1f,
+    /** Reader service cursor, not a first matching occurrence in a book. */
+    sentenceIndex: Int? = null,
 ) {
     // The guard's lines become the sentence a reader sees: the page keeps its place, the voice skips it.
     val approxLine = stringResource(R.string.page_text_approximate)
     val missingLine = stringResource(R.string.page_text_missing)
-    val shown = remember(text, approxLine, missingLine) {
-        PageText.withMarkNotices(text) { q, page ->
-            if (q == PageText.Quality.APPROXIMATE) approxLine
-            else java.lang.String.format(java.util.Locale.getDefault(), missingLine, page)
+    val presentation = remember(text, approxLine, missingLine) {
+        GeneratedPageCursor.present(text) { line ->
+            val t = line.trim()
+            if (!PageText.isMark(t)) null
+            else if (PageText.markKind(t) == PageText.Quality.APPROXIMATE) approxLine
+            else java.lang.String.format(java.util.Locale.US, missingLine, PageText.markPage(t))
         }
     }
+    val shown = presentation.shown
     if (shown.isBlank()) {
         Box(modifier, contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.page_none), style = MaterialTheme.typography.labelMedium)
@@ -90,22 +98,33 @@ fun TextPageSurface(
             }
         }
         val pages = remember(shown, spec) { PageLayout.paginate(shown, spec) { s -> paint.measureText(s) } }
-        val pageNumber = remember(pages, sentence) { PageLayout.pageOf(pages, sentence) }
-        val page = pages.getOrNull((pageNumber - 1).coerceAtLeast(0))
-        val box = remember(page, sentence, word) {
-            val target = sentence.split(' ', '\t', '\n').filter { it.isNotBlank() }.getOrNull(word)
-            if (target == null) null else page?.lines?.flatMap { it.words }?.lastOrNull { it.text == target }
-                ?.let { Rect(it.left, it.top, it.right, it.bottom) }
+        val position = remember(pages, presentation, sentenceIndex, sentence, word) {
+            GeneratedPageCursor.locate(pages, presentation, sentenceIndex, sentence, word)
         }
+        val page = position?.page ?: if (sentence.isBlank()) pages.firstOrNull() else null
+        if (page == null && sentence.isNotBlank()) {
+            // The chapter text may not have reached this frame after OCR/reload. Never pretend a
+            // repeated phrase on another page is the current place.
+            androidx.compose.foundation.layout.Column(
+                Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState())
+            ) {
+                Text(stringResource(R.string.reader_page_pending), style = MaterialTheme.typography.labelMedium)
+                Text(sentence, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
+            }
+        } else {
+        val boxes = position?.boxes.orEmpty().map { Rect(it.left, it.top, it.right, it.bottom) }
+        val pageDescription = page?.lines?.joinToString("\n") { it.text }.orEmpty()
         androidx.compose.ui.viewinterop.AndroidView(
             factory = { c -> TextPageView(c) },
             modifier = Modifier.fillMaxSize(),
             update = { v ->
-                v.show(page, pages.size, listOfNotNull(box), density.density, fontScale,
+                v.contentDescription = pageDescription
+                v.show(page, pages.size, boxes, density.density, fontScale,
                     rtl = spec.rtl, ink = colors.onSurface.toArgb(),
                     pageNumberInk = colors.onSurfaceVariant.toArgb(), accent = colors.primary.toArgb())
             },
         )
+        }
     }
     }
 }

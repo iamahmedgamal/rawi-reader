@@ -307,4 +307,11 @@
     <string name="lib_search_empty">مفيش كتب مطابقة للبحث.</string>
     <string name="voice_not_installed_label">صوت الراوي مش متاح</string>
     <string name="import_reason_too_large">الملف كبير على المعالجة بأمان أو المساحة قليلة. قسم الملف أو فضي مساحة وجرب تاني.</string>
+    <string name="reader_page_pending">مكان الصفحة لسه مش جاهز، دي الجملة الحالية.</string>
+    <string name="reader_display">العرض</string>
+    <string name="reader_accessible_text">عرض نص قابل للتحديد</string>
+    <string name="reader_accessible_hint">اقرا النص المستخرج أو حدده. ارجع هنا لعرض الصفحة الأصلية.</string>
+    <string name="reader_pdf_page">صفحة PDF الأصلية %1$d</string>
+    <string name="reader_extracted_page">النص المستخرج · صفحة %1$d</string>
+    <string name="reader_text_not_ready">النص لسه مش جاهز للعرض.</string>
 </resources>

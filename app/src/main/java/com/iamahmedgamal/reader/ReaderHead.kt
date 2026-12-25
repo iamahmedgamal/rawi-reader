@@ -162,7 +162,7 @@ internal fun TextChips(
                 onClick = onSpacing,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
             ) {
-                Text(stringResource(R.string.text_spacing), style = MaterialTheme.typography.labelMedium,
+                Text(stringResource(R.string.reader_display), style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

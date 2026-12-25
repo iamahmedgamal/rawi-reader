@@ -254,7 +254,7 @@ else
 fi
 
 run PageCheckKt pagecheck \
-  "$SRC/pager/PageLayout.kt" "$SRC/extract/PageAlign.kt" "$SRC/extract/Text.kt" \
+  "$SRC/pager/PageLayout.kt" "$SRC/pager/GeneratedPageCursor.kt" "$SRC/extract/PageAlign.kt" "$SRC/extract/Text.kt" \
   "$SRC/data/Doc.kt" "$SRC/extract/Json.kt" "$SRC/extract/PageTrim.kt" "$SRC/player/WordHighlight.kt" \
   "$SRC/player/WordTimings.kt" "$SRC/voice/ArabicG2P.kt" tests/PageCheck.kt
 
