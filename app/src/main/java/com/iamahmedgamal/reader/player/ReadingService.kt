@@ -1360,7 +1360,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             }
             main.post {
                 if (!SpeakRules.acceptsClip(generation, gen, sentence, sIdx, playing) || doc?.id != docId || chIdx != chapter) return@post
-                if (ok && playLocalWav(out, sentence)) return@post
+                if (ok && playLocalWav(out, sentence, text)) return@post
                 onDeviceSkip = sentence
                 if (playing) speakCurrent() else publish()
             }
@@ -1374,7 +1374,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     /** The cached-clip player, with the word marks the render produced. */
-    private fun playLocalWav(file: File, sentence: Int): Boolean {
+    private fun playLocalWav(file: File, sentence: Int, renderedText: String): Boolean {
         val mp = MediaPlayer()
         val generation = gen
         val playingSentence = sIdx
@@ -1399,9 +1399,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                 if (tf.isFile) WordTimings.parse(tf.readText()) else null
             }.getOrNull()
             clipWord = -1
-            spokenText = sentences.getOrNull(sentence).orEmpty()
+            val original = sentences.getOrNull(sentence).orEmpty()
+            // The timings refer to exactly the text synthesized (including spoken numbers/replacements),
+            // while persisted word offsets belong to the original book text.
+            spokenText = renderedText
             spokenFrom = 0
-            val seek = if (curSentence == sentence) ClipResume.seekMs(spokenText, clipTimings, lastChar) else 0
+            val seek = if (curSentence == sentence) ClipResume.seekMs(original, clipTimings, lastChar) else 0
             if (seek <= 0) lastChar = 0
             curSentence = sentence
             fun begin() {
