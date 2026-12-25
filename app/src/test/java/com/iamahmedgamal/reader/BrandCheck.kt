@@ -20,8 +20,10 @@ class BrandCheck {
     fun englishDisplayIdentity() {
         val context: Context = ApplicationProvider.getApplicationContext()
         assertEquals("ReadVoxa", context.getString(R.string.app_name))
-        assertEquals(R.string.app_name, context.applicationInfo.labelRes)
-        assertEquals("com.iamahmedgamal.reader", context.packageName)
+        assertEquals(AppIdentity.labelResource, context.applicationInfo.labelRes)
+        assertEquals(if (BuildConfig.ISOLATED_LAB) "ReadVoxa Test" else "ReadVoxa",
+            context.getString(AppIdentity.labelResource))
+        assertEquals(if (BuildConfig.ISOLATED_LAB) "com.iamahmedgamal.reader.lab" else "com.iamahmedgamal.reader", context.packageName)
     }
 
     @Test
@@ -29,8 +31,10 @@ class BrandCheck {
     fun arabicDisplayIdentity() {
         val context: Context = ApplicationProvider.getApplicationContext()
         assertEquals("ReadVoxa", context.getString(R.string.app_name))
-        assertEquals(R.string.app_name, context.applicationInfo.labelRes)
-        assertEquals("com.iamahmedgamal.reader", context.packageName)
+        assertEquals(AppIdentity.labelResource, context.applicationInfo.labelRes)
+        assertEquals(if (BuildConfig.ISOLATED_LAB) "ReadVoxa Test" else "ReadVoxa",
+            context.getString(AppIdentity.labelResource))
+        assertEquals(if (BuildConfig.ISOLATED_LAB) "com.iamahmedgamal.reader.lab" else "com.iamahmedgamal.reader", context.packageName)
         assertTrue(context.getString(R.string.intro_title).contains("\u2066ReadVoxa\u2069"))
     }
     @Test

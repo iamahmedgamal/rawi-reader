@@ -38,7 +38,7 @@ fun LibraryTopBar(
     onLang: () -> Unit,
     onReplacements: () -> Unit,
     onSettings: () -> Unit,
-    showDeveloperActions: Boolean = BuildConfig.DEBUG,
+    showDeveloperActions: Boolean = BuildConfig.DEBUG && !BuildConfig.ISOLATED_LAB,
 ) {
     TopAppBar(
         title = {
@@ -46,7 +46,7 @@ fun LibraryTopBar(
                 Icon(painterResource(R.drawable.readvoxa_mark), contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.app_name),
+                Text(stringResource(com.iamahmedgamal.reader.AppIdentity.labelResource),
                     style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Ltr))
             }
         },

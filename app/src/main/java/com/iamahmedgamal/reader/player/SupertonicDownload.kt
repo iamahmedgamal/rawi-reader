@@ -57,7 +57,7 @@ class SupertonicDownload(private val context: Context) {
             require(context.filesDir.usableSpace >= 300_000_000L)
             target.delete()
             val request = DownloadManager.Request(Uri.parse(SupertonicPack.URL))
-                .setTitle(context.getString(com.iamahmedgamal.reader.R.string.app_name) + " — " + context.getString(com.iamahmedgamal.reader.R.string.pack_open))
+                .setTitle(context.getString(com.iamahmedgamal.reader.AppIdentity.labelResource) + " — " + context.getString(com.iamahmedgamal.reader.R.string.pack_open))
                 .setAllowedOverMetered(false)
                 .setAllowedOverRoaming(false)
                 .setDestinationInExternalFilesDir(context, null, "voicepacks/" + target.name)

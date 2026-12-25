@@ -34,7 +34,7 @@ class OcrService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val nm = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("ocr", getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("ocr", getString(com.iamahmedgamal.reader.AppIdentity.labelResource), NotificationManager.IMPORTANCE_LOW))
         ServiceCompat.startForeground(this, 2, note(0, 0), if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0)
         requested = true
         if (!running) launchWorker()
@@ -81,7 +81,7 @@ class OcrService : Service() {
 
     private fun note(done: Int, total: Int): Notification =
         NotificationCompat.Builder(this, "ocr").setSmallIcon(R.drawable.ic_readvoxa_notification)
-            .setContentTitle(getString(R.string.app_name))
+            .setContentTitle(getString(com.iamahmedgamal.reader.AppIdentity.labelResource))
             .setContentText(if (total > 0) String.format(java.util.Locale.US, getString(R.string.ocr_progress), done, total) else getString(R.string.importing))
             .setProgress(total, done, total == 0).setOngoing(true).setOnlyAlertOnce(true).build()
 

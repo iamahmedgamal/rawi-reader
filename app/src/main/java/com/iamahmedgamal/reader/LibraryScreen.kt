@@ -412,7 +412,7 @@ private fun FirstBook(busy: Boolean, onPick: () -> Unit) {
     ) {
         // the app's own name, quietly, above the one thing there is to do: on a first run this screen is
         // the whole product, and it should say whose it is without a logo or a splash
-        Text(stringResource(R.string.app_name), fontSize = 14.sp,
+        Text(stringResource(com.iamahmedgamal.reader.AppIdentity.labelResource), fontSize = 14.sp,
             style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
             color = MaterialTheme.colorScheme.primary, letterSpacing = 2.sp)
         Text(stringResource(R.string.lib_empty_title), style = MaterialTheme.typography.headlineSmall,

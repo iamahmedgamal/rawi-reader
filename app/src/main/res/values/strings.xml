@@ -1,6 +1,7 @@
 <resources>
     <string name="notif_where">Chapter %1$d of %2$d · sentence %3$d of %4$d</string>
     <string name="app_name">ReadVoxa</string>
+    <string name="app_name_lab">ReadVoxa Test</string>
     <string name="library">Library</string>
     <string name="empty">Your library is empty. Pick a file, paste a link or paste text to start.</string>
     <string name="paste_link">Paste link</string>

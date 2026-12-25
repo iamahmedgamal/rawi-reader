@@ -410,7 +410,9 @@ class MainActivity : ComponentActivity() {
                     onDiacritizer = { dl?.let { download -> settingsScope.launch { dstate = withContext(Dispatchers.IO) { download.start(); download.status() } } } },
                     onLanguage = { dialog = "lang" },
                     onNarratorPack = { dialog = "narrator" },
-                    onPlayStore = { if (!com.iamahmedgamal.reader.data.PlayStore.open(this@MainActivity)) errorMsg = getString(R.string.play_store_unavailable) },
+                    onPlayStore = if (BuildConfig.ISOLATED_LAB) null else {
+                        { if (!com.iamahmedgamal.reader.data.PlayStore.open(this@MainActivity)) errorMsg = getString(R.string.play_store_unavailable) }
+                    },
                 )
             }
             "narrator" -> com.iamahmedgamal.reader.ui.NarratorPackDialog(

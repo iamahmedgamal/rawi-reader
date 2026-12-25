@@ -16,6 +16,9 @@ ALLOWED_LATIN = {'PDF', 'EPUB', 'OCR', 'TXT', 'DOCX', 'DOC', 'MB', 'KB'}
 # licence have to be named exactly as their authors name them, or the credit is not a credit. It is per key,
 # not a general exemption, so any other string that starts speaking Latin still fails here.
 LATIN_OK_KEYS = {'intro_credit'}
+# Owner requires the product name to stay exactly Latin ReadVoxa in every locale. Only these
+# known branded copy keys may carry that exact name, with LRI/PDI around it in Arabic sentences.
+BRAND_KEYS = {'intro_title', 'intro_scan', 'intro_battery', 'voice_note', 'lib_scan_hint', 'play_store'}
 
 def strings(path):
     """Strings and plural names for the key balance, plus every plural item for the copy rules.
@@ -45,6 +48,10 @@ for k in sorted(set(en) - set(ar)):
     fail(f'{k} is in the English file and not in the Arabic one')
 for k in sorted(set(ar) - set(en)):
     fail(f'{k} is in the Arabic file and not in the English one')
+if ar.get('app_name') != 'ReadVoxa' or en.get('app_name') != 'ReadVoxa':
+    fail('app_name must be exactly ReadVoxa in both locales')
+if ar.get('app_name_lab') != 'ReadVoxa Test' or en.get('app_name_lab') != 'ReadVoxa Test':
+    fail('app_name_lab must be exactly ReadVoxa Test in both locales')
 for k, v in ar.items():
     # a plural's "value" here is its list of forms, not copy: the forms themselves are checked below
     if v.startswith('plurals:'):
@@ -55,6 +62,13 @@ for k, v in ar.items():
     if m:
         fail(f'{k} carries a harakat mark, and Arabic UI copy is unvocalized: {v[:60]}')
     latin = re.sub(r'%[0-9]*\$?[sd]', '', v)
+    if (k, v) in {('app_name', 'ReadVoxa'), ('app_name_lab', 'ReadVoxa Test')}:
+        latin = ''
+    elif k in BRAND_KEYS:
+        bracketed = r'\u2066ReadVoxa\u2069'
+        if v.count(bracketed) != 1:
+            fail(f'{k} requires one exact isolated Latin ReadVoxa name')
+        latin = latin.replace(bracketed, '')
     for word in ([] if k in LATIN_OK_KEYS else re.findall(r'[A-Za-z]{2,}', latin)):
         if word.upper() not in ALLOWED_LATIN:
             fail(f'{k} has Latin text "{word}" inside Arabic copy')

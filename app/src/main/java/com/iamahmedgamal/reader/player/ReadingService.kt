@@ -1470,7 +1470,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_readvoxa_notification)
-            .setContentTitle(d?.chapters?.getOrNull(chIdx)?.title ?: getString(R.string.app_name))
+            .setContentTitle(d?.chapters?.getOrNull(chIdx)?.title ?: getString(com.iamahmedgamal.reader.AppIdentity.labelResource))
             .setContentText(d?.title.orEmpty())
             // where he is, readable from the shade: chapter 3 of 12, sentence 45 of 120
             // in words, not "3/12": two slashed fractions in a right-to-left shade can be drawn backwards
@@ -1495,7 +1495,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun channel() {
         if (android.os.Build.VERSION.SDK_INT < 26) return
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(com.iamahmedgamal.reader.AppIdentity.labelResource), NotificationManager.IMPORTANCE_LOW))
     }
 
     private fun startFg() {

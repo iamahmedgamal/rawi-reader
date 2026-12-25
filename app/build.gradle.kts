@@ -15,7 +15,9 @@ plugins {
 // RAWI_STORE_PASSWORD, RAWI_KEY_PASSWORD and RAWI_KEY_ALIAS. With no key in the environment there is no
 // upload signing config at all: debug builds fall back to the machine's own debug keystore and release
 // builds stay unsigned. A build that cannot sign says so instead of inventing a key.
-val signingKeyFile: File? = run {
+// Explicit private test opt-in: never read or decode the production upload key for the isolated lab.
+val isolatedLab = project.hasProperty("isolatedLab")
+val signingKeyFile: File? = if (isolatedLab) null else run {
     val b64 = System.getenv("RAWI_KEYSTORE_B64")
     val path = System.getenv("RAWI_KEYSTORE_PATH")
     when {
@@ -34,6 +36,7 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "com.iamahmedgamal.reader"
+        manifestPlaceholders["displayLabel"] = "@string/app_name"
         minSdk = 24
         targetSdk = 36
         versionCode = (project.findProperty("vcode") as String?)?.toInt() ?: 1
@@ -59,7 +62,13 @@ android {
             // commit carry the same certificate; otherwise the machine's own debug keystore signs it. A debug
             // APK signed by the machine key will not install over an older build signed by the upload key:
             // uninstall once, then the upload key keeps every later build installable.
-            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
+            if (isolatedLab) {
+                applicationIdSuffix = ".lab"
+                manifestPlaceholders["displayLabel"] = "@string/app_name_lab"
+            }
+            signingConfig = if (isolatedLab) signingConfigs.getByName("debug")
+                else signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
+            buildConfigField("boolean", "ISOLATED_LAB", isolatedLab.toString())
             // Shrunk even in test builds so the APK fits private sharing limits and the build tests what ships.
             // -Pnominify skips R8 for a local smoke build: on the 2 GB box R8 alone runs longer than one command
             // slice, so the local loop needs a way past it. An APK meant for a phone is built without the flag.
@@ -75,6 +84,7 @@ android {
         release {
             // Signed with the upload key when the environment carries one; otherwise the APK is unsigned.
             signingConfig = signingConfigs.findByName("upload")
+            buildConfigField("boolean", "ISOLATED_LAB", "false")
             // Shrinking stays off by default so a plain release build is reproducible and fast; pass
             // -Pminify to produce the small build that goes to a phone by message (size matters there).
             isMinifyEnabled = project.hasProperty("minify")
