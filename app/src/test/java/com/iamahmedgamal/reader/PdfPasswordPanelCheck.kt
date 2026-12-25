@@ -47,12 +47,12 @@ class PdfPasswordPanelCheck {
                     Column(Modifier.padding(20.dp)) {
                         PdfPasswordBody(password.value, wrong.value, busy.value) { password.value = it }
                         Row {
-                            PdfPasswordCancelAction(busy.value) { cancelled.add(true) }
-                            PdfPasswordOpenAction(password.value, busy.value) {
+                            PdfPasswordCancelAction(busy.value, onCancel = { cancelled.add(true) })
+                            PdfPasswordOpenAction(password.value, busy.value, onOpen = {
                                 opened.add(password.value)
                                 password.value = ""
                                 busy.value = true
-                            }
+                            })
                         }
                     }
                 }

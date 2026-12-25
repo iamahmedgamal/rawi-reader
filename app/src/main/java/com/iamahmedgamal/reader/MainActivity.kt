@@ -195,8 +195,8 @@ class MainActivity : ComponentActivity() {
         password: String? = null,
     ) {
         if (busy) return // one import at a time; repeated taps cannot launch competing jobs
-        // Keep the dialog mounted during a retry; the same URI/password attempt must not tear
-        // down and reopen a modal window. An unrelated import supersedes only the pending prompt.
+        errorMsg = null // an explicit new import supersedes a previous import error
+        // Keep the protected-file gate mounted during a retry; an unrelated import supersedes it.
         lockedPdf = com.iamahmedgamal.reader.extract.PendingPdfImport.begin(
             lockedPdf, uri_, mime, !password.isNullOrEmpty())
         busy = true
@@ -260,7 +260,6 @@ class MainActivity : ComponentActivity() {
             if (uri != null) importUri(uri, null)
         }
         val ocr by com.iamahmedgamal.reader.extract.Ocr.progress.collectAsStateWithLifecycle()
-        errorMsg?.let { m -> AlertDialog(onDismissRequest = { errorMsg = null }, confirmButton = { TextButton({ errorMsg = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(m) }) }
         // one look at the list for a book whose scan is over 80 MB and has not been warned about yet
         // the chapter count on a scanned book's row changes as the OCR replaces the placeholder blocks,
         // so the list is re-read when the reading moves on instead of showing a stale total
@@ -273,7 +272,8 @@ class MainActivity : ComponentActivity() {
         }
         // Imports can arrive while the library, intro, review or reader is open. The prompt belongs
         // above all four screens, not inside ReaderScreen. Never persist the typed password.
-        lockedPdf?.let { pending ->
+        val pending = lockedPdf
+        if (pending != null) {
             key(pending.uri, pending.mime) {
                 var pw by remember { mutableStateOf("") }
                 PdfPasswordPrompt(
@@ -291,7 +291,10 @@ class MainActivity : ComponentActivity() {
                     onCancel = { if (!busy && lockedPdf === pending) { pw = ""; lockedPdf = null } },
                 )
             }
+            // No background controls, screen semantics, or other dialog can be interacted with.
+            return
         }
+        errorMsg?.let { m -> AlertDialog(onDismissRequest = { errorMsg = null }, confirmButton = { TextButton({ errorMsg = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(m) }) }
         if (intro) { IntroScreen { store.seenIntro = true; intro = false }; return }
         if (screen == "review") { ReviewScreen(); return }
         if (screen == "reader") { ReaderScreen(); return }

@@ -9,7 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -22,22 +23,19 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Controlled actual dialog interaction; separate from asynchronous Android importer and activity tests. */
+/** Actual protected-file gate interaction and BackHandler; separate from the asynchronous importer. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [31], qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
 class PdfPasswordPromptCheck {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun wrongPasswordKeepsDialogMountedAndClearsField() {
+    @Test fun wrongPasswordKeepsGateMountedAndClearsField() {
         val password = mutableStateOf("")
         val busy = mutableStateOf(false)
         val wrong = mutableStateOf(false)
         val shown = mutableStateOf(true)
         val attempts = mutableListOf<String>()
-        // AlertDialog lives in a separate Android window. Give it a measured host and use the
-        // test clock explicitly rather than spinning Robolectric's idle loop on window/IME work.
-        compose.mainClock.autoAdvance = false
         compose.setContent {
             MaterialTheme(colorScheme = Palette.light()) {
                 Surface(Modifier.fillMaxSize()) {
@@ -68,6 +66,8 @@ class PdfPasswordPromptCheck {
         compose.onNodeWithText("This file is locked").assertIsDisplayed()
         compose.onNodeWithText("Open").assertIsNotEnabled()
         compose.onNodeWithText("Cancel").assertIsNotEnabled()
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("This file is locked").assertIsDisplayed()
         compose.runOnIdle { busy.value = false; wrong.value = true }
         compose.mainClock.advanceTimeBy(300)
         compose.onNodeWithText("That password is not right. Try again.").assertIsDisplayed()

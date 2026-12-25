@@ -44,9 +44,6 @@ class LockedPdfFlowCheck {
 
     private fun waitFor(label: String) {
         compose.waitUntil(15_000) {
-            // Dispatch a UI frame while the real IO importer works. Do not ask the automatic clock
-            // to settle a background indeterminate progress indicator while a modal is opening.
-            compose.mainClock.advanceTimeByFrame()
             compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
         }
     }
@@ -55,6 +52,7 @@ class LockedPdfFlowCheck {
         val store = Store(ctx)
         val initial = store.list().map { it.id }.toSet()
         val pdf = File.createTempFile("readvoxa-locked-test-", ".pdf", ctx.cacheDir)
+        val second = File.createTempFile("readvoxa-locked-second-", ".pdf", ctx.cacheDir)
         try {
             PDDocument().use { doc ->
                 val page = PDPage(); doc.addPage(page)
@@ -71,17 +69,31 @@ class LockedPdfFlowCheck {
                 doc.protect(policy)
                 doc.save(pdf)
             }
-            fun submit() {
+            pdf.copyTo(second, overwrite = true)
+            fun submit(file: File = pdf) {
                 compose.activityRule.scenario.onActivity {
                     InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it,
-                        Intent(Intent.ACTION_VIEW).setDataAndType(Uri.fromFile(pdf), "application/pdf"))
+                        Intent(Intent.ACTION_VIEW).setDataAndType(Uri.fromFile(file), "application/pdf"))
                 }
             }
             val title = compose.activity.getString(R.string.pdf_password_title)
             val open = compose.activity.getString(R.string.pdf_password_open)
             val wrong = compose.activity.getString(R.string.pdf_password_wrong)
             val cancel = compose.activity.getString(R.string.cancel)
-            compose.mainClock.autoAdvance = false
+            submit()
+            waitFor(title)
+            compose.onNodeWithText(open).assertIsNotEnabled()
+            // An independently shared file replaces the pending gate and must not inherit its password.
+            compose.onNode(hasSetTextAction()).performTextInput("do-not-keep-this")
+            submit(second)
+            compose.waitUntil(15_000) {
+                compose.onAllNodesWithText(open).fetchSemanticsNodes().isNotEmpty() &&
+                    compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText(open).assertIsNotEnabled()
+            compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            compose.waitUntil(15_000) { compose.onAllNodesWithText(title).fetchSemanticsNodes().isEmpty() }
+            assertEquals(initial, store.list().map { it.id }.toSet())
             submit()
             waitFor(title)
             compose.onNodeWithText(open).assertIsNotEnabled()
@@ -108,6 +120,7 @@ class LockedPdfFlowCheck {
         } finally {
             store.list().filterNot { it.id in initial }.forEach { store.delete(it.id) }
             pdf.delete()
+            second.delete()
         }
     }
 }
