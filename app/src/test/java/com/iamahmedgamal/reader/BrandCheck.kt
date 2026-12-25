@@ -28,9 +28,10 @@ class BrandCheck {
     @Config(qualifiers = "ar-rEG")
     fun arabicDisplayIdentity() {
         val context: Context = ApplicationProvider.getApplicationContext()
-        assertEquals("ريد فوكسا", context.getString(R.string.app_name))
+        assertEquals("ReadVoxa", context.getString(R.string.app_name))
         assertEquals(R.string.app_name, context.applicationInfo.labelRes)
         assertEquals("com.iamahmedgamal.reader", context.packageName)
+        assertTrue(context.getString(R.string.intro_title).contains("\u2066ReadVoxa\u2069"))
     }
     @Test
     fun semanticContrastAcrossAllThemes() {

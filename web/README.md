@@ -7,7 +7,7 @@ no server code, no accounts.
 
 Decisions:
 - No domain, ever. Free host subdomain only.
-- Site name is ONE config value: `web/js/config.js` (provisional display name "ReadVoxa Tools" / ريد فوكسا للأدوات).
+- Site name is ONE config value: `web/js/config.js` (provisional display name "ReadVoxa Tools" / أدوات ReadVoxa).
 
 What exists now:
 - `js/text-tools.js` — line-for-line port of the app's `tools/TextTools.kt` + `NumberWords.spell`

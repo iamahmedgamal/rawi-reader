@@ -2,7 +2,7 @@
 
 Native Android (Kotlin + Jetpack Compose) reading app. Open your own PDF, EPUB, DOCX, text or article link. OCR and document processing run locally. The natural narrator remains under validation; optional offline device voice is explicitly selected, never a remote speech API.
 
-ReadVoxa is the provisional display name (Arabic: ريد فوكسا). The app identity, package and repository location remain unchanged. Google Play is the only intended release channel; public artifacts are blocked pending voice and device acceptance. No trademark clearance or availability claim is implied by this working name.
+ReadVoxa is the provisional display name (same Latin spelling across all locales). The app identity, package and repository location remain unchanged. Google Play is the only intended release channel; public artifacts are blocked pending voice and device acceptance. No trademark clearance or availability claim is implied by this working name.
 
 Builds are local. Nothing runs in CI and nothing is deployed from this repo.
 

@@ -1,5 +1,5 @@
 # ReadVoxa — brand kit (provisional)
-The open folio and voice pulse are a purpose-built vector, not a microphone or stock AI illustration. Approved display spelling: ReadVoxa / ريد فوكسا. Logo explorations are not a trademark clearance. Never alter package IDs, signing, storage, or repository URLs as part of a provisional rename.
+The open folio and voice pulse are a purpose-built vector, not a microphone or stock AI illustration. Approved display spelling: ReadVoxa. Logo explorations are not a trademark clearance. Never alter package IDs, signing, storage, or repository URLs as part of a provisional rename.
 ## Implementation
 - App icon uses the copper tile; use adaptive foreground/background separately, not a baked-in rounded mask. Foreground fits the safe central 66dp. Monochrome mark for themed icon. Verify launcher masks.
 - Paper, ink and copper in light mode; near-black, warm neutral surfaces and peach accent in dark/AMOLED. All semantic text pairs in tokens.json pass 4.5:1. Follow system option. Use color plus words/icons, never color alone.

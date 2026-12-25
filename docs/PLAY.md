@@ -1,6 +1,6 @@
 # ReadVoxa — Google Play readiness (owner only)
 
-- Provisional listing: ReadVoxa — PDF Voice Reader (ريد فوكسا). Final name/brand review before publication; no change to package/application identity.
+- Provisional listing: ReadVoxa — PDF Voice Reader. Final name/brand review before publication; no change to package/application identity.
 - Personal account rules: new apps need a closed test with 12 testers for 14 days before production.
 - Android phone app submissions and updates require targetSdk 36 from August 31, 2026. See the [official target API policy](https://support.google.com/googleplay/android-developer/answer/11926878). Match compileSdk 36; use AGP 8.10.1, Gradle 8.11.1, Kotlin + Compose compiler plugin 2.2.21, and JDK 17.
 - Native libraries must support 16 KB pages on 64-bit devices. Run the local ELF + APK archive gate in `tests/check_native_alignment.py` and official `zipalign -c -P 16 -v 4`. Validate a bundle-generated split APK, not only a compact debug APK; `-Pverify16kPackaging` exercises uncompressed JNI entries in a private debug build. A passing archive audit is not a device runtime result. See [Android native page-size guidance](https://developer.android.com/guide/practices/page-sizes).
