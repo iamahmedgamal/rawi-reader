@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
@@ -45,7 +46,8 @@ fun LibraryTopBar(
                 Icon(painterResource(R.drawable.readvoxa_mark), contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.app_name))
+                Text(stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Ltr))
             }
         },
         actions = {

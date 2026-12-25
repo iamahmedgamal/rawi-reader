@@ -1,6 +1,6 @@
 # ReadVoxa — product roadmap (proposal, not activated)
 
-ReadVoxa / ريد فوكسا is a provisional display identity. The core is an offline-first Android document reader, distributed through Google Play only. No paid server, paid speech API, account requirement, or public upload of documents is planned. The existing package and signing identity remain stable.
+ReadVoxa is a provisional display identity. The core is an offline-first Android document reader, distributed through Google Play only. No paid server, paid speech API, account requirement, or public upload of documents is planned. The existing package and signing identity remain stable.
 
 ## Free core — do not paywall
 - Local PDF, Word, EPUB, text import; available local OCR, preparation progress and recovery.
