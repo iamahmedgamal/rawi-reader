@@ -56,7 +56,7 @@
     <string name="text_more">More</string>
     <string name="delete">Delete</string>
     <string name="voice_unavailable">The voice is not in this build of the app</string>
-    <string name="voice_unavailable_action">Open the download page</string>
+    <string name="voice_unavailable_action">Open Google Play</string>
     <string name="no_voice">No voice installed for this language. Install one in Text-to-speech settings.</string>
     <string name="open_tts">Open voice settings</string>
     <string name="back">Back</string>
@@ -114,7 +114,7 @@
     <string name="voice_all">All</string>
     <string name="voice_loading">Reading the voice list…</string>
     <string name="voice_none">No voices match</string>
-    <string name="voice_note">The voice is downloaded the first time and then reads without a connection.</string>
+    <string name="voice_note">Only installed offline device voices are shown. They are an optional fallback, not Rawi narration.</string>
     <string name="voice_neural_shakir">Shakir (Egyptian)</string>
     <string name="voice_neural_hamed">Hamed (Saudi)</string>
     <string name="voice_neural_detail">The app voice</string>
@@ -281,4 +281,14 @@
     <string name="diacritizer_progress">Downloading %1$d%%</string>
     <string name="diacritizer_installed">Installed</string>
     <string name="diacritizer_failed">The download did not finish. The app keeps reading as it is.</string>
+    <string name="voice_model_action">Choose an offline device voice</string>
+    <string name="voice_experimental">Experimental Arabic narrator</string>
+    <string name="voice_local_narrator">Offline narrator</string>
+    <string name="voice_back_to_local">Try the local narrator again</string>
+    <string name="voice_local_unavailable_title">Narration is unavailable</string>
+    <string name="voice_local_unavailable_body">No local narrator can read this part. Your text is still available and has not been sent anywhere.</string>
+    <string name="voice_offline_missing">There is no installed offline voice for this language. Choose one on your device.</string>
+    <string name="play_store">View Rawi in Google Play</string>
+    <string name="play_store_unavailable">Could not open Google Play.</string>
+    <string name="ocr_retry">Resume preparing the book</string>
 </resources>

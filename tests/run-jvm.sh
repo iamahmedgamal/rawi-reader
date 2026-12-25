@@ -181,7 +181,7 @@ run WordHighlightCheckKt wordhighlight \
   "$SRC/extract/Json.kt" "$SRC/voice/ArabicG2P.kt" tests/WordHighlightCheck.kt
 
 run SpeakRulesCheckKt speakrules \
-  "$SRC/player/SpeakRules.kt" "$SRC/player/Resume.kt" tests/SpeakRulesCheck.kt
+  "$SRC/player/SpeakRules.kt" "$SRC/player/Resume.kt" "$SRC/player/VoicePrivacy.kt" tests/SpeakRulesCheck.kt
 
 run ResumeCheckKt resume \
   "$SRC/player/Resume.kt" "$SRC/player/VoicePick.kt" "$SRC/player/UtteranceWatch.kt" "$SRC/player/Restart.kt" "$SRC/player/SpeedChoice.kt" tests/ResumeCheck.kt

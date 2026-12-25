@@ -40,7 +40,13 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
     var failed by remember { mutableStateOf(false) }
     var voices by remember { mutableStateOf<List<Voice>>(emptyList()) }
     var query by remember { mutableStateOf("") }
-    var lang by remember { mutableStateOf("ar") }
+    val bookLang = remember(store.lastDocId) {
+        val sample = com.iamahmedgamal.reader.player.Reader.state.value.sentence.ifBlank {
+            store.lastDocId?.let { store.load(it) }?.chapters?.firstOrNull { it.text.isNotBlank() }?.text.orEmpty().take(1000)
+        }
+        if (sample.isBlank()) "ar" else if (com.iamahmedgamal.reader.extract.Text.arabicRatio(sample) > 0.3) "ar" else "en"
+    }
+    var lang by remember { mutableStateOf(bookLang) }
     var favs by remember { mutableStateOf(store.favVoices) }
     var chosen by remember { mutableStateOf(store.voice) }
 
@@ -60,6 +66,7 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
         if (!ready) return@LaunchedEffect
         voices = runCatching { engine?.voices?.toList().orEmpty() }
             .getOrDefault(emptyList())
+            .filter { !it.isNetworkConnectionRequired && it.locale.language in listOf("ar", "en") }
             .sortedWith(compareBy({ it.locale.toLanguageTag() }, { it.name }))
     }
 
@@ -75,28 +82,9 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
     // around it, and the only thing it decides is which voice a row stands for
     // built in composition, not in remember: the labels come from stringResource, which is a composable
     // call and has no business inside a remember calculation
-    // The two voices the app itself reads with come first: they are the product, and a list of the
-    // phone's engine voices underneath is the fallback for a phone that has no connection at all.
-    val neuralChosen = store.neuralOn
-    val neuralRows = listOf(
-        VoiceRow(
-            name = com.iamahmedgamal.reader.player.EdgeTts.VOICE_SHAKIR,
-            label = stringResource(R.string.voice_neural_shakir),
-            detail = stringResource(R.string.voice_neural_detail),
-            foreign = false,
-            fav = false,
-            chosen = neuralChosen && store.neuralVoice == com.iamahmedgamal.reader.player.EdgeTts.VOICE_SHAKIR,
-        ),
-        VoiceRow(
-            name = com.iamahmedgamal.reader.player.EdgeTts.VOICE_HAMED,
-            label = stringResource(R.string.voice_neural_hamed),
-            detail = stringResource(R.string.voice_neural_detail),
-            foreign = false,
-            fav = false,
-            chosen = neuralChosen && store.neuralVoice == com.iamahmedgamal.reader.player.EdgeTts.VOICE_HAMED,
-        ),
-    )
-    val rows = neuralRows + shown.map { v ->
+    // Only installed, offline platform voices are offered as an explicit fallback. A device voice
+    // is not Rawi's experimental narrator, and network-required voices never get private text.
+    val rows = shown.map { v ->
         VoiceRow(
             name = v.name,
             label = readableLabel(v.locale.toLanguageTag(), v.locale.displayName),
@@ -108,20 +96,14 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                 com.iamahmedgamal.reader.player.VoiceLabel.Kind.OTHER,
             // The all-voices list stays the full list: a voice that cannot read the open book is marked,
             // not hidden, because this is the one screen that tells a phone what it actually has
-            readsBook = v.locale.language.equals(com.iamahmedgamal.reader.ui.LocaleChoice.AR, true),
+            readsBook = v.locale.language.equals(bookLang, true),
             fav = v.name in favs,
-            chosen = !neuralChosen && chosen == v.name,
+            chosen = store.phoneVoiceChosen && chosen == v.name,
         )
     }
-    // The preview reads the book he has open, not a sentence about books: the only question a preview can
-    // answer is what this voice sounds like reading this text. No open book, and it falls back to the sample.
-    val sampleText = remember(store.lastDocId) {
-        store.lastDocId?.let { store.load(it) }?.chapters
-            ?.firstOrNull { it.text.isNotBlank() }
-            ?.let { c -> com.iamahmedgamal.reader.extract.Text.sentences(c.text).firstOrNull() }
-            ?.takeIf { it.isNotBlank() }
-            ?: ctx.getString(R.string.voice_sample_text)
-    }
+    // Voice previews use a neutral built-in phrase, never a private book passage.
+    val arabicSample = "ده مثال على صوت القراءة."
+    val englishSample = "This is a short reading voice sample."
 
     AlertDialog(
         onDismissRequest = dismiss,
@@ -132,7 +114,7 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                 // the one line that keeps the promise honest: fetched once, then no connection needed
                 Text(
                     stringResource(R.string.voice_note),
-                    fontSize = 12.sp,
+                    fontSize = 15.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
                 )
@@ -147,9 +129,13 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                 onLang = { lang = it },
                 ready = ready,
                 failed = failed,
-                defaultChosen = chosen == null,
+                defaultChosen = store.phoneVoiceChosen && chosen == null,
                 onDismiss = dismiss,
-                onDefault = { store.voice = null; store.neuralOn = false; chosen = null; dismiss() },
+                onDefault = {
+                    store.voice = null; store.neuralOn = false; store.phoneVoiceChosen = true; chosen = null
+                    com.iamahmedgamal.reader.player.Reader.send(ctx, com.iamahmedgamal.reader.player.Reader.ACTION_VOICE)
+                    dismiss()
+                },
                 onFav = { name ->
                     favs = if (name in favs) favs - name else favs + name
                     store.favVoices = favs
@@ -157,17 +143,15 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                 onPick = { name ->
                     // the temporary engine here never spoke a word; the service owns playback, so tell it
                     // to pick the new voice up instead of setting a language on a throwaway
-                    if (name == com.iamahmedgamal.reader.player.EdgeTts.VOICE_SHAKIR ||
-                        name == com.iamahmedgamal.reader.player.EdgeTts.VOICE_HAMED) {
-                        store.neuralVoice = name; store.neuralOn = true
-                    } else {
-                        store.neuralOn = false; store.voice = name; chosen = name
-                    }
+                    store.neuralOn = false; store.phoneVoiceChosen = true; store.voice = name; chosen = name
                     com.iamahmedgamal.reader.player.Reader.send(
                         ctx, com.iamahmedgamal.reader.player.Reader.ACTION_VOICE)
                     dismiss()
                 },
-                onPreview = { name -> rows.firstOrNull { it.name == name }?.let { preview(engine, it, sampleText) } },
+                onPreview = { name -> rows.firstOrNull { it.name == name }?.let { row ->
+                    val v = voices.firstOrNull { it.name == name }
+                    preview(engine, row, if (v?.locale?.language == "en") englishSample else arabicSample)
+                } },
                 onOpenTts = { runCatching { ctx.startActivity(Intent("com.android.settings.TTS_SETTINGS")) } },
                 modifier = Modifier.heightIn(max = 520.dp),
             )
@@ -198,9 +182,8 @@ private fun readableLabel(tag: String, localeDisplayName: String): String {
 private fun preview(engine: android.speech.tts.TextToSpeech?, row: VoiceRow, sample: String) {
     runCatching {
         engine ?: return
-        val v = engine.voices?.firstOrNull { it.name == row.name } ?: return
-        engine.setVoice(v)
-        engine.setLanguage(v.locale)
+        val v = engine.voices?.firstOrNull { it.name == row.name && !it.isNetworkConnectionRequired } ?: return
+        if (engine.setVoice(v) != TextToSpeech.SUCCESS) return
         engine.speak(sample, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "preview")
     }
 }

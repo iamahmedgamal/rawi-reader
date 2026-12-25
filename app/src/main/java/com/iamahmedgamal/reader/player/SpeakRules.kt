@@ -61,7 +61,7 @@ object SpeakRules {
     }
 
     /** What the end of a chapter means for playback. */
-    enum class ChapterEnd { ADVANCE_PLAY, ADVANCE_PAUSE, FINISH }
+    enum class ChapterEnd { ADVANCE_PLAY, ADVANCE_PAUSE, WAIT_FOR_OCR, OCR_STOPPED, FINISH }
 
     /**
      * The decision at the end of a chapter, which used to be three branches inside the service.
@@ -70,9 +70,15 @@ object SpeakRules {
      * place he got to, and it must say something rather than silently stopping. A chapter in the middle
      * advances, and whether it keeps playing is the sleep timer's answer, not the reader's guess.
      */
-    fun chapterEnd(hasNext: Boolean, stopBeforeNext: Boolean): ChapterEnd = when {
-        !hasNext -> ChapterEnd.FINISH
-        stopBeforeNext -> ChapterEnd.ADVANCE_PAUSE
-        else -> ChapterEnd.ADVANCE_PLAY
+    fun chapterEnd(hasNext: Boolean, stopBeforeNext: Boolean, pendingOcr: Boolean = false, ocrStopped: Boolean = false): ChapterEnd = when {
+        hasNext && stopBeforeNext -> ChapterEnd.ADVANCE_PAUSE
+        hasNext -> ChapterEnd.ADVANCE_PLAY
+        ocrStopped -> ChapterEnd.OCR_STOPPED
+        pendingOcr -> ChapterEnd.WAIT_FOR_OCR
+        else -> ChapterEnd.FINISH
     }
+
+    /** A callback from a previous player or render must never move or play the current book. */
+    fun acceptsClip(generation: Int, currentGeneration: Int, sentence: Int, currentSentence: Int, playing: Boolean): Boolean =
+        playing && generation == currentGeneration && sentence == currentSentence
 }

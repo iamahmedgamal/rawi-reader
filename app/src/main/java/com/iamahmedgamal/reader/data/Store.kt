@@ -382,8 +382,8 @@ class Store(private val ctx: Context) {
 
     /** Whether reading goes through the neural voice. On unless it was turned off. */
     var neuralOn: Boolean
-        get() = prefs.getBoolean("neural_on", true)
-        set(v) { prefs.edit().putBoolean("neural_on", v).apply() }
+        get() = com.iamahmedgamal.reader.player.VoicePrivacy.ONLINE_BOOK_SPEECH && prefs.getBoolean("neural_on", false)
+        set(v) { prefs.edit().putBoolean("neural_on", v && com.iamahmedgamal.reader.player.VoicePrivacy.ONLINE_BOOK_SPEECH).apply() }
 
     /**
      * Whether the person pressed the button that reads with the phone's own voice. Off by default: that

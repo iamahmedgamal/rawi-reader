@@ -73,10 +73,6 @@ class MainActivity : ComponentActivity() {
     private var reviewMachineRead by mutableStateOf(false)
     private var reviewPreview by mutableStateOf("")
     private var themeMode by mutableStateOf(0)
-    private var update by mutableStateOf<com.iamahmedgamal.reader.data.Updater.Info?>(null)
-    private var updateProgress by mutableStateOf(-1)
-    // a failed download is a state of the same dialog, not a second dialog with a stack trace in it
-    private var updateFailed by mutableStateOf(false)
     // the reading keeps the phone awake through a notification, so a refused permission is not fatal but
     // it does cost him the stop button outside the app: say so once, in one line, instead of swallowing it
     private var notifBlocked by mutableStateOf(false)
@@ -133,12 +129,6 @@ class MainActivity : ComponentActivity() {
             notifBlocked = !androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()
         }
         handle(intent)
-        // one prompt per version, and "later" is remembered: an update dialog on every launch is the app
-        // nagging him, and he asked for it to stop
-        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val found = com.iamahmedgamal.reader.data.Updater.check(this@MainActivity)
-            update = found?.takeIf { it.versionCode != store.skippedUpdate }
-        }
         setContent {
             // the mapping lives in ui/ThemeChoice so a JVM check can hold it, and the pure-black palette
             // follows the same mode rather than being decided twice
@@ -252,18 +242,6 @@ class MainActivity : ComponentActivity() {
     // ---------------------------------------------------------------- UI
 
     @OptIn(ExperimentalMaterial3Api::class)
-    private fun startUpdate(u: com.iamahmedgamal.reader.data.Updater.Info) {
-        updateProgress = 0
-        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { com.iamahmedgamal.reader.data.Updater.download(this@MainActivity, u) { updateProgress = it } }
-                .onSuccess { f -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { updateProgress = -1; update = null; com.iamahmedgamal.reader.data.Updater.install(this@MainActivity, f) } }
-                // keep the dialog open on the sentence and the action: the exception's own text is not
-                // something a person can act on, and closing the dialog leaves him with nothing to press
-                .onFailure { updateProgress = -1; updateFailed = true }
-        }
-    }
-
-    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun App() {
         var dialog by remember { mutableStateOf<String?>(null) }
@@ -278,22 +256,6 @@ class MainActivity : ComponentActivity() {
             if (uri != null) importUri(uri, null)
         }
         val ocr by com.iamahmedgamal.reader.extract.Ocr.progress.collectAsStateWithLifecycle()
-        // the prompt is its own composable (UpdatePrompt.kt): no feed can reach it today, so a frame is the
-        // only place it can be seen, and a frame cannot compose a dialog body out of an Activity
-        update?.let { u -> AlertDialog(onDismissRequest = { if (updateProgress < 0) update = null },
-            confirmButton = {},
-            text = { UpdatePrompt(
-                versionName = u.versionName,
-                notes = u.notes,
-                progress = updateProgress,
-                failed = updateFailed,
-                onUpdate = { updateFailed = false; startUpdate(u) },
-                onLater = {
-                    // remember the version he said not to bother him about, not just this dialog
-                    store.skippedUpdate = u.versionCode
-                    update = null
-                },
-            ) }) }
         errorMsg?.let { m -> AlertDialog(onDismissRequest = { errorMsg = null }, confirmButton = { TextButton({ errorMsg = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(m) }) }
         // one look at the list for a book whose scan is over 80 MB and has not been warned about yet
         // the chapter count on a scanned book's row changes as the OCR replaces the placeholder blocks,
@@ -437,6 +399,7 @@ class MainActivity : ComponentActivity() {
                     onDismiss = { dialog = null },
                     diacritizer = dstate,
                     onDiacritizer = { dl.start(); dstate = dl.status() },
+                    onPlayStore = { if (!com.iamahmedgamal.reader.data.PlayStore.open(this@MainActivity)) errorMsg = getString(R.string.play_store_unavailable) },
                 )
             }
             "lang" -> LangDialog(
@@ -776,6 +739,15 @@ class MainActivity : ComponentActivity() {
                             Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall)
                     }
                 }
+                st.ocrStoppedPage?.let { page ->
+                    Text(stringResource(R.string.ocr_stopped_short, page), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    if (st.ocrRetryable) TextButton({
+                        st.docId?.let { id -> store.clearOcrNote(id) }
+                        com.iamahmedgamal.reader.extract.OcrService.start(this@MainActivity)
+                        st.docId?.let { id -> Reader.open(this@MainActivity, id, play = false, reload = true) }
+                    }) { Text(stringResource(R.string.ocr_retry)) }
+                }
+                if (st.bookFinished) Text(stringResource(R.string.lib_finished), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
                 // One UI puts sideloaded apps to sleep and takes the foreground service with it; offer the
                 // system switch that keeps reading alive with the screen off, only while it is still on
                 val power = remember { getSystemService(android.os.PowerManager::class.java) }
@@ -791,14 +763,10 @@ class MainActivity : ComponentActivity() {
                 }
                 // A build with no bundled voice says so and points at the build that has it. Nothing
                 // reads in a voice that was rejected, and nothing pretends the reading is fine.
-                if (!bundledVoice) {
+                if (!bundledVoice && !st.voiceLoading && !store.phoneVoiceChosen) {
                     Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.voice_unavailable), color = MaterialTheme.colorScheme.error,
-                        textAlign = TextAlign.Center)
-                    TextButton({
-                        startActivity(Intent(Intent.ACTION_VIEW,
-                            Uri.parse(com.iamahmedgamal.reader.data.Updater.MANIFEST.substringBefore("/releases/"))))
-                    }) { Text(stringResource(R.string.voice_unavailable_action)) }
+                    Text(stringResource(R.string.voice_unavailable), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                    TextButton({ voice = true }) { Text(stringResource(R.string.voice_model_action)) }
                 }
                 if (st.voiceMissing) {
                     Spacer(Modifier.height(12.dp))
@@ -902,21 +870,13 @@ class MainActivity : ComponentActivity() {
                 }
                 // hearing the voice must not need playback first: one control speaks a short sample in the
                 // selected voice, on its own engine, and never prints an engine id
-                VoiceSampleButton(store)
-                // the two voices on one sentence, behind a flag: a question for one person, not a screen
-                if (VoiceAb.ENABLED) VoiceAbButton()
+                // A device-voice sample is only a sample of that explicit fallback, never of the narrator.
+                if (store.phoneVoiceChosen) VoiceSampleButton(store)
                 // What reads the book: the bundled voice states itself, a build without one keeps the picker.
                 // the voice that is reading, named: the neural voice when it is on, otherwise whatever the
                 // phone is set to. A voice that needs a connection says so on the same line.
-                val playingVoice = when {
-                    store.neuralOn && store.neuralVoice ==
-                        com.iamahmedgamal.reader.player.EdgeTts.VOICE_SHAKIR ->
-                        stringResource(R.string.voice_neural_shakir)
-                    store.neuralOn && store.neuralVoice ==
-                        com.iamahmedgamal.reader.player.EdgeTts.VOICE_HAMED ->
-                        stringResource(R.string.voice_neural_hamed)
-                    else -> st.voiceName ?: stringResource(R.string.voice_default)
-                }
+                val playingVoice = if (store.phoneVoiceChosen) st.voiceName ?: stringResource(R.string.voice_phone_reading)
+                    else stringResource(if (android.os.Build.VERSION.SDK_INT >= 24 && com.iamahmedgamal.reader.BuildConfig.DEBUG) R.string.voice_experimental else R.string.voice_local_narrator)
                 // Tashkeel is a property of the book, not of the app: a vocalised book keeps its marks and
                 // prose does not. Shown only for a book that kept the text it arrived with, because only
                 // that book can be re-derived.
@@ -968,11 +928,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                VoiceLine(
-                    label = if (store.neuralOn)
-                        stringResource(R.string.voice_playing_online, playingVoice)
-                    else playingVoice
-                ) { voice = true }
+                VoiceLine(playingVoice) { voice = true }
                 // The bundled voice could not speak: one plain sentence saying what happened. No choice is
                 // offered and there is nothing to dismiss; the phone's voices are not a menu.
                 // The voice has three states and each one says what is true: the good voice reading (nothing
@@ -981,52 +937,24 @@ class MainActivity : ComponentActivity() {
                 // is never reached on its own: it is the voice he rejected.
                 // The card below only says "needs internet" when the phone really has no network; a
                 // service that dropped the connection is reported as the service's problem.
-                val online = rememberIsOnline()
+                if (st.voiceLoading) Text(stringResource(R.string.voice_loading), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                 if (st.voiceFallback) {
                     Column(Modifier.padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stringResource(R.string.voice_phone_reading),
-                            style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                        Text(stringResource(R.string.voice_phone_reading), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                         TextButton({
                             store.phoneVoiceChosen = false
-                            store.neuralOn = true
                             Reader.send(this@MainActivity, Reader.ACTION_RETRY_VOICE)
-                        }) { Text(stringResource(R.string.voice_back_to_neural)) }
+                        }) { Text(stringResource(R.string.voice_back_to_local)) }
                     }
                 } else if (st.voiceNeedsNetwork) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.padding(top = 8.dp).fillMaxWidth()
-                    ) {
+                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.padding(top = 8.dp).fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(if (online) R.string.voice_service_trouble_title else R.string.voice_needs_network_title),
-                                style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
-                            Text(
-                                stringResource(
-                                    when {
-                                        !online -> R.string.voice_needs_network_offline
-                                        st.voiceNeedsNetworkReason == "refused" || st.voiceNeedsNetworkReason == "rate" ->
-                                            R.string.voice_needs_network_busy
-                                        st.voiceNeedsNetworkReason == "paragraph" -> R.string.voice_needs_network_paragraph
-                                        else -> R.string.voice_service_trouble
-                                    }
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(top = 4.dp)
-                            ) {
-                                Button({
-                                    store.phoneVoiceChosen = true
-                                    Reader.send(this@MainActivity, Reader.ACTION_VOICE)
-                                }) { Text(stringResource(R.string.voice_use_phone)) }
-                                TextButton({
-                                    Reader.send(this@MainActivity, Reader.ACTION_RETRY_VOICE)
-                                }) { Text(stringResource(R.string.voice_retry)) }
-                            }
+                            Text(stringResource(R.string.voice_local_unavailable_title), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                            Text(stringResource(if (st.voiceNeedsNetworkReason == "offline-voice-missing") R.string.voice_offline_missing else R.string.voice_local_unavailable_body),
+                                style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                            TextButton({ voice = true }) { Text(stringResource(R.string.voice_use_phone)) }
+                            TextButton({ Reader.send(this@MainActivity, Reader.ACTION_RETRY_VOICE) }) { Text(stringResource(R.string.voice_retry)) }
                         }
                     }
                 }

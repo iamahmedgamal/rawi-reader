@@ -29,3 +29,10 @@ interface SpeechEngine {
 
 /** Language tag without dragging the extractor in here: AR for Arabic, LATIN for English/Latin. */
 enum class LangSplit2 { AR, LATIN }
+
+/** Free, on-device rendered narration uses this contract; the service need not know its model family. */
+interface LocalRenderEngine : SpeechEngine {
+    val sampleRate: Int
+    fun render(text: String): ShortArray
+    fun wavOf(pcm: ShortArray, out: java.io.File): Boolean
+}

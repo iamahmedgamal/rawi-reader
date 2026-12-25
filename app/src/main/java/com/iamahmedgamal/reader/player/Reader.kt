@@ -54,6 +54,11 @@ data class PlayState(
     /** Pages done and pages total for the book being prepared, 0 when nothing is being prepared. */
     val preparingDone: Int = 0,
     val preparingTotal: Int = 0,
+    /** An interrupted scan must not look like a permanently waiting reader or a finished book. */
+    val ocrStoppedPage: Int? = null,
+    val ocrRetryable: Boolean = false,
+    val bookFinished: Boolean = false,
+    val voiceLoading: Boolean = false,
 )
 
 /** Shared state the UI observes. The service owns playback and writes here. */

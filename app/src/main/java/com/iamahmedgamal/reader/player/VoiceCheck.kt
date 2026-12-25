@@ -27,11 +27,12 @@ object VoiceCheck {
                     engine = TextToSpeech(ctx) { status ->
                         val has = if (status != TextToSpeech.SUCCESS) true
                         else runCatching {
-                            engine?.voices?.any { it.locale?.language?.equals("ar", true) == true } ?: true
+                            engine?.voices?.any { it.locale?.language?.equals("ar", true) == true && !it.isNetworkConnectionRequired } ?: true
                         }.getOrDefault(true)
                         runCatching { engine?.shutdown() }
                         if (cont.isActive) cont.resume(has)
                     }
+                    cont.invokeOnCancellation { runCatching { engine?.shutdown() } }
                 }
             }
         } ?: true

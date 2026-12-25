@@ -13,20 +13,22 @@ import java.io.FileOutputStream
  * Rendering is synchronous and slow (a second or two for a sentence on a phone): callers run it off
  * the main thread.
  */
-class PiperEngine(private val voice: BundledVoice, private val name: String) : SpeechEngine {
+class PiperEngine(private val voice: BundledVoice, private val name: String,
+    private val coverage: Set<LangSplit2> = setOf(LangSplit2.AR),
+    override val id: String = "piper-$name-v1",
+) : LocalRenderEngine {
 
-    override val id: String = "piper-$name-v1"
     override val voices: VoiceMap = SingleVoiceMap(name)
 
     /** A pre-render engine serves from its own cache, so there is nothing to queue inside it. */
     override val queueAhead: Boolean = false
 
     /** Arabic only: this model would read English with Arabic phonology, so it does not cover it. */
-    override fun covers(lang: LangSplit2): Boolean = lang == LangSplit2.AR
+    override fun covers(lang: LangSplit2): Boolean = lang in coverage
 
-    val sampleRate: Int get() = voice.sampleRate
+    override val sampleRate: Int get() = voice.sampleRate
 
-    fun render(text: String): ShortArray = voice.pcm(text)
+    override fun render(text: String): ShortArray = voice.pcm(text)
 
     /**
      * Writes [text] as a 16-bit mono WAV at [out]. False when nothing could be said, which the caller
@@ -40,7 +42,7 @@ class PiperEngine(private val voice: BundledVoice, private val name: String) : S
     }
 
     /** The same file, from samples already rendered: the caller keeps them for the word timings. */
-    fun wavOf(pcm: ShortArray, out: File): Boolean {
+    override fun wavOf(pcm: ShortArray, out: File): Boolean {
         if (pcm.isEmpty()) return false
         out.parentFile?.mkdirs()
         val part = File(out.parentFile, out.name + ".part")

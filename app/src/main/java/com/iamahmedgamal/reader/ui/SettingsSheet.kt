@@ -2,6 +2,8 @@ package com.iamahmedgamal.reader.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,6 +45,7 @@ fun SettingsSheet(
     onDismiss: () -> Unit,
     diacritizer: com.iamahmedgamal.reader.player.Diacritizer.Status? = null,
     onDiacritizer: () -> Unit = {},
+    onPlayStore: (() -> Unit)? = null,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -50,7 +53,7 @@ fun SettingsSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 0.dp,
         dragHandle = null,
-    ) { SettingsSheetBody(mode, onPick, diacritizer, onDiacritizer) }
+    ) { SettingsSheetBody(mode, onPick, diacritizer, onDiacritizer, onPlayStore) }
 }
 
 /** The sheet's content, apart from the sheet that shows it, so a test frame renders what he sees. */
@@ -60,11 +63,12 @@ internal fun SettingsSheetBody(
     onPick: (Int) -> Unit,
     diacritizer: com.iamahmedgamal.reader.player.Diacritizer.Status? = null,
     onDiacritizer: () -> Unit = {},
+    onPlayStore: (() -> Unit)? = null,
 ) {
     // the gesture bar is not in the harness, so the note is kept off the sheet's edge by the system inset
     // plus a small fixed margin: a one-line note clipped by a gesture bar is the kind of thing only a device
     // shows, and this makes the device and the frame agree
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 18.dp)) {
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 18.dp)) {
         Box(
             Modifier.padding(top = 10.dp, bottom = 12.dp).align(Alignment.CenterHorizontally)
                 .width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp))
@@ -91,8 +95,14 @@ internal fun SettingsSheetBody(
         Text(
             stringResource(R.string.theme_note),
             Modifier.padding(start = 20.dp, end = 20.dp),
-            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (onPlayStore != null) {
+            HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            androidx.compose.material3.TextButton(onPlayStore, Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Text(stringResource(R.string.play_store), fontSize = 15.sp)
+            }
+        }
         // The optional model lives here and nowhere else: no prompt on launch, no badge, no nag. The
         // line states the size before the tap, what it buys, and that the app reads without it.
         if (diacritizer != null) {
@@ -109,7 +119,7 @@ internal fun SettingsSheetBody(
                         com.iamahmedgamal.reader.player.Diacritizer.State.ABSENT ->
                             stringResource(R.string.diacritizer_line, com.iamahmedgamal.reader.player.Diacritizer.SIZE_LABEL)
                     },
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

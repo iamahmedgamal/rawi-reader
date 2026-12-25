@@ -1,6 +1,7 @@
 import com.iamahmedgamal.reader.player.BlockStep
 import com.iamahmedgamal.reader.player.SpeakRules
 import com.iamahmedgamal.reader.player.SpeakStep
+import com.iamahmedgamal.reader.player.VoicePrivacy
 
 /**
  * The playback service's decisions, tested without a phone. Each group has at least one check that fails
@@ -58,6 +59,18 @@ fun main() {
     ck("a timer stops it at the seam", SpeakRules.chapterEnd(true, true) == SpeakRules.ChapterEnd.ADVANCE_PAUSE)
     ck("the last chapter is the book ending", SpeakRules.chapterEnd(false, false) == SpeakRules.ChapterEnd.FINISH)
     ck("a stop request does not turn the end into a seam", SpeakRules.chapterEnd(false, true) == SpeakRules.ChapterEnd.FINISH)
+
+    ck("a growing scan is not the end", SpeakRules.chapterEnd(false, false, pendingOcr = true) == SpeakRules.ChapterEnd.WAIT_FOR_OCR)
+    ck("a stopped scan is not the end", SpeakRules.chapterEnd(false, false, ocrStopped = true) == SpeakRules.ChapterEnd.OCR_STOPPED)
+    ck("a ready next chapter can play even during scanning", SpeakRules.chapterEnd(true, false, pendingOcr = true) == SpeakRules.ChapterEnd.ADVANCE_PLAY)
+    ck("current clip completion counts", SpeakRules.acceptsClip(7, 7, 2, 2, true))
+    ck("wrong sentence completion is ignored", !SpeakRules.acceptsClip(7, 7, 1, 2, true))
+    ck("wrong generation completion is ignored", !SpeakRules.acceptsClip(6, 7, 2, 2, true))
+    ck("paused clip completion ignored", !SpeakRules.acceptsClip(7, 7, 2, 2, false))
+    ck("document speech never uploads", !VoicePrivacy.ONLINE_BOOK_SPEECH)
+    ck("local supported platform voice accepted", VoicePrivacy.localPlatformVoice(false, true))
+    ck("network platform voice rejected", !VoicePrivacy.localPlatformVoice(true, true))
+    ck("wrong language platform voice rejected", !VoicePrivacy.localPlatformVoice(false, false))
 
     println(if (failed == 0) "ALL PASS" else "$failed FAILED")
     if (failed > 0) kotlin.system.exitProcess(1)

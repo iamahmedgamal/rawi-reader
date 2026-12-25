@@ -51,6 +51,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private var wake: PowerManager.WakeLock? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var ttsInitDone = false
     private var focusReq: AudioFocusRequest? = null
 
     private var doc: Doc? = null
@@ -108,6 +109,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             paraAttempts.remove(key)
         }
         store.phoneVoiceChosen = false
+        onDeviceSkip = -1
         Reader.state.value = Reader.state.value.copy(voiceNeedsNetwork = false, voiceNeedsNetworkReason = "")
         if (playing) speakCurrent() else playNow()
     }
@@ -115,10 +117,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     /** One place that puts the "needs a connection" state on screen, with the reason that caused it. */
     private fun markNeedsNetwork(reason: String) {
         neuralFailReason = reason
-        Reader.state.value = Reader.state.value.copy(
-            voiceNeedsNetwork = true,
-            voiceNeedsNetworkReason = reason,
-        )
+        Reader.state.value = Reader.state.value.copy(voiceNeedsNetwork = true, voiceNeedsNetworkReason = reason)
+        // A voice failure is a paused player, not a spinner that keeps the screen awake.
+        pauseNow()
     }
 
     /**
@@ -132,6 +133,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
     private var gen = 0
     private var waitingForOcr = false
+    private var awaitingNextChapter = false
+    private var lastProgressWrite = 0L
     /** The answer to "does this phone really have an Arabic voice", measured once per service start. */
     private var probeState = VoiceGuard.State.OK
     private var probeFile: java.io.File? = null
@@ -160,7 +163,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     /** Day (local) on which the Worker said this install's share is spent; online is off until the next day. */
     private var quotaSpentDay: Long? = null
     /** The bundled voice, when one is installed. Null means it falls through to whatever else may speak. */
-    private val speechEngine: SpeechEngine? by lazy { VoiceCatalog.engine(this) }
+    private var speechEngine: LocalRenderEngine? = null
+    private var engineInitDone = false
+    private var destroyed = false
     /** Renders run here: a sentence takes a second or two, and the reading path must not wait for it. */
     private val renderThread = java.util.concurrent.Executors.newSingleThreadExecutor()
     /** A sentence the bundled voice could not say, so the next attempt falls back instead of looping. */
@@ -172,7 +177,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private val ocrPoll = object : Runnable {
         override fun run() {
             if (!playing || !waitingForOcr) return
-            // keep the sentence he was on: reloading at 0 threw him back to the start of the chapter
+            if (awaitingNextChapter) {
+                waitingForOcr = false
+                awaitingNextChapter = false
+                advanceChapter() // refresh the chapter list; never restart the already-read final sentence
+                return
+            }
             loadChapter(chIdx, sIdx)
             if (!waitingForOcr) speakCurrent() else main.postDelayed(this, 3000)
         }
@@ -221,6 +231,16 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         // read with Google's engine when the phone has it: its Arabic voice is the one worth having, and
         // the system default on One UI is Samsung's
         tts = TextToSpeech(this, this, if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else null)
+        // Loading the ONNX session and copying a model cannot delay the first reader frame.
+        renderThread.execute {
+            val loaded = runCatching { VoiceCatalog.engine(applicationContext) }.getOrNull()
+            main.post {
+                if (destroyed) return@post
+                speechEngine = loaded
+                engineInitDone = true
+                if (pendingPlay) { pendingPlay = false; playNow() } else publish()
+            }
+        }
     }
 
     /**
@@ -268,9 +288,21 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
      * phone has no Arabic voice data at all, which the guard in the reading path turns into one plain
      * sentence with the way to install it, never into silent English.
      */
-    private fun arabicLanguage(e: TextToSpeech): Int {
-        val eg = e.setLanguage(Locale("ar", "EG"))
-        return if (eg >= TextToSpeech.LANG_AVAILABLE) eg else e.setLanguage(Locale("ar"))
+    private fun arabicLanguage(e: TextToSpeech): Int = localLanguage(e, "ar")
+
+    /** Selecting a system voice is an explicit fallback; even then only an installed offline voice
+     * that covers this sentence is allowed. setLanguage after setVoice may silently choose a network voice. */
+    private fun localLanguage(e: TextToSpeech, lang: String): Int {
+        val choices = runCatching { e.voices.orEmpty().filter { v ->
+            VoicePrivacy.localPlatformVoice(v.isNetworkConnectionRequired, v.locale.language.equals(lang, true))
+        } }.getOrDefault(emptyList())
+        val selected = choices.sortedWith(compareBy<android.speech.tts.Voice>(
+            { if (it.name == store.voice) 0 else 1 },
+            { if (lang == "ar" && it.locale.country.equals("EG", true)) 0 else 1 },
+            { it.name }
+        )).firstOrNull() ?: return TextToSpeech.LANG_NOT_SUPPORTED
+        return if (e.setVoice(selected) == TextToSpeech.SUCCESS && e.voice?.isNetworkConnectionRequired == false)
+            TextToSpeech.LANG_AVAILABLE else TextToSpeech.LANG_NOT_SUPPORTED
     }
 
     /**
@@ -282,7 +314,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun applyVoice(remember: Boolean = false) {
         runCatching {
             val enginePkg = if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else tts?.defaultEngine.orEmpty()
-            val candidates = tts?.voices?.map { VoicePick.Candidate(enginePkg, it.name, it.locale.toLanguageTag()) }.orEmpty()
+            val candidates = tts?.voices?.filterNot { it.isNetworkConnectionRequired }?.map { VoicePick.Candidate(enginePkg, it.name, it.locale.toLanguageTag()) }.orEmpty()
             val name = VoicePick.best(candidates, store.voice) ?: return
             tts?.voices?.firstOrNull { it.name == name }?.let { v -> tts?.voice = v }
             if (remember) store.voice = name
@@ -294,22 +326,29 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onInit(status: Int) {
-        if (status != TextToSpeech.SUCCESS) return
+        ttsInitDone = true
+        if (status != TextToSpeech.SUCCESS) {
+            if (pendingPlay && engineInitDone) { pendingPlay = false; playNow() }
+            return
+        }
         tts?.setAudioAttributes(
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
         )
         tts?.setSpeechRate(rate)
         applyVoice(remember = store.voice == null)
-        // only now is the engine usable: probing before SUCCESS would refuse every phone
-        probeArabicVoice()
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String) { main.post { onUtteranceStart(id) } }
             override fun onDone(id: String) { main.post { onUtteranceDone(id) } }
             override fun onRangeStart(id: String, start: Int, end: Int, frame: Int) { main.post { onRange(id, start) } }
-            @Deprecated("deprecated") override fun onError(id: String) { main.post { onUtteranceDone(id) } }
+            @Deprecated("deprecated") override fun onError(id: String) { main.post {
+                if (id == "probe") { probeState = VoiceGuard.State.BROKEN_PROBE; return@post }
+                if (id.substringBefore(':').toIntOrNull() == gen && playing) markNeedsNetwork("local-unavailable")
+            } }
         })
         ttsReady = true
+        // The listener must be installed before the probe completes, or the result is silently lost.
+        probeArabicVoice()
         restoreTimer()
         if (pendingPlay) { pendingPlay = false; playNow() }
     }
@@ -357,7 +396,14 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             Reader.ACTION_RATE -> setRate(intent.getFloatExtra("rate", 1f))
             Reader.ACTION_TIMER -> setTimer(intent.getIntExtra("min", 0))
             Reader.ACTION_RETRY_VOICE -> retryNeural()
-            Reader.ACTION_VOICE -> applyVoice()
+            Reader.ACTION_VOICE -> {
+                val resume = doc != null && (playing || Reader.state.value.voiceNeedsNetwork)
+                applyVoice()
+                Reader.state.value = Reader.state.value.copy(voiceMissing = false, voiceWrongLocale = false, voiceFallback = false,
+                    voiceNeedsNetwork = false, voiceNeedsNetworkReason = "")
+                onDeviceSkip = -1
+                if (resume) { if (playing) interrupt(); playNow() } else publish()
+            }
             Reader.ACTION_STOP -> stopAll()
         }
         return START_STICKY
@@ -382,6 +428,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         // and the position is mapped to the part that really exists now instead of being clamped to
         // whatever happens to be last and resuming him in a paragraph he never reached
         val raw = store.progress(id)
+        // loadChapter writes its new position. Read the previous offset before that write, not after.
+        val savedChar = store.savedChar(id)
         val saved = if (store.ocrNext(id) != null && raw.chapter > d.chapters.lastIndex && d.chapters.isNotEmpty())
             com.iamahmedgamal.reader.data.Progress(
                 Reload.chapterAfterOcr(raw.chapter, List(raw.chapter + 1) { it * com.iamahmedgamal.reader.extract.Ocr.PAGES_PER_CHAPTER }, d.chapters.map { it.pageStart }),
@@ -406,8 +454,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         // from the first word of the sentence
         // only when the place did not move: an offset into a sentence that is no longer the same sentence
         // would skip words he has never heard
-        lastChar = com.iamahmedgamal.reader.data.Library.resumeChar(store.savedChar(id), clamped.moved)
+        lastChar = com.iamahmedgamal.reader.data.Library.resumeChar(savedChar, clamped.moved)
         curSentence = sIdx
+        save()
         if (play) playNow()
     }
 
@@ -429,10 +478,14 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             }
         }
         chIdx = i
-        waitingForOcr = text.isBlank()
+        waitingForOcr = text.isBlank() && store.ocrNext(d.id) != null && store.ocrNote(d.id) == null
+        awaitingNextChapter = false
         sentences = Text.sentences(text)
         paras = Paragraphs.split(i, text)
         sIdx = Reload.sentenceAfterOcr(sentence, sentences.size)
+        curSentence = sIdx
+        lastChar = 0; spokenAt = 0L; spokenMs = 0L; spokenFrom = 0; wordIdx = -1
+        onDeviceSkip = -1; clipFailedFor = -1
         save(); publish()
     }
 
@@ -452,9 +505,13 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     // ---- playback ------------------------------------------------------------
 
     private fun playNow() {
-        if (doc == null) { openLast(); return }
-        // wait for the system engine only when there is nothing else to speak with
-        if (!ttsReady && speechEngine == null) { pendingPlay = true; return }
+        val opened = doc ?: run { openLast(); return }
+        if (store.finished(opened.id)) {
+            store.setFinished(opened.id, false)
+            loadChapter(0, 0) // explicit play on a completed book means read it again
+        }
+        if (!engineInitDone || (speechEngine == null && !ttsInitDone)) { pendingPlay = true; publish(); return }
+        pendingPlay = false
         if (!requestFocus()) return
         playing = true
         store.wasPlaying = true
@@ -498,6 +555,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         playing = false; resumeAfterFocus = false
         store.wasPlaying = false
         interrupt()
+        main.removeCallbacks(ocrPoll)
+        save()
         abandonFocus()
         if (wake?.isHeld == true) wake?.release()
         publish()
@@ -577,6 +636,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         // the engine reports characters of what it was handed, which may be the tail of the sentence
         val at = spokenFrom + start
         lastChar = at
+        // A word boundary is a real position. Persist at a bounded pace; a sudden process death
+        // no longer restarts an entire long sentence. Never persist a queued utterance under another index.
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (id.substringAfter(':', "").toIntOrNull() == sIdx && now - lastProgressWrite >= 1500L) {
+            lastProgressWrite = now; save()
+        }
         val w = WordHighlight.indexAt(spokenText, at)
         if (w != wordIdx) { wordIdx = w; publishState() }
     }
@@ -608,22 +673,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         queuedIdx = from + 1
     }
 
-    /** A line that is not in the book, said once before the next chapter: the seam, not a fake sentence. */
-    private var seam: String? = null
-
     private fun speakCurrent() {
+        if (!playing) return
         if (waitingForOcr) { publish(); main.removeCallbacks(ocrPoll); main.postDelayed(ocrPoll, 3000); return }
-        // a chapter boundary is the one place a sound is the right signal: the screen is off and the voice
-        // changes subject. It is said once, it is not part of the text, and it never reaches the position
-        seam?.let { line ->
-            seam = null
-            val e = tts
-            if (e != null && playing) {
-                e.speak(line, TextToSpeech.QUEUE_FLUSH, null, "$gen:seam")
-                armWatch("$gen:seam", line.length, false)
-                return
-            }
-        }
+        // Do not turn a failed, unreadable scan into a chain of empty chapters or a fake finished book.
+        if (sentences.isEmpty() && doc?.id?.let { store.ocrNote(it) } != null) { pauseNow(); return }
         val s = when (val step = SpeakRules.step(sIdx, sentences.size)) {
             SpeakStep.ChapterEnd -> { advanceChapter(); return }
             is SpeakStep.Sentence -> sentences[step.index]
@@ -681,29 +735,19 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (playing) holdAwake()
         // Reaching here means the bundled voice did not speak this sentence: this build has none, or its
         // render failed for this sentence. Latin text is not a failure, it is simply not its language.
-        val plan = VoiceFallback.plan(
-            bundled = when {
-                Text.arabicRatio(s) <= 0.3 -> VoiceFallback.Bundled.READY
-                speechEngine == null -> VoiceFallback.Bundled.ABSENT
-                else -> VoiceFallback.Bundled.FAILED
-            },
-            systemReady = ttsReady && tts != null,
-            alreadyAnnounced = Reader.state.value.voiceFallback,
-        )
-        if (plan.speaker == VoiceFallback.Speaker.NONE) return
-        // The phone's own voice is the one he rejected. It reads only because a person pressed the button
-        // that says so; without that press the screen explains why nothing is being read.
-        if (!store.phoneVoiceChosen) {
-            markNeedsNetwork(neuralFailReason.ifBlank { "silent" })
+        // A platform voice is never automatic, not even for English, and a failed local narrator
+        // cannot trigger a hidden upload or a voice the user did not choose.
+        if (!store.phoneVoiceChosen || !ttsReady || tts == null) {
+            markNeedsNetwork("local-unavailable")
             return
         }
-        if (plan.announce) Reader.state.value = Reader.state.value.copy(
-            voiceFallback = true, voiceNeedsNetwork = false, voiceNeedsNetworkReason = "")
-        val engine = tts ?: return
+        val engine = requireNotNull(tts)
         val arabic = Text.arabicRatio(s) > 0.3
         // Egyptian Arabic first, then any Arabic the phone has, then the engine's default. This is only the
         // request; the guard below is what actually stops Arabic being read in an English voice.
-        val r = if (arabic) arabicLanguage(engine) else engine.setLanguage(Locale.ENGLISH)
+        val r = localLanguage(engine, if (arabic) "ar" else "en")
+        if (r < TextToSpeech.LANG_AVAILABLE) { markNeedsNetwork("offline-voice-missing"); return }
+        Reader.state.value = Reader.state.value.copy(voiceFallback = true, voiceNeedsNetwork = false, voiceNeedsNetworkReason = "", voiceMissing = false)
         if (arabic) {
             // a success code is not proof: the voice actually selected has to be Arabic, and the probe
             // has to have produced sound. Reading Arabic with an English voice is the failure we do not ship.
@@ -714,11 +758,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                     voiceMissing = true,
                     voiceWrongLocale = state == VoiceGuard.State.WRONG_LOCALE
                 )
-                publish()
+                markNeedsNetwork("offline-voice-missing")
                 return
             }
         }
-        val missing = false
         save(); publish()
         val full = spokenFor(s)
         // resuming a paused sentence continues from the word he stopped in, not from its first letter
@@ -729,10 +772,13 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         spokenMs = 0L
         spokenText = full
         spokenFrom = from
-        lastChar = 0
+        lastChar = from
         curSentence = sIdx
         wordIdx = -1
-        engine.speak(if (from > 0) full.substring(from) else full, TextToSpeech.QUEUE_FLUSH, null, "$gen:$sIdx")
+        save()
+        if (engine.speak(if (from > 0) full.substring(from) else full, TextToSpeech.QUEUE_FLUSH, null, "$gen:$sIdx") != TextToSpeech.SUCCESS) {
+            markNeedsNetwork("local-unavailable"); return
+        }
         armWatch("$gen:$sIdx", full.length - from, false)
         queuedIdx = -1
         queueAhead(sIdx)
@@ -762,11 +808,6 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun onUtteranceDone(id: String) {
-        if (id.endsWith(":seam")) {
-            clearWatch()
-            if (playing) speakCurrent()
-            return
-        }
         if (id == "probe") {
             val bytes = probeFile?.length() ?: 0L
             probeState = VoiceGuard.afterProbe(probeState, bytes)
@@ -810,28 +851,45 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun advanceChapter() {
-        val d = doc ?: return
-        val hasNext = chIdx + 1 < d.chapters.size
-        // the timer is only asked when there is a next chapter to stop before: at the end of the book it has
-        // nothing to do, and asking would clear a minutes timer that is already spent
-        val stop = hasNext && sleep.shouldStopBefore(chIdx + 1, System.currentTimeMillis())
-        when (com.iamahmedgamal.reader.player.SpeakRules.chapterEnd(hasNext, stop)) {
-            com.iamahmedgamal.reader.player.SpeakRules.ChapterEnd.FINISH -> {
-                // the last chapter ending is the book ending. Rewinding to chapter 0 here used to erase the
-                // place he got to, and it was the only thing that happened: no word, no mark. Stop where he
-                // is, keep the place, and mark the book finished so the library can offer to start again.
-                store.setFinished(d.id, true)
-                seam = getString(R.string.chapter_seam_end)
-                if (playing) speakCurrent() else pauseNow()
-                publish()
+        var d = doc ?: return
+        // OCR may have appended chapters since playback opened this copy of the document. Never
+        // mark an incomplete scan finished just because its current snapshot ended.
+        if (chIdx + 1 >= d.chapters.size || store.ocrNext(d.id) != null) {
+            store.load(d.id)?.let { d = it; doc = it }
+        }
+        val pending = store.ocrNext(d.id) != null
+        val failed = store.ocrNote(d.id) != null
+        val hasNext = chIdx + 1 < d.chapters.size && (!failed || Text.sentences(d.chapters[chIdx + 1].text).isNotEmpty())
+        val stop = (hasNext || pending) && sleep.shouldStopBefore(chIdx + 1, System.currentTimeMillis())
+        when (SpeakRules.chapterEnd(hasNext, stop, pending, failed)) {
+            SpeakRules.ChapterEnd.FINISH -> {
+                // Stop once. The old synthetic spoken closing line called speakCurrent again and
+                // re-entered this branch indefinitely. No rejected platform voice reads UI filler.
+                if (d.chapters.any { Text.sentences(it.text).isNotEmpty() }) store.setFinished(d.id, true)
+                sIdx = (sentences.size - 1).coerceAtLeast(0)
+                lastChar = 0
+                main.removeCallbacks(timerRunnable); sleep.cancel()
+                store.timerEndChapter = -1; store.timerEndAt = 0L
+                pauseNow()
             }
-            com.iamahmedgamal.reader.player.SpeakRules.ChapterEnd.ADVANCE_PAUSE,
-            com.iamahmedgamal.reader.player.SpeakRules.ChapterEnd.ADVANCE_PLAY -> {
+            SpeakRules.ChapterEnd.WAIT_FOR_OCR -> {
+                awaitingNextChapter = true
+                waitingForOcr = true
+                if (stop) { store.timerEndChapter = -1; pauseNow() }
+                else { publish(); main.removeCallbacks(ocrPoll); main.postDelayed(ocrPoll, 3000) }
+            }
+            SpeakRules.ChapterEnd.OCR_STOPPED -> {
+                store.setFinished(d.id, false)
+                pauseNow()
+            }
+            SpeakRules.ChapterEnd.ADVANCE_PAUSE, SpeakRules.ChapterEnd.ADVANCE_PLAY -> {
                 loadChapter(chIdx + 1, 0)
-                // the end-of-chapter timer has done its job: leave it in the saved state and the next launch
-                // would restore a timer he already used and stop him again at the next chapter
-                seam = getString(R.string.chapter_seam, chIdx + 1)
-                if (stop) { store.timerEndChapter = -1; pauseNow() } else if (playing) speakCurrent()
+                if (stop) { store.timerEndChapter = -1; pauseNow() }
+                else if (playing) {
+                    // Post the next entry: a long run of unreadable chapters cannot overflow the stack.
+                    val generation = gen
+                    main.post { if (playing && gen == generation) speakCurrent() }
+                }
             }
         }
     }
@@ -840,7 +898,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun nextSentenceBlock() {
         val was = playing; interrupt()
         when (val step = SpeakRules.nextBlock(sIdx, sentences.size, chIdx, doc?.chapters?.size ?: 0)) {
-            is BlockStep.Sentence -> { sIdx = step.index; save(); publish() }
+            is BlockStep.Sentence -> { sIdx = step.index; lastChar = 0; spokenAt = 0L; spokenMs = 0L; curSentence = sIdx; save(); publish() }
             is BlockStep.Chapter -> loadChapter(step.index, 0)
             BlockStep.Stay -> Unit
         }
@@ -850,7 +908,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun prevSentenceBlock() {
         val was = playing; interrupt()
         when (val step = SpeakRules.prevBlock(sIdx, chIdx)) {
-            is BlockStep.Sentence -> { sIdx = step.index; save(); publish() }
+            is BlockStep.Sentence -> { sIdx = step.index; lastChar = 0; spokenAt = 0L; spokenMs = 0L; curSentence = sIdx; save(); publish() }
             is BlockStep.Chapter -> loadChapter(step.index, 0)
             BlockStep.Stay -> Unit
         }
@@ -904,7 +962,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun requestFocus(): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 26) {
+            return audio.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        }
         val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -915,7 +977,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         return audio.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
     }
 
-    private fun abandonFocus() { focusReq?.let { audio.abandonAudioFocusRequest(it) }; focusReq = null }
+    @Suppress("DEPRECATION")
+    private fun abandonFocus() {
+        if (android.os.Build.VERSION.SDK_INT < 26) audio.abandonAudioFocus(focusListener)
+        else focusReq?.let { audio.abandonAudioFocusRequest(it) }
+        focusReq = null
+    }
 
     /** True when the phone has a validated internet connection right now. */
     private fun hasValidatedInternet(): Boolean {
@@ -949,8 +1016,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             // a chapter that is still being read from the scan has nothing to speak yet: say so instead of
             // looking stuck, and carry the page progress so the reader can show it
             preparing = waitingForOcr,
-            preparingDone = if (waitingForOcr) com.iamahmedgamal.reader.extract.Ocr.progress.value.done else 0,
-            preparingTotal = if (waitingForOcr) com.iamahmedgamal.reader.extract.Ocr.progress.value.total else 0,
+            preparingDone = if (waitingForOcr && com.iamahmedgamal.reader.extract.Ocr.progress.value.docId == d?.id) com.iamahmedgamal.reader.extract.Ocr.progress.value.done else 0,
+            preparingTotal = if (waitingForOcr && com.iamahmedgamal.reader.extract.Ocr.progress.value.docId == d?.id) com.iamahmedgamal.reader.extract.Ocr.progress.value.total else 0,
+            ocrStoppedPage = d?.id?.let { store.ocrNote(it) },
+            ocrRetryable = d?.id?.let { store.ocrNext(it) != null && store.sourcePdf(it).isFile } == true,
+            bookFinished = d?.id?.let { store.finished(it) } == true,
+            voiceLoading = !engineInitDone || (pendingPlay && !ttsInitDone),
             page = pg,
             word = wordIdx,
             spoken = spokenText,
@@ -994,7 +1065,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     /** Reads a paragraph through the Edge endpoint, on the device, with no server in between. */
     private val neural: EdgeTts by lazy { EdgeTts() }
 
-    private fun neuralReady(): Boolean = store.neuralOn && store.neuralVoice.isNotBlank()
+    private fun neuralReady(): Boolean = VoicePrivacy.ONLINE_BOOK_SPEECH && store.neuralOn && store.neuralVoice.isNotBlank()
 
     /** The cache-key settings for a sentence. rate is applied on the player, so it is always 1.00 here. */
     private fun settingsFor(sentence: Int): String {
@@ -1013,12 +1084,14 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun onlineConfigured(): Boolean {
+        if (!VoicePrivacy.ONLINE_BOOK_SPEECH) return false
         if (neuralReady()) return true
         return runCatching { RemoteConfig(this).current().voiceWorkerUrl.isNotBlank() }.getOrDefault(false) &&
             !store.voice.isNullOrBlank()
     }
 
     private fun prefetchAround(sentence: Int) {
+        if (!VoicePrivacy.ONLINE_BOOK_SPEECH) return
         if (fetching) return
         // a dead or spent online voice backs off (1, 2, 4... up to 15 min) instead of one attempt per sentence
         if (!ProviderPolicy.retryOnlineAfter(onlineFailures, lastOnlineFailureMs, System.currentTimeMillis())) return
@@ -1063,6 +1136,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
      * rate limit or a rejected token costs one request instead of one per paragraph.
      */
     private fun prefetchNeural(sentence: Int) {
+        if (!VoicePrivacy.ONLINE_BOOK_SPEECH) return
         val d = doc ?: return
         val start = paras.indexOfFirst { sentence >= it.sentenceStart && sentence < it.sentenceStart + it.sentenceCount }
         if (start < 0) return
@@ -1117,6 +1191,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     /** Cached audio for the sentence's paragraph, when the device already has it. */
     private fun cachedClipFor(sentence: Int): CachedAudio.Clip? {
+        if (!VoicePrivacy.ONLINE_BOOK_SPEECH) return null
         if (clipFailedFor == sentence) return null
         // the neural voice keys its own files, and it is the voice that reads when it is on: asking for
         // store.voice here would look for the phone's voice files and never find the ones we rendered
@@ -1134,6 +1209,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun playClip(c: CachedAudio.Clip): Boolean {
         val file = File(cacheRoot(), c.path)
         val mp = MediaPlayer()
+        val generation = gen
+        val playingSentence = sIdx
         return try {
             mp.setAudioAttributes(
                 AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -1142,8 +1219,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             mp.setDataSource(file.absolutePath)
             mp.prepare()
             runCatching { mp.playbackParams = mp.playbackParams.setSpeed(rate) }
-            mp.setOnCompletionListener { main.post { onClipDone() } }
-            mp.setOnErrorListener { _, _, _ -> main.post { onClipFailed(sIdx) }; true }
+            mp.setOnCompletionListener { main.post {
+                if (clipPlayer === mp && SpeakRules.acceptsClip(generation, gen, playingSentence, sIdx, playing)) onClipDone()
+            } }
+            mp.setOnErrorListener { _, _, _ -> main.post {
+                if (clipPlayer === mp && SpeakRules.acceptsClip(generation, gen, playingSentence, sIdx, playing)) onClipFailed(playingSentence)
+            }; true }
             mp.start()
             clipPlayer = mp
             clipTimings = loadTimings(c)
@@ -1210,9 +1291,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
      * produces nothing falls back for that sentence only, and the sentence is marked so it cannot loop.
      */
     private fun speakOnDevice(sentence: Int, s: String) {
-        val eng = speechEngine as? PiperEngine
+        val eng = speechEngine
         if (eng == null) { onDeviceSkip = sentence; speakCurrent(); return }
         val text = spokenFor(s)
+        val generation = gen
+        val docId = doc?.id
+        val chapter = chIdx
         val out = File(File(cacheRoot(), "ondevice/" + eng.id),
             AudioCache.key(eng.id, settingsFor(sentence), text) + ".wav")
         val timingsFile = File(out.parentFile, out.name + ".timings.json")
@@ -1231,7 +1315,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                 }
             }.getOrDefault(false)
             main.post {
-                if (!playing || sentence != sIdx) return@post
+                if (!SpeakRules.acceptsClip(generation, gen, sentence, sIdx, playing) || doc?.id != docId || chIdx != chapter) return@post
                 if (ok && playLocalWav(out, sentence)) return@post
                 onDeviceSkip = sentence
                 if (playing) speakCurrent() else publish()
@@ -1248,6 +1332,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     /** The cached-clip player, with the word marks the render produced. */
     private fun playLocalWav(file: File, sentence: Int): Boolean {
         val mp = MediaPlayer()
+        val generation = gen
+        val playingSentence = sIdx
         return try {
             mp.setAudioAttributes(
                 AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -1256,8 +1342,14 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             mp.setDataSource(file.absolutePath)
             mp.prepare()
             runCatching { mp.playbackParams = mp.playbackParams.setSpeed(rate) }
-            mp.setOnCompletionListener { main.post { onClipDone() } }
-            mp.setOnErrorListener { _, _, _ -> main.post { onDeviceSkip = sentence; onClipFailed(sentence) }; true }
+            mp.setOnCompletionListener { main.post {
+                if (clipPlayer === mp && SpeakRules.acceptsClip(generation, gen, playingSentence, sIdx, playing)) onClipDone()
+            } }
+            mp.setOnErrorListener { _, _, _ -> main.post {
+                if (clipPlayer === mp && SpeakRules.acceptsClip(generation, gen, playingSentence, sIdx, playing)) {
+                    onDeviceSkip = sentence; onClipFailed(sentence)
+                }
+            }; true }
             mp.start()
             clipPlayer = mp
             clipTimings = runCatching {
@@ -1332,6 +1424,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun channel() {
+        if (android.os.Build.VERSION.SDK_INT < 26) return
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
     }
@@ -1347,7 +1440,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         try { unregisterReceiver(noisy) } catch (ignored: IllegalArgumentException) { }
+        playing = false; gen++; destroyed = true
         main.removeCallbacksAndMessages(null)
+        stopClip(); abandonFocus(); renderThread.shutdownNow()
         tts?.shutdown(); session.release()
         if (wake?.isHeld == true) wake?.release()
         super.onDestroy()

@@ -60,9 +60,11 @@ fun VoiceSampleButton(store: Store, modifier: Modifier = Modifier) {
             if (t == null || !ready) { failed = true; return@TextButton }
             runCatching {
                 // the voice he picked, when the engine still has it; otherwise the engine's own default
-                store.voice?.let { name -> t.voices?.firstOrNull { it.name == name }?.let { v -> t.voice = v } }
-                t.setLanguage(java.util.Locale("ar"))
-                t.speak(sample, TextToSpeech.QUEUE_FLUSH, null, "sample")
+                val selected = t.voices?.firstOrNull { it.name == store.voice && !it.isNetworkConnectionRequired }
+                    ?: t.voices?.firstOrNull { it.locale.language == "ar" && !it.isNetworkConnectionRequired }
+                    ?: error("No offline voice")
+                check(t.setVoice(selected) == TextToSpeech.SUCCESS)
+                check(t.speak(sample, TextToSpeech.QUEUE_FLUSH, null, "sample") == TextToSpeech.SUCCESS)
             }.onFailure { failed = true }
         }) {
             Icon(Icons.Default.VolumeUp, contentDescription = null, Modifier.size(18.dp))

@@ -97,7 +97,7 @@ object VoiceCatalog {
     fun installed(context: Context): Boolean = TinyVoca.installed(context)
 
     /** The voice that reads, or null when this build carries none. One place decides. */
-    fun engine(context: Context): PiperEngine? = TinyVoca.engine(context)
+    fun engine(context: Context): LocalRenderEngine? = TinyVoca.engine(context)
 }
 
 /**

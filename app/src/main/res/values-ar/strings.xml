@@ -56,7 +56,7 @@
     <string name="text_more">أكثر</string>
     <string name="delete">حذف</string>
     <string name="voice_unavailable">الصوت مش متاح في النسخة دي من التطبيق</string>
-    <string name="voice_unavailable_action">افتح صفحة التنزيل</string>
+    <string name="voice_unavailable_action">افتح جوجل بلاي</string>
     <string name="no_voice">مفيش صوت مثبت للغة دي. ثبت واحد من إعدادات تحويل النص إلى كلام.</string>
     <string name="open_tts">فتح إعدادات الصوت</string>
     <string name="back">رجوع</string>
@@ -114,7 +114,7 @@
     <string name="voice_all">الكل</string>
     <string name="voice_loading">جار قراءة قائمة الأصوات…</string>
     <string name="voice_none">لا يوجد صوت مطابق</string>
-    <string name="voice_note">الصوت بيتحمل أول مرة وبعدها بيقرا من غير نت.</string>
+    <string name="voice_note">دي الأصوات المتثبتة على جهازك اللي بتشتغل من غير نت. ده اختيار إضافي، مش صوت راوي.</string>
     <string name="voice_neural_shakir">شاكر (مصري)</string>
     <string name="voice_neural_hamed">حامد (سعودي)</string>
     <string name="voice_neural_detail">صوت التطبيق</string>
@@ -292,4 +292,14 @@
     <string name="ab_current">الصوت الحالي</string>
     <string name="ab_new">الصوت الجديد</string>
     <string name="ab_sentence">وكان يجلس على المقعد نفسه.</string>
+    <string name="voice_model_action">اختار صوت من الجهاز من غير نت</string>
+    <string name="voice_experimental">صوت عربي تجريبي</string>
+    <string name="voice_local_narrator">صوت القارئ من غير نت</string>
+    <string name="voice_back_to_local">جرب صوت القارئ تاني</string>
+    <string name="voice_local_unavailable_title">الصوت مش متاح</string>
+    <string name="voice_local_unavailable_body">مفيش صوت محلي يقدر يقرا الجزء ده. النص لسه عندك ومتبعتش لأي مكان.</string>
+    <string name="voice_offline_missing">مفيش صوت متثبت للغة دي من غير نت. اختار صوت من جهازك.</string>
+    <string name="play_store">افتح راوي على جوجل بلاي</string>
+    <string name="play_store_unavailable">مقدرناش نفتح جوجل بلاي.</string>
+    <string name="ocr_retry">كمل تجهيز الكتاب</string>
 </resources>
