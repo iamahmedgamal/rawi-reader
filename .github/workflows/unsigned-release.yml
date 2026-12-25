@@ -1,4 +1,4 @@
-name: owner unsigned bundle validation
+name: ReadVoxa owner unsigned bundle validation
 # Retained as manual validation only; do not dispatch Actions. Never downloads an unrelated AAR,
 # attempts a nonexistent wrapper, signs a package, publishes a Github release or distributes APKs.
 on:
@@ -28,7 +28,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: github.event.repository.private
         with:
-          name: rawi-private-unsigned-bundle
+          name: readvoxa-private-unsigned-bundle
           path: app/build/outputs/bundle/release/*.aab
           retention-days: 3
           if-no-files-found: error

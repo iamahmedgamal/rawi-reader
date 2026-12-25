@@ -1,4 +1,4 @@
-name: owner debug validation
+name: ReadVoxa owner debug validation
 # Manual source only. Ahmed's standing rule: do not dispatch Actions. No public APK publishing.
 on:
   workflow_dispatch:
@@ -39,7 +39,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: github.event.repository.private
         with:
-          name: rawi-private-debug
+          name: readvoxa-private-debug
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 3
           if-no-files-found: error

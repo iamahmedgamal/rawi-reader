@@ -1,4 +1,4 @@
-name: owner Play bundle validation
+name: ReadVoxa owner Play bundle validation
 # PREPARED, NOT DISPATCHED. Ahmed's standing instruction prohibits all Actions runs.
 # Play is the only release destination: this builds an AAB, never a public APK or a GitHub release.
 # The in-project release gate still rejects artifacts until the voice/device/rights acceptance is complete.
@@ -58,7 +58,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: github.event.repository.private
         with:
-          name: rawi-private-play-bundle
+          name: readvoxa-private-play-bundle
           path: app/build/outputs/bundle/release/*.aab
           retention-days: 3
           if-no-files-found: error

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Owner-local Play bundle only. No network publishing or key replacement. The release guard is authoritative.
+# ReadVoxa owner-local Play bundle only. No network publishing or key replacement. The release guard is authoritative.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VC=${1:?usage: tools/build-play-bundle.sh OWNER_CONFIRMED_VERSION_CODE}
@@ -16,4 +16,4 @@ AAB=$(find app/build/outputs/bundle/release -maxdepth 1 -name '*.aab' -print -qu
 test -f "$AAB"
 LC_ALL=C jarsigner -verify "$AAB" | grep -F 'jar verified'
 sha256sum "$AAB"
-echo "Owner-local signed AAB: $AAB"
+echo "ReadVoxa owner-local signed AAB: $AAB"
