@@ -71,6 +71,9 @@ run LibraryViewCheckKt libview \
 run PageMarksKt pagemarks \
   "$SRC/extract/PageText.kt" "$SRC/extract/PageFlow.kt" "$SRC/extract/ArabicFix.kt" "$SRC/extract/Text.kt" "$SRC/data/Doc.kt" tests/PageMarks.kt
 
+run OcrCoverageCheckKt ocrcoverage \
+  "$SRC/extract/OcrCoverage.kt" "$SRC/extract/PageImage.kt" "$SRC/extract/PageText.kt" "$SRC/extract/PageFlow.kt" "$SRC/extract/ArabicFix.kt" "$SRC/extract/Text.kt" "$SRC/data/Doc.kt" tests/OcrCoverageCheck.kt
+
 run BookBandsKt bookbands \
   "$SRC/extract/PageText.kt" "$SRC/extract/PageFlow.kt" "$SRC/extract/ArabicFix.kt" "$SRC/extract/Text.kt" "$SRC/data/Doc.kt" tests/BookBands.kt
 

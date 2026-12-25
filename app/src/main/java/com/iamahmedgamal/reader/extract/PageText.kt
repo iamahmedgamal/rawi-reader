@@ -98,6 +98,8 @@ object PageText {
         val trustedTextLayer: Boolean = false,
         /** Confidence band from the dedicated English OCR engine, not the Arabic dictionary. */
         val englishOcrQuality: Quality? = null,
+        /** Visual evidence of an uncovered ink row; warn, never use it to discard recognised text. */
+        val possibleMissingRows: Boolean = false,
     )
 
     private fun quality(page: Page, dict: Set<String>): Quality {
@@ -131,7 +133,9 @@ object PageText {
         var approximate = 0
         val out = pages.mapIndexed { i, p ->
             val n = firstPage + i
-            when (val q = quality(p, dict)) {
+            val originalQuality = quality(p, dict)
+            val guardedQuality = if (p.possibleMissingRows && originalQuality == Quality.NORMAL) Quality.APPROXIMATE else originalQuality
+            when (val q = guardedQuality) {
                 Quality.NORMAL -> p.text
                 Quality.APPROXIMATE -> { approximate++; markLine(n, q) + "\n" + p.text }
                 Quality.NOT_TEXT -> { unreadable++; markLine(n, q) }

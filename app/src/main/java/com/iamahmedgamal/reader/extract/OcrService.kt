@@ -115,7 +115,7 @@ class OcrService : Service() {
         }
     }
 
-    private data class RawPage(val text: String, val layer: Boolean = false, val english: PageText.Quality? = null)
+    private data class RawPage(val text: String, val layer: Boolean = false, val english: PageText.Quality? = null, val possibleMissingRows: Boolean = false)
 
     private fun readBook(store: Store, id: String, dict: Set<String>, knownWords: Set<String>, arabic: Ocr.Engine, english: Ocr.Engine) {
         val pdf = store.sourcePdf(id)
@@ -166,7 +166,7 @@ class OcrService : Service() {
                                 val selected = if (preferred == OcrLanguage.Language.ENGLISH) requireNotNull(en) else requireNotNull(ar)
                                 val quality = if (preferred == OcrLanguage.Language.ENGLISH)
                                     OcrLanguage.englishQuality(OcrLanguage.evidence(selected.words, OcrLanguage.Language.ENGLISH)) else null
-                                raw.add(RawPage(selected.text, english = quality))
+                                raw.add(RawPage(selected.text, english = quality, possibleMissingRows = selected.possibleMissingRows))
                                 store.saveBoxes(id, p + 1, selected.words)
                             }
                         } catch (e: Exception) {
@@ -185,7 +185,7 @@ class OcrService : Service() {
                     val cleaned = pages.mapIndexed { i, body ->
                         val origin = raw[pageShift + i]
                         val text = if (origin.layer) PageText.joinWrappedLines(ArabicFix.fix(Text.clean(Ocr.dropPageLines(body)))) else Ocr.clean(body)
-                        PageText.Page(text, alphabetLost = ArabicFix.looksUnreadable(text), trustedTextLayer = origin.layer, englishOcrQuality = origin.english)
+                        PageText.Page(text, alphabetLost = ArabicFix.looksUnreadable(text), trustedTextLayer = origin.layer, englishOcrQuality = origin.english, possibleMissingRows = origin.possibleMissingRows)
                     }
                     val guarded = PageText.guardPages(cleaned, dict, next + pageShift + 1)
                     guarded.pages.forEachIndexed { i, text -> store.savePageText(id, next + pageShift + i + 1, text) }
