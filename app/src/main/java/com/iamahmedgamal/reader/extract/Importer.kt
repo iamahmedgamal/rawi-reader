@@ -112,6 +112,18 @@ class Importer(private val ctx: Context, private val store: Store) {
             }
             // When most sampled pages are scans the book goes to the page-by-page path, which reads the text layer where a page has one and OCR where it has none.
             if (scannedPages * 2 > picks.size) {
+                // PdfRenderer on older Android versions cannot reopen a password-protected file. The
+                // password is never saved: keep a readable copy only in the app's private storage.
+                if (d.isEncrypted) {
+                    val unlocked = java.io.File.createTempFile("$id-", ".pdf", copy.parentFile)
+                    try {
+                        d.setAllSecurityToBeRemoved(true)
+                        d.save(unlocked)
+                        if (!unlocked.renameTo(copy)) throw ImportException("cannot open this PDF")
+                    } catch (e: Exception) {
+                        copy.delete(); throw ImportException("cannot open this PDF")
+                    } finally { unlocked.delete() }
+                }
                 // Scanned book: create empty chapters now, fill them by OCR in the background.
                 val chapters = (0 until (pages + Ocr.PAGES_PER_CHAPTER - 1) / Ocr.PAGES_PER_CHAPTER).map { c ->
                     val from = c * Ocr.PAGES_PER_CHAPTER + 1

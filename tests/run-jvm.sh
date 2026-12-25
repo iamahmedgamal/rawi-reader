@@ -239,6 +239,17 @@ else
   echo "main: SKIPPED, jsoup jar not found in ~/.gradle"; fails=$((fails+1))
 fi
 
+# Android's org.json is available at runtime. The JVM recovery suite uses the test-only jar fetched
+# by tools/fetch-test-jars.sh, so it can exercise the exact atomic storage and OCR checkpoint logic.
+if [ -f tests/lib/json-20240303.jar ]; then
+  CP="tests/lib/json-20240303.jar" run RawiRecoveryCheckKt recovery \
+    "$SRC/data/BookFiles.kt" "$SRC/data/OcrCheckpoint.kt" "$SRC/data/Doc.kt" \
+    "$SRC/extract/OcrLanguage.kt" "$SRC/extract/PageText.kt" "$SRC/extract/PageFlow.kt" "$SRC/extract/Text.kt" \
+    "$SRC/extract/ArabicFix.kt" "$SRC/extract/PageAlign.kt" "$SRC/extract/LineOrder.kt" tests/RawiRecoveryCheck.kt
+else
+  case ",${SUITES:-all}," in *,all,*|*,recovery,*) echo "recovery: FAILED, tests/lib JSON jar missing (run tools/fetch-test-jars.sh)"; fails=$((fails+1));; esac
+fi
+
 run PageCheckKt pagecheck \
   "$SRC/pager/PageLayout.kt" "$SRC/extract/PageAlign.kt" "$SRC/extract/Text.kt" \
   "$SRC/data/Doc.kt" "$SRC/extract/Json.kt" "$SRC/extract/PageTrim.kt" "$SRC/player/WordHighlight.kt" \

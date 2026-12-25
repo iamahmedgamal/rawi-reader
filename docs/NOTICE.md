@@ -10,3 +10,7 @@ Deletion path: cached audio is keyed by paragraph, so a book's audio is removed 
 `audio/{voice}/...` objects and its `index/{book}.json`; the app can also clear its local copy
 without touching the book text. Nothing is retained after a delete request beyond the storage
 provider's own short-lived backups.
+
+# Offline OCR models
+
+Tesseract `eng.traineddata`: [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast), Apache License 2.0, source revision `87416418657359cb625c412a48b6e1d6d41c29bd`, SHA-256 `7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2` (4,113,088 bytes). It is acquired and hash-checked at build time, bundled into the APK, and used entirely on device; it never uploads a document. The existing Arabic asset remains unchanged (1,432,056 bytes, SHA-256 `e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729`). English and Arabic run as separate OCR passes when language evidence is uncertain, rather than loading the combined model that previously damaged Arabic scans. A weak English OCR result is marked approximate or unreadable instead of being called certain. Native synthetic and physical-device OCR quality testing still apply to this route.

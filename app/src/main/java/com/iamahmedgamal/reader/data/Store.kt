@@ -11,13 +11,16 @@ import com.iamahmedgamal.reader.extract.PageBoxes
 class Store(private val ctx: Context) {
     private val dir = File(ctx.filesDir, "docs").also { it.mkdirs() }
     private val prefs = ctx.getSharedPreferences("progress", Context.MODE_PRIVATE)
+    // OCR, the reader service and activities each create a Store; an instance lock would not protect
+    // them from one another. Atomic replacement also keeps concurrent readers off partial JSON.
+    private companion object { val writeLock = Any() }
 
     fun add(title: String, chapters: List<Chapter>, id: String = UUID.randomUUID().toString().take(12)): Doc {
         val doc = Doc(id, title, chapters)
         val arr = JSONArray()
         chapters.forEach { arr.put(JSONObject().put("t", it.title).put("x", it.text).put("p", it.pageStart)) }
-        File(dir, "$id.json").writeText(JSONObject().put("title", title).put("chapters", arr).toString())
-        File(dir, "$id.meta").writeText(
+        BookFiles.write(File(dir, "$id.json"), JSONObject().put("title", title).put("chapters", arr).toString())
+        BookFiles.write(File(dir, "$id.meta"),
             JSONObject().put("title", title).put("n", chapters.size).put("at", System.currentTimeMillis()).toString()
         )
         // a book just imported has not been listened to: it opens at its first sentence, whatever a
@@ -28,30 +31,30 @@ class Store(private val ctx: Context) {
 
     /** Scanned books: chapters start empty and are filled by OCR in the background. */
     /** Replace every chapter's text, keeping the chapter list's titles and page starts as they are. */
-    @Synchronized fun replaceChapterTexts(id: String, texts: List<String>) {
+    fun replaceChapterTexts(id: String, texts: List<String>) = synchronized(writeLock) {
         runCatching {
             val f = File(dir, "$id.json")
             val j = JSONObject(f.readText())
             val arr = j.getJSONArray("chapters")
             for (i in 0 until minOf(arr.length(), texts.size)) arr.getJSONObject(i).put("x", texts[i])
-            f.writeText(j.toString())
-        }
+            BookFiles.write(f, j.toString())
+        }.getOrThrow()
     }
 
-    @Synchronized fun updateChapter(id: String, idx: Int, text: String) {
+    fun updateChapter(id: String, idx: Int, text: String) = synchronized(writeLock) {
         val f = File(dir, "$id.json")
         val j = JSONObject(f.readText())
         j.getJSONArray("chapters").getJSONObject(idx).put("x", text)
-        f.writeText(j.toString())
+        BookFiles.write(f, j.toString())
     }
 
     /** How many pages of this book the text path could not read, and how many pages it has. */
-    fun setUnreadable(id: String, unreadable: Int, pages: Int) {
+    fun setUnreadable(id: String, unreadable: Int, pages: Int) = synchronized(writeLock) {
         runCatching {
             val f = File(dir, "$id.meta")
             val j = JSONObject(f.readText())
-            f.writeText(j.put("u", unreadable).put("pg", pages).toString())
-        }
+            BookFiles.write(f, j.put("u", unreadable).put("pg", pages).toString())
+        }.getOrThrow()
     }
 
     fun unreadable(id: String): Pair<Int, Int>? = runCatching {
@@ -133,13 +136,13 @@ class Store(private val ctx: Context) {
     }.sortedByDescending { it.createdAt }
 
     /** The file type, recorded once at import so the library can say what a book is without guessing. */
-    fun setKind(id: String, kind: String) {
+    fun setKind(id: String, kind: String) = synchronized(writeLock) {
         runCatching {
             val f = File(dir, "$id.meta")
             val j = JSONObject(f.readText())
             j.put("k", kind)
-            f.writeText(j.toString())
-        }
+            BookFiles.write(f, j.toString())
+        }.getOrThrow()
     }
 
     /**
@@ -186,45 +189,59 @@ class Store(private val ctx: Context) {
         })
     }.getOrNull()
 
-    /** Drops the placeholder chapters a scanned import starts with, before the real ones are written. */
-    @Synchronized fun clearChapters(id: String) { writeChapters(id, emptyList()) }
+    /** Cursor and chapter list are recovered together, including a crash before SharedPreferences was updated. */
+    internal fun ocrCursor(id: String): OcrCheckpoint.Cursor = synchronized(writeLock) {
+        val j = JSONObject(File(dir, "$id.json").readText())
+        OcrCheckpoint.cursor(j, ocrNext(id) ?: 0, unreadable(id)?.first ?: 0)
+    }
 
-    /** Appends chapters as the OCR reads the book, keeping the ones already written. */
-    @Synchronized fun appendChapters(id: String, more: List<Chapter>) {
-        if (more.isEmpty()) return
-        writeChapters(id, (load(id)?.chapters ?: emptyList()) + more)
+    /** Publish one complete batch, then mirror derived metadata and the legacy pending flag. */
+    internal fun commitOcrBatch(id: String, start: Int, end: Int, total: Int, more: List<Chapter>, bad: Int) = synchronized(writeLock) {
+        val f = File(dir, "$id.json")
+        val j = JSONObject(f.readText())
+        OcrCheckpoint.append(j, start, end, total, more, bad, unreadable(id)?.first ?: 0)
+        BookFiles.write(f, j.toString())
+        syncOcrMetadata(id, j)
+        setOcrNext(id, if (end == total) null else end)
+        clearOcrNote(id)
+    }
+
+    /** Last batch may already be on disk even when the legacy pending flag survived a process death. */
+    internal fun reconcileOcr(id: String, total: Int): Int = synchronized(writeLock) {
+        val j = JSONObject(File(dir, "$id.json").readText())
+        val next = OcrCheckpoint.cursor(j, ocrNext(id) ?: 0, unreadable(id)?.first ?: 0).next.coerceIn(0, total)
+        if (j.has("ocr_done")) syncOcrMetadata(id, j)
+        setOcrNext(id, if (next == total) null else next)
+        if (next == total) clearOcrNote(id)
+        next
+    }
+
+    private fun syncOcrMetadata(id: String, book: JSONObject) {
+        val f = File(dir, "$id.meta")
+        val previous = JSONObject(f.readText())
+        BookFiles.write(f, OcrCheckpoint.metadata(previous, book, System.currentTimeMillis()).toString())
     }
 
     private fun writeChapters(id: String, chapters: List<Chapter>) {
-        runCatching {
-            val f = File(dir, "$id.json")
-            val j = JSONObject(f.readText())
-            val arr = JSONArray()
-            chapters.forEach { arr.put(JSONObject().put("t", it.title).put("x", it.text).put("p", it.pageStart)) }
-            j.put("chapters", arr)
-            f.writeText(j.toString())
-            File(dir, "$id.meta").writeText(
-                JSONObject().put("title", j.getString("title")).put("n", chapters.size)
-                    .put("at", File(dir, "$id.meta").let { m -> runCatching { JSONObject(m.readText()).getLong("at") }.getOrDefault(System.currentTimeMillis()) })
-                    .toString()
-            )
-        }
+        val f = File(dir, "$id.json")
+        val j = JSONObject(f.readText()).put("chapters", OcrCheckpoint.chapters(chapters))
+        BookFiles.write(f, j.toString())
+        syncOcrMetadata(id, j)
     }
 
     /** One page's cleaned OCR text, kept so the chapters can be rebuilt without reading the scan again. */
-    fun savePageText(id: String, page: Int, text: String) {
-        runCatching {
-            val d = File(File(dir, "pages").apply { mkdirs() }, id).apply { mkdirs() }
-            File(d, "$page.txt").writeText(text)
-        }
+    fun savePageText(id: String, page: Int, text: String) = synchronized(writeLock) {
+        // Failure must stop the current batch rather than silently mark a page complete.
+        val d = File(File(dir, "pages"), id)
+        BookFiles.write(File(d, "$page.txt"), text)
     }
 
-    fun pageTexts(id: String): List<String> {
-        val d = File(File(dir, "pages"), id)
-        val files = d.listFiles() ?: return emptyList()
-        return files.filter { it.name.endsWith(".txt") }
-            .sortedBy { it.nameWithoutExtension.toIntOrNull() ?: Int.MAX_VALUE }
-            .map { runCatching { it.readText() }.getOrDefault("") }
+    private fun numberedPages(id: String): List<Pair<Int, String>> {
+        val files = File(File(dir, "pages"), id).listFiles() ?: return emptyList()
+        return files.mapNotNull { f ->
+            val page = f.nameWithoutExtension.toIntOrNull()?.takeIf { it > 0 }
+            if (page == null || f.extension != "txt") null else page to runCatching { f.readText() }.getOrDefault("")
+        }.sortedBy { it.first }
     }
 
     fun hasPageTexts(id: String): Boolean = File(File(dir, "pages"), id).listFiles()?.any { it.name.endsWith(".txt") } == true
@@ -234,22 +251,27 @@ class Store(private val ctx: Context) {
      * that was OCR'd before the fix without reading the scan again. Returns the chapter count, 0 when the
      * book has no saved pages.
      */
-    @Synchronized fun rebuildChaptersFromPages(id: String): Int {
-        val pages = pageTexts(id)
-        if (pages.isEmpty()) return 0
+    fun rebuildChaptersFromPages(id: String): Int = synchronized(writeLock) {
+        val numbered = numberedPages(id)
+        if (numbered.isEmpty()) return@synchronized 0
+        val offset = numbered.first().first - 1
+        val byNumber = numbered.toMap()
+        val pages = (numbered.first().first..numbered.last().first).map { byNumber[it].orEmpty() }
         val splits = com.iamahmedgamal.reader.extract.Chaptering.of(
             pages, com.iamahmedgamal.reader.extract.Ocr.PAGES_PER_CHAPTER
-        ) { a, b -> ctx.getString(com.iamahmedgamal.reader.R.string.pages_range, a, b) }
-        if (splits.isEmpty()) return 0
-        writeChapters(id, splits.map { Chapter(it.title, it.text.trim().ifBlank { "." }, it.pageStart) })
-        return splits.size
+        ) { a, b -> ctx.getString(com.iamahmedgamal.reader.R.string.pages_range, a + offset, b + offset) }
+        if (splits.isEmpty()) return@synchronized 0
+        writeChapters(id, splits.map { Chapter(it.title, it.text.trim().ifBlank { "." }, it.pageStart + offset) })
+        splits.size
     }
 
     /** Size of the scan kept for this book, in bytes; 0 when there is none. */
     fun scanBytes(id: String): Long = sourcePdf(id).let { if (it.isFile) it.length() else 0L }
 
     /** "Delete the scan, keep the text": drops the PDF only, the chapters and word boxes stay. */
-    fun dropScan(id: String): Boolean = runCatching { sourcePdf(id).delete() }.getOrDefault(false)
+    fun dropScan(id: String): Boolean = synchronized(writeLock) {
+        if (ocrNext(id) != null) false else runCatching { sourcePdf(id).delete() }.getOrDefault(false)
+    }
 
     /**
      * Whether the over-80 MB scan warning was already shown for this book. It is shown once, not on every
@@ -288,12 +310,16 @@ class Store(private val ctx: Context) {
     fun listenedWords(id: String): Int = prefs.getInt("lw_$id", 0)
     fun listenedMs(id: String): Long = prefs.getLong("lm_$id", 0L)
 
-    fun delete(id: String) {
+    fun delete(id: String) = synchronized(writeLock) {
         File(dir, "$id.json").delete(); File(dir, "$id.meta").delete(); File(dir, "$id.raw.txt").delete()
         File(dir, "$id.rawch.json").delete()
+        File(File(dir, "pages"), id).deleteRecursively()
+        File(File(dir, "boxes"), id).deleteRecursively()
         coverFile(id).delete()
-        prefs.edit().remove("p_$id").remove("ocr_$id").remove("o_$id").remove("f_$id").remove("sw_$id")
-            .remove("lw_$id").remove("lm_$id").remove("cf_$id").apply()
+        prefs.edit().apply {
+            listOf("p", "ocr", "o", "f", "sw", "lw", "lm", "cf", "tk", "mr", "rv", "mrk", "pg", "cn", "on", "fin").forEach { remove("${it}_$id") }
+            if (lastDocId == id) { remove("last"); putBoolean("was_playing", false) }
+        }.apply()
         sourcePdf(id).delete()
     }
 

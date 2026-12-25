@@ -22,17 +22,20 @@ object Ocr {
     const val LINE_CONF = 50.0
     private val pageLine = Regex("^[-–—\\s]*(صفحة|ص|Page|page)?\\s*[\\d٠-٩]+(\\s*(من|of|/)\\s*[\\d٠-٩]+)?[-–—\\s]*$")
 
-    /** Copies the bundled Arabic model out of assets (Tesseract needs a real directory). Returns the parent of tessdata/. */
-    fun dataDir(ctx: Context): String {
+    /** Both assets arrive with the app; no OCR book or image ever leaves the device. */
+    @Synchronized fun dataDir(ctx: Context): String {
         val root = File(ctx.filesDir, "ocr")
-        // Arabic only: with the English model loaded too, Tesseract reads flourishes, stamps and
-        // illustration fragments as Latin words ("Gall") and drops the Arabic word they sat on.
-        for (lang in listOf("ara")) {
-            val f = File(root, "tessdata/$lang.traineddata")
-            if (!f.exists()) {
-                f.parentFile!!.mkdirs()
-                ctx.assets.open("tessdata/$lang.traineddata").use { i -> f.outputStream().use { o -> i.copyTo(o) } }
-            }
+        for ((lang, bytes) in listOf("ara" to 1432056L, "eng" to 4113088L)) {
+            val target = File(root, "tessdata/$lang.traineddata")
+            if (target.isFile && target.length() == bytes) continue
+            target.parentFile!!.mkdirs()
+            val temp = File.createTempFile("$lang-", ".part", target.parentFile)
+            try {
+                ctx.assets.open("tessdata/$lang.traineddata").use { input ->
+                    temp.outputStream().use { output -> input.copyTo(output) }
+                }
+                check(temp.length() == bytes && temp.renameTo(target)) { "OCR model could not be installed" }
+            } finally { temp.delete() }
         }
         return root.absolutePath
     }
@@ -44,9 +47,9 @@ object Ocr {
     fun looksScanned(extractedSample: String, pagesSampled: Int) =
         extractedSample.count { !it.isWhitespace() } < 40 * pagesSampled.coerceAtLeast(1)
 
-    class Engine(private val ctx: Context) : AutoCloseable {
+    class Engine(private val ctx: Context, private val language: OcrLanguage.Language = OcrLanguage.Language.ARABIC) : AutoCloseable {
         private val api = TessBaseAPI().also {
-            check(it.init(dataDir(ctx), "ara")) { "OCR model failed to load" }
+            check(it.init(dataDir(ctx), language.code)) { "OCR model failed to load" }
             it.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
         }
 
@@ -58,9 +61,14 @@ object Ocr {
          *  on a line of their own, and left in it is read aloud as if it were part of the book. */
         fun pageAndWords(r: PdfRenderer, index: Int): PageResult {
             r.openPage(index).use { p ->
-                val renderW = 1600
-                val renderH = (renderW.toFloat() * p.height / p.width).toInt()
+                // Keep the established 1600px width on normal pages, but bound a pathological page
+                // aspect ratio so bitmap + lighting-array memory cannot grow without limit.
+                val ratio = p.height.toDouble() / p.width.coerceAtLeast(1)
+                require(ratio > 0.0 && ratio <= 5000.0) { "Invalid PDF page dimensions" }
+                val renderW = minOf(1600, kotlin.math.sqrt(5_000_000.0 / ratio).toInt(), (5000.0 / ratio).toInt()).coerceAtLeast(1)
+                val renderH = (renderW * ratio).toInt().coerceAtLeast(1)
                 val bmp = Bitmap.createBitmap(renderW, renderH, Bitmap.Config.ARGB_8888)
+                try {
                 bmp.eraseColor(Color.WHITE)
                 p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                 evenLight(bmp)
@@ -80,7 +88,7 @@ object Ocr {
                         val conf = it.confidence(LV)
                         if (!first && it.isAtBeginningOf(LL)) line++
                         first = false
-                        val word = OcrRepair.word(ctx, raw.trim(), conf)
+                        val word = if (language.rtl) OcrRepair.word(ctx, raw.trim(), conf) else raw.trim()
                         if (word.isBlank() || (conf in 0f..NOISE_CONF)) continue
                         val box = runCatching { it.getBoundingRect(LV) }.getOrNull() ?: continue
                         words.add(PageAlign.Word(word,
@@ -102,8 +110,9 @@ object Ocr {
                         idx.minOf { words[it].top }, idx.maxOf { words[it].bottom },
                         idx.minOf { words[it].left }, idx.maxOf { words[it].right })
                 }
-                val reading = LineOrder.order(lineBoxes, renderW)
-                val dict = OcrRepair.dictionary(ctx)
+                // Word boxes were already converted to source-page pixels; use that width here.
+                val reading = LineOrder.order(lineBoxes, p.width, language.rtl)
+                val dict = if (language.rtl) OcrRepair.dictionary(ctx) else emptyMap()
                 val sb = StringBuilder()
                 val kept = ArrayList<PageAlign.Word>()
                 var firstLine = true
@@ -112,7 +121,8 @@ object Ocr {
                     if (ln !in keep) continue
                     if (!firstLine) sb.append('\n')
                     firstLine = false
-                    val joined = OcrRepair.joinSplit(lines.getValue(ln).map { words[it] }, dict,
+                    val lineWords = lines.getValue(ln).map { words[it] }
+                    val joined = if (!language.rtl) lineWords else OcrRepair.joinSplit(lineWords, dict,
                         { it.text }, { it.conf },
                         { a, b, m -> PageAlign.Word(m, minOf(a.left, b.left), minOf(a.top, b.top),
                             maxOf(a.right, b.right), maxOf(a.bottom, b.bottom), minOf(a.conf, b.conf)) })
@@ -120,8 +130,8 @@ object Ocr {
                     kept.addAll(joined)
                 }
                 val text = if (words.isEmpty()) api.getUTF8Text().orEmpty() else sb.toString()
-                api.clear(); bmp.recycle()
                 return PageResult(text, kept)
+                } finally { runCatching { api.clear() }; bmp.recycle() }
             }
         }
 

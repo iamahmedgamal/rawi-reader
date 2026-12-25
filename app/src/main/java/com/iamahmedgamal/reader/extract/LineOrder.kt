@@ -16,7 +16,7 @@ object LineOrder {
     class Line(val top: Int, val bottom: Int, val left: Int, val right: Int)
 
     /** Returns the indices of [lines] in reading order. */
-    fun order(lines: List<Line>, pageWidth: Int): IntArray {
+    fun order(lines: List<Line>, pageWidth: Int, rightToLeft: Boolean = true): IntArray {
         if (lines.size < 2) return lines.indices.toList().toIntArray()
         val gutter = gutterOf(lines, pageWidth)
         val indexed = lines.mapIndexed { i, l -> i to l }
@@ -25,8 +25,9 @@ object LineOrder {
         } else {
             val right = indexed.filter { it.second.left >= gutter || (it.second.left < gutter && it.second.right > gutter) }
             val left = indexed.filter { it.second.right <= gutter }
-            (right.sortedWith(compareBy({ it.second.top }, { it.first })) +
-                left.sortedWith(compareBy({ it.second.top }, { it.first }))).map { it.first }.toIntArray()
+            val columns = if (rightToLeft) listOf(right, left) else listOf(left, right)
+            columns.flatMap { it.sortedWith(compareBy({ line -> line.second.top }, { line -> line.first })) }
+                .map { it.first }.toIntArray()
         }
     }
 

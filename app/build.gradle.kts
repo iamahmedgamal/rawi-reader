@@ -1,5 +1,7 @@
 import java.io.File
 import java.util.Base64
+import java.security.MessageDigest
+import java.net.URI
 
 plugins {
     id("com.android.application")
@@ -170,3 +172,33 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.26.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.26.0")
 }
+
+// English OCR is part of the offline APK, fetched from the upstream Apache-2.0 repository at build time
+// rather than committing a multi-megabyte model to every work checkpoint. No runtime network is needed.
+val englishOcrAssets = layout.buildDirectory.dir("generated/rawi-ocr-assets")
+val prepareEnglishOcr by tasks.registering {
+    val target = englishOcrAssets.map { it.file("tessdata/eng.traineddata") }
+    outputs.file(target)
+    val expected = "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
+    inputs.property("modelSha256", expected)
+    doLast {
+        val output = target.get().asFile
+        fun digest(f: File) = MessageDigest.getInstance("SHA-256").let { md ->
+            f.inputStream().use { input -> val buf = ByteArray(65536); while (true) { val n = input.read(buf); if (n < 0) break; md.update(buf, 0, n) } }
+            md.digest().joinToString("") { "%02x".format(it) }
+        }
+        if (!output.isFile || digest(output) != expected) {
+            output.parentFile.mkdirs()
+            val temp = File.createTempFile("eng-", ".part", output.parentFile)
+            try {
+                val connection = URI("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/eng.traineddata").toURL().openConnection()
+                connection.connectTimeout = 15000
+                connection.readTimeout = 45000
+                connection.getInputStream().use { input -> temp.outputStream().use { out -> input.copyTo(out) } }
+                check(digest(temp) == expected && temp.renameTo(output)) { "English OCR asset did not match the pinned SHA-256" }
+            } finally { temp.delete() }
+        }
+    }
+}
+android.sourceSets.getByName("main").assets.srcDir(englishOcrAssets)
+tasks.named("preBuild").configure { dependsOn(prepareEnglishOcr) }

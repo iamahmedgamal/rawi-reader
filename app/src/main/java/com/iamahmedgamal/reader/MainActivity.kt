@@ -298,11 +298,11 @@ class MainActivity : ComponentActivity() {
         // one look at the list for a book whose scan is over 80 MB and has not been warned about yet
         // the chapter count on a scanned book's row changes as the OCR replaces the placeholder blocks,
         // so the list is re-read when the reading moves on instead of showing a stale total
-        LaunchedEffect(ocr.done) { if (ocr.docId != null) docs = store.list() }
+        LaunchedEffect(ocr) { docs = store.list() }
         LaunchedEffect(docs) {
             if (bigScan == null) docs.firstOrNull {
                 val b = store.scanBytes(it.id)
-                b > 80L * 1024 * 1024 && !store.scanWarned(it.id)
+                b > 80L * 1024 * 1024 && store.ocrNext(it.id) == null && !store.scanWarned(it.id)
             }?.let { bigScan = it }
         }
         if (intro) { IntroScreen { store.seenIntro = true; intro = false }; return }
@@ -317,7 +317,12 @@ class MainActivity : ComponentActivity() {
         pendingDelete?.let { d -> AlertDialog(onDismissRequest = { pendingDelete = null },
             title = { Text(stringResource(R.string.delete)) },
             text = { Text(stringResource(R.string.delete_ask, d.title)) },
-            confirmButton = { TextButton({ store.delete(d.id); docs = store.list(); pendingDelete = null }) { Text(stringResource(R.string.delete)) } },
+            confirmButton = { TextButton({
+                if (Reader.state.value.docId == d.id) Reader.send(this@MainActivity, Reader.ACTION_STOP)
+                if (store.ocrNext(d.id) != null) com.iamahmedgamal.reader.extract.OcrService.cancel(this@MainActivity, d.id)
+                else store.delete(d.id)
+                docs = store.list(); pendingDelete = null
+            }) { Text(stringResource(R.string.delete)) } },
             dismissButton = { TextButton({ pendingDelete = null }) { Text(stringResource(R.string.cancel)) } }) }
         // a scan is never deleted silently: above 80 MB it is one warning, once, and the choice is his
         bigScan?.let { d ->
@@ -326,8 +331,10 @@ class MainActivity : ComponentActivity() {
                 title = { Text(stringResource(R.string.scan_big_title)) },
                 text = { Text(stringResource(R.string.scan_big_body, d.title, com.iamahmedgamal.reader.data.Sizes.text(bytes))) },
                 confirmButton = { TextButton({
-                    store.dropScan(d.id); store.markScanWarned(d.id); docs = store.list(); bigScan = null
-                    notice = getString(R.string.scan_dropped)
+                    val dropped = store.dropScan(d.id)
+                    if (dropped) store.markScanWarned(d.id)
+                    docs = store.list(); bigScan = null
+                    notice = getString(if (dropped) R.string.scan_dropped else R.string.scan_drop_failed)
                 }) { Text(stringResource(R.string.drop_scan)) } },
                 dismissButton = { TextButton({ store.markScanWarned(d.id); bigScan = null }) { Text(stringResource(R.string.keep_scan)) } }) }
         notice?.let { m -> AlertDialog(onDismissRequest = { notice = null }, confirmButton = { TextButton({ notice = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(m) }) }
@@ -409,10 +416,10 @@ class MainActivity : ComponentActivity() {
                     onOpen = { r -> Reader.open(this@MainActivity, r.id, play = true); screen = "reader" },
                     onDelete = { r -> pendingDelete = docs.firstOrNull { it.id == r.id } },
                     onDropScan = { r ->
-                        store.dropScan(r.id); docs = store.list()
-                        notice = getString(R.string.scan_dropped)
+                        val dropped = store.dropScan(r.id); docs = store.list()
+                        notice = getString(if (dropped) R.string.scan_dropped else R.string.scan_drop_failed)
                     },
-                    scanBytesOf = { id -> store.scanBytes(id) },
+                    scanBytesOf = { id -> if (store.ocrNext(id) != null) 0L else store.scanBytes(id) },
                 )
             }
         }
@@ -632,7 +639,7 @@ class MainActivity : ComponentActivity() {
                 // its private copy and the chapters already written go with it. A cancel that arrives
                 // after the last page is a late one and the import stands.
                 TextButton({
-                    com.iamahmedgamal.reader.extract.OcrService.cancel(d.id)
+                    com.iamahmedgamal.reader.extract.OcrService.cancel(this@MainActivity, d.id)
                     reviewDoc = null
                     reviewMachineRead = false
                     docs = store.list()

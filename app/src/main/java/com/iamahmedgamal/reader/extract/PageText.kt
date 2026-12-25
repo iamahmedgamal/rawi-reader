@@ -96,6 +96,8 @@ object PageText {
         val alphabetLost: Boolean = false,
         /** The PDF text layer supplied this page; Arabic OCR dictionary scores do not measure English. */
         val trustedTextLayer: Boolean = false,
+        /** Confidence band from the dedicated English OCR engine, not the Arabic dictionary. */
+        val englishOcrQuality: Quality? = null,
     )
 
     private fun quality(page: Page, dict: Set<String>): Quality {
@@ -103,6 +105,7 @@ object PageText {
         // A text-layer PDF containing English or Latin-heavy bilingual prose is not an Arabic OCR
         // sample. The Arabic dictionary would give every such page a zero and delete its words.
         // Only bypass the Arabic score for an actual text layer, never for raw OCR guesses.
+        if (page.englishOcrQuality != null) return page.englishOcrQuality
         if (page.trustedTextLayer) {
             val latin = page.text.count { it.isLetter() && Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN }
             val letters = page.text.count { it.isLetter() }

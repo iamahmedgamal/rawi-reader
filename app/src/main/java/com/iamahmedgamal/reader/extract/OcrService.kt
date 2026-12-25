@@ -4,37 +4,79 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.pdf.PdfRenderer
+import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.iamahmedgamal.reader.R
+import com.iamahmedgamal.reader.data.Chapter
 import com.iamahmedgamal.reader.data.Store
-import com.iamahmedgamal.reader.player.Reader
 import kotlin.concurrent.thread
 
-/** Reads scanned PDFs page by page in the background, 8 pages per chapter, saving after every chapter. */
+/** Resumable on-device OCR. A document's batch cursor and chapters commit as one whole file. */
 class OcrService : Service() {
-    @Volatile private var running = false
-    private var wake: PowerManager.WakeLock? = null
+    private val main = Handler(Looper.getMainLooper())
+    // Start/finish are both handled on the service's main thread. A second import arriving while
+    // OCR is busy requests another scan of the queue rather than being lost at stopSelf().
+    private var running = false
+    private var requested = false
+    @Volatile private var shuttingDown = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("ocr", getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
-        ServiceCompat.startForeground(this, 2, note(0, 0), if (android.os.Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0)
-        if (!running) {
-            running = true
-            wake = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "reader:ocr")
-            wake?.acquire(8 * 60 * 60 * 1000L)
-            thread(name = "ocr") { try { work() } finally { running = false; wake?.release(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } }
-        }
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("ocr", getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
+        ServiceCompat.startForeground(this, 2, note(0, 0), if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0)
+        requested = true
+        if (!running) launchWorker()
         return START_STICKY
+    }
+
+    private fun launchWorker() {
+        requested = false
+        running = true
+        val wake = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "reader:ocr")
+        wake.acquire(6 * 60 * 60 * 1000L)
+        thread(name = "ocr") {
+            try { work() }
+            catch (e: Exception) {
+                // A model that could not initialize is a stopped import, not an unhandled service crash.
+                val store = Store(this)
+                store.pendingOcr().forEach { id -> store.setOcrNote(id, (store.ocrNext(id) ?: 0) + 1) }
+            } finally {
+                if (wake.isHeld) wake.release()
+                Ocr.progress.value = OcrProgress()
+                main.post {
+                    running = false
+                    if (requested && !shuttingDown) launchWorker() else {
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                    }
+                }
+            }
+        }
+    }
+
+    // Android 15 imposes a time budget on dataSync foreground services. Finish the current native
+    // call without committing a partial batch; a later foreground resume starts from the durable cursor.
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        shuttingDown = true
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        shuttingDown = true
+        super.onDestroy()
     }
 
     private fun note(done: Int, total: Int): Notification =
@@ -45,136 +87,136 @@ class OcrService : Service() {
 
     private fun work() {
         val store = Store(this)
-        // dictionary for the watermark rule's real-words rescue; keyed the way PageFlow keys line words
-        val knownWords = OcrRepair.dictionary(this).keys.mapTo(HashSet()) { PageFlow.key(it) }
-        // the guard's word list is the plain one: the watermark rule keys words differently, the score does not
         val dict = OcrRepair.dictionary(this).keys
-        Ocr.Engine(this).use { engine ->
-            for (id in store.pendingOcr()) {
-                runningIds = runningIds + id
-                if (isCancelled(id)) { runningIds = runningIds - id; dropBook(store, id); continue }
-                var stopped = false
-                val pdf = store.sourcePdf(id)
-                if (!pdf.exists()) { store.setOcrNext(id, null); continue }
-                val layer = try { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(this); com.tom_roush.pdfbox.pdmodel.PDDocument.load(pdf) } catch (e: Throwable) { null }
-                val stripper = com.tom_roush.pdfbox.text.PDFTextStripper().apply { sortByPosition = true }
-                ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
-                    PdfRenderer(fd).use { r ->
-                        val total = r.pageCount
-                        var next = store.ocrNext(id) ?: 0
-                        var anyText = false
-                        var unreadable = 0
-                        var lastChapter = -1
-                        while (next < total) {
-                            // checked before a page, never after the last one: a cancel that arrives with
-                            // the book already complete is a late one and completes the import instead
-                            if (isCancelled(id)) { stopped = true; break }
-                            val end = minOf(next + Ocr.PAGES_PER_CHAPTER, total)
-                            val raw = ArrayList<String>()
-                            for (p in next until end) {
-                                // per-page decision: use the PDF's own text where the page has it, OCR only where it does not
-                                val own = try { layer?.let { stripper.startPage = p + 1; stripper.endPage = p + 1; stripper.getText(it) } } catch (e: Throwable) { null }
-                                if (own != null && !Ocr.looksScanned(own, 1)) {
-                                    raw.add(ArabicFix.fix(Text.clean(own)))
-                                    store.saveBoxes(id, p + 1, emptyList()) // a text page has no boxes to highlight
-                                } else {
-                                    // one page that cannot be read must not take the whole book down with it:
-                                    // keep what is already read, stop at this page, and say which page it was
-                                    val pr = try { engine.pageAndWords(r, p) } catch (e: Throwable) {
-                                        store.setOcrNote(id, p + 1)
-                                        store.setOcrNext(id, p)
-                                        getSystemService(NotificationManager::class.java).cancel(2)
-                                        return@use
-                                    }
-                                    raw.add(pr.text)
-                                    store.saveBoxes(id, p + 1, pr.words) // for the page view
-                                }
-                                Ocr.progress.value = OcrProgress(id, p + 1, total)
-                                getSystemService(NotificationManager::class.java).notify(2, note(p + 1, total))
-                            }
-                            // drop the watermark and running footer first; the front-matter check needs
-                            // the page's own line structure, which cleaning joins into one flow, so it
-                            // runs before cleaning, and only on the first batch
-                            var pages = Ocr.dropRepeatedEdges(raw, knownWords)
-                            var pageShift = 0
-                            if (next == 0) {
-                                // the dropped front matter still occupies pages: its count is kept so every
-                                // page number after it stays the real one
-                                pageShift = PageFlow.frontMatterOffset(pages)
-                                pages = PageFlow.dropFrontMatter(pages)
-                                // the placeholder blocks the import created give way to the real chapters
-                                store.clearChapters(id)
-                            }
-                            val cleaned = pages.map { Ocr.clean(it) }
-                            cleaned.forEachIndexed { i, t -> store.savePageText(id, next + pageShift + i + 1, t) }
-                            if (cleaned.any { it.isNotBlank() }) anyText = true
-                            // real chapters where the scan has headings (الفصل/الباب/الجزء), fixed blocks where it
-                            // has none; every chapter keeps its first page so the page view still finds its way
-                            // the guard sees one page at a time, so a page it cannot read keeps its line in the
-                            // text and never reaches the voice; both import paths count it through the same call
-                            val guarded = PageText.guardPages(cleaned.map { PageText.Page(it) }, dict, next + pageShift + 1)
-                            unreadable += guarded.unreadable
-                            val splits = Chaptering.of(guarded.pages, Ocr.PAGES_PER_CHAPTER) { a, b ->
-                                getString(R.string.pages_range, next + pageShift + a, next + pageShift + b)
-                            }
-                            store.appendChapters(id, splits.map {
-                                com.iamahmedgamal.reader.data.Chapter(it.title, it.text.trim().ifBlank { "." }, it.pageStart + next + pageShift)
-                            })
-                            lastChapter = store.load(id)?.chapters?.lastIndex ?: -1
-                            next = end
-                            store.setOcrNext(id, if (next >= total) null else next)
+        val knownWords = dict.mapTo(HashSet()) { PageFlow.key(it) }
+        Ocr.Engine(this, OcrLanguage.Language.ARABIC).use { arabic ->
+            Ocr.Engine(this, OcrLanguage.Language.ENGLISH).use { english ->
+                for (id in store.pendingOcr()) {
+                    if (shuttingDown) break
+                    val claimed = synchronized(queueLock) {
+                        store.ocrNext(id) != null && processing.add(id)
+                    }
+                    if (!claimed) continue
+                    try {
+                        if (!isCancelled(id)) readBook(store, id, dict, knownWords, arabic, english)
+                    } catch (e: Exception) {
+                        // Do not move the cursor past pages that have not been committed; the next
+                        // attempt redoes at most one eight-page batch instead of permanently losing it.
+                        if (!isCancelled(id)) store.setOcrNote(id, (store.ocrNext(id) ?: 0) + 1)
+                    } finally {
+                        synchronized(queueLock) {
+                            if (cancelled.remove(id) && store.ocrNext(id) != null) store.delete(id)
+                            processing.remove(id)
                         }
-                        store.setUnreadable(id, unreadable, total)
-                        if (!anyText && (store.ocrNext(id) ?: 0) == 0 && total > 0 && store.load(id)?.chapters?.all { it.text.trim().let { t -> t.isEmpty() || t == "." } } == true) store.updateChapter(id, 0, getString(R.string.ocr_no_text))
+                        Ocr.progress.value = OcrProgress()
                     }
                 }
-                try { layer?.close() } catch (e: Throwable) {}
-                runningIds = runningIds - id
-                if (stopped) { dropBook(store, id); continue }
-                // the source PDF stays: the page view reads it, and deleting it here took the page view
-                // away from every scanned book the moment its OCR finished. Store.delete still removes it
-                // with the book itself.
             }
         }
-        Ocr.progress.value = OcrProgress()
+    }
+
+    private data class RawPage(val text: String, val layer: Boolean = false, val english: PageText.Quality? = null)
+
+    private fun readBook(store: Store, id: String, dict: Set<String>, knownWords: Set<String>, arabic: Ocr.Engine, english: Ocr.Engine) {
+        val pdf = store.sourcePdf(id)
+        if (!pdf.isFile) {
+            store.setOcrNote(id, (store.ocrNext(id) ?: 0) + 1)
+            // There is no source to resume. The existing text stays; never present a deleted scan as loading.
+            store.setOcrNext(id, null)
+            return
+        }
+        val layer = try { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(this); com.tom_roush.pdfbox.pdmodel.PDDocument.load(pdf) } catch (e: Exception) { null }
+        try {
+            val stripper = com.tom_roush.pdfbox.text.PDFTextStripper().apply { sortByPosition = true }
+            // PdfRenderer owns the file descriptor. If it cannot open it, close the descriptor here.
+            val fd = ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY)
+            val renderer = try { PdfRenderer(fd) } catch (e: Exception) { fd.close(); throw e }
+            renderer.use { r ->
+                val total = r.pageCount
+                var next = store.reconcileOcr(id, total)
+                var preferred: OcrLanguage.Language? = null
+                while (next < total && !shuttingDown && !isCancelled(id)) {
+                    val end = minOf(next + Ocr.PAGES_PER_CHAPTER, total)
+                    val raw = ArrayList<RawPage>()
+                    for (p in next until end) {
+                        if (shuttingDown || isCancelled(id)) return
+                        val own = try { layer?.let { stripper.startPage = p + 1; stripper.endPage = p + 1; stripper.getText(it) } } catch (e: Exception) { null }
+                        try {
+                            if (own != null && !Ocr.looksScanned(own, 1) && !ArabicFix.looksUnreadable(own)) {
+                                raw.add(RawPage(ArabicFix.fix(Text.clean(own)), layer = true))
+                                val boxes = layer?.let { runCatching { PdfWords.words(it, p + 1) }.getOrDefault(emptyList()) }.orEmpty()
+                                store.saveBoxes(id, p + 1, boxes)
+                            } else {
+                                // First page (or a weak subsequent page) compares two separate engines.
+                                // Arabic plus English in one engine introduced Latin flourishes in Arabic prose.
+                                var ar: PageResult? = null
+                                var en: PageResult? = null
+                                if (preferred != OcrLanguage.Language.ENGLISH) ar = arabic.pageAndWords(r, p)
+                                if (preferred == OcrLanguage.Language.ENGLISH) en = english.pageAndWords(r, p)
+                                val initial = if (preferred == OcrLanguage.Language.ENGLISH) en else ar
+                                val evidence = initial?.let { OcrLanguage.evidence(it.words, preferred ?: OcrLanguage.Language.ARABIC) }
+                                if (preferred == null || evidence == null || !OcrLanguage.confident(evidence)) {
+                                    if (ar == null) ar = arabic.pageAndWords(r, p)
+                                    if (en == null) en = english.pageAndWords(r, p)
+                                    preferred = OcrLanguage.choose(
+                                        OcrLanguage.evidence(requireNotNull(ar).words, OcrLanguage.Language.ARABIC),
+                                        OcrLanguage.evidence(requireNotNull(en).words, OcrLanguage.Language.ENGLISH),
+                                    )
+                                }
+                                val selected = if (preferred == OcrLanguage.Language.ENGLISH) requireNotNull(en) else requireNotNull(ar)
+                                val quality = if (preferred == OcrLanguage.Language.ENGLISH)
+                                    OcrLanguage.englishQuality(OcrLanguage.evidence(selected.words, OcrLanguage.Language.ENGLISH)) else null
+                                raw.add(RawPage(selected.text, english = quality))
+                                store.saveBoxes(id, p + 1, selected.words)
+                            }
+                        } catch (e: Exception) {
+                            store.setOcrNote(id, p + 1)
+                            // The earlier pages in this partial batch aren't committed; retry from next.
+                            return
+                        }
+                        Ocr.progress.value = OcrProgress(id, p + 1, total)
+                        getSystemService(NotificationManager::class.java).notify(2, note(p + 1, total))
+                    }
+                    if (shuttingDown || isCancelled(id)) return
+                    var pages = Ocr.dropRepeatedEdges(raw.map { it.text }, knownWords)
+                    val pageShift = if (next == 0) PageFlow.frontMatterOffset(pages) else 0
+                    if (pageShift > 0) pages = PageFlow.dropFrontMatter(pages)
+                    // Keep OCR lane and real text layer provenance aligned with physical page numbers.
+                    val cleaned = pages.mapIndexed { i, body ->
+                        val origin = raw[pageShift + i]
+                        val text = if (origin.layer) PageText.joinWrappedLines(ArabicFix.fix(Text.clean(Ocr.dropPageLines(body)))) else Ocr.clean(body)
+                        PageText.Page(text, alphabetLost = ArabicFix.looksUnreadable(text), trustedTextLayer = origin.layer, englishOcrQuality = origin.english)
+                    }
+                    val guarded = PageText.guardPages(cleaned, dict, next + pageShift + 1)
+                    guarded.pages.forEachIndexed { i, text -> store.savePageText(id, next + pageShift + i + 1, text) }
+                    val splits = Chaptering.of(guarded.pages, Ocr.PAGES_PER_CHAPTER) { a, b ->
+                        getString(R.string.pages_range, next + pageShift + a, next + pageShift + b)
+                    }
+                    // The cursor is persisted in the chapter JSON itself, before the legacy pending flag.
+                    store.commitOcrBatch(id, next, end, total, splits.map { Chapter(it.title, it.text.trim().ifBlank { "." }, it.pageStart + next + pageShift) }, guarded.unreadable)
+                    next = end
+                }
+            }
+        } finally { runCatching { layer?.close() } }
     }
 
     companion object {
-        /**
-         * Books the reader cancelled while their pass was running. Per book, not per service: the person
-         * pressed cancel on the import in front of them, and stopping the queue would silently cancel a
-         * book they are not looking at.
-         */
-        private val cancelled = java.util.Collections.synchronizedSet(HashSet<String>())
+        private val queueLock = Any()
+        private val processing = HashSet<String>()
+        private val cancelled = HashSet<String>()
 
-        /** The books this pass is working on right now. A cancel for anything else is a late one. */
-        @Volatile private var runningIds: Set<String> = emptySet()
-
-        fun start(ctx: android.content.Context) =
+        fun start(ctx: Context): Boolean = runCatching {
             androidx.core.content.ContextCompat.startForegroundService(ctx, Intent(ctx, OcrService::class.java))
+        }.isSuccess
 
-        /**
-         * Stop one book's pass. A cancel that lands after that book's last page has been written does
-         * nothing: finished work is not discarded. The mark is dropped as soon as its cleanup runs, so
-         * importing the same file again later in the session is not cancelled before it starts.
-         */
-        fun cancel(id: String) {
-            if (id in runningIds) cancelled.add(id)
+        /** Queued books disappear immediately; an active book stops between pages and owns its cleanup. */
+        fun cancel(ctx: Context, id: String) = synchronized(queueLock) {
+            val store = Store(ctx)
+            if (store.ocrNext(id) == null) return@synchronized
+            if (id in processing) cancelled.add(id) else store.delete(id)
+            Unit
         }
 
-        private fun isCancelled(id: String) = id in cancelled
-        private fun clearCancel(id: String) { cancelled.remove(id) }
-    }
-
-    /**
-     * Cancel: the book, its private copy and any chapters already written go, and the shelf is left as it
-     * was. Nothing here touches another book's work.
-     */
-    private fun dropBook(store: Store, id: String) {
-        runCatching { store.sourcePdf(id).delete() }
-        runCatching { store.delete(id) }
-        runCatching { store.setOcrNext(id, null) }
-        clearCancel(id)
-        Ocr.progress.value = OcrProgress()
+        private fun isCancelled(id: String): Boolean = synchronized(queueLock) { id in cancelled }
     }
 }
