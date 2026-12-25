@@ -85,7 +85,7 @@ class ScreenShots {
     }
 
     @Test fun libraryEmpty() {
-        compose.setContent { Frame(light) { LibraryScreen(emptyList(), false, {}, {}, {}, {}, {}, {}, { 0L }) } }
+        compose.setContent { Frame(light) { LibraryScreen(emptyList(), false, {}, {}, {}, {}, {}, {}, { 0L }, onListen = {}) } }
         compose.onRoot().captureRoboImage("build/screenshots/library-empty.png")
     }
 
@@ -98,7 +98,7 @@ class ScreenShots {
     private fun ShelfFrame(books: List<LibRow>) {
         androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
             com.iamahmedgamal.reader.ui.LibraryTopBar({}, {}, {}, {}, showDeveloperActions = false)
-            LibraryScreen(books, false, {}, {}, {}, {}, {}, {}, { 0L })
+            LibraryScreen(books, false, {}, {}, {}, {}, {}, {}, { 0L }, onListen = {})
         }
     }
 
@@ -132,7 +132,7 @@ class ScreenShots {
             Frame(light) {
                 androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
                     com.iamahmedgamal.reader.ui.LibraryTopBar({}, {}, {}, {}, showDeveloperActions = false)
-                    LibraryScreen(rows().take(1), false, {}, {}, {}, {}, { deleted = it.id }, {}, { 0L })
+                    LibraryScreen(rows().take(1), false, {}, {}, {}, {}, { deleted = it.id }, {}, { 0L }, onListen = {})
                 }
             }
         }
@@ -190,7 +190,7 @@ class ScreenShots {
     private fun SheetFrame(scheme: androidx.compose.material3.ColorScheme) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
             androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = scheme.background) {
-                LibraryScreen(rows(), false, {}, {}, {}, {}, {}, {}, { 0L })
+                LibraryScreen(rows(), false, {}, {}, {}, {}, {}, {}, { 0L }, onListen = {})
             }
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0x6B000000)))
             androidx.compose.material3.Surface(
@@ -207,7 +207,7 @@ class ScreenShots {
     private fun SettingsFrame(scheme: androidx.compose.material3.ColorScheme, mode: Int) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
             androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = scheme.background) {
-                LibraryScreen(rows(), false, {}, {}, {}, {}, {}, {}, { 0L })
+                LibraryScreen(rows(), false, {}, {}, {}, {}, {}, {}, { 0L }, onListen = {})
             }
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0x6B000000)))
             androidx.compose.material3.Surface(
@@ -224,7 +224,7 @@ class ScreenShots {
     private fun BarFrame(scheme: androidx.compose.material3.ColorScheme) {
         androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
             com.iamahmedgamal.reader.ui.LibraryTopBar({}, {}, {}, {})
-            LibraryScreen(rows(), false, {}, {}, {}, {}, {}, {}, { 0L })
+            LibraryScreen(rows(), false, {}, {}, {}, {}, {}, {}, { 0L }, onListen = {})
         }
     }
 
@@ -624,7 +624,7 @@ class ScreenShots {
                 else -> r
             }
         }
-        compose.setContent { Frame(light) { LibraryScreen(withCover, false, {}, {}, {}, {}, {}, {}, { 0L }) } }
+        compose.setContent { Frame(light) { LibraryScreen(withCover, false, {}, {}, {}, {}, {}, {}, { 0L }, onListen = {}) } }
         compose.onRoot().captureRoboImage("build/screenshots/library-covers.png")
     }
 

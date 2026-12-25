@@ -184,11 +184,11 @@
     <string name="lib_scan_hint">If the book is photos, ReadVoxa prepares the text first.</string>
     <string name="lib_add">Add a book</string>
     <string name="lib_continue">Continue where you left off</string>
-    <string name="lib_start">Start reading</string>
+    <string name="lib_start">Start listening</string>
     <string name="lib_your_books">My library</string>
     <string name="lib_time_left">About %1$d min left</string>
     <string name="lib_reading_now">Reading now</string>
-    <string name="lib_chip_continue">Resume</string>
+    <string name="lib_chip_continue">Resume listening</string>
     <string name="lib_last_read">Last read</string>
     <string name="clamp_moved_chapter">Your place changed because the file was updated. We took you back to the start of the chapter.</string>
     <string name="clamp_moved_sentence">Your place changed because the page got shorter. We took you back to the start of its first sentence.</string>
@@ -197,7 +197,7 @@
     <string name="ocr_stopped_short">Page reading stopped at page %1$d</string>
     <string name="ocr_stopped_cell">Stopped at page %1$d</string>
     <string name="lib_finished">Finished</string>
-    <string name="lib_start_over">Start over</string>
+    <string name="lib_start_over">Listen from the start</string>
     <string name="lib_status_new">not started yet</string>
     <string name="lib_status_reading">started</string>
     <string name="lib_status_scanning">preparing</string>
@@ -304,4 +304,5 @@
     <string name="reader_extracted_page">Extracted text — page %1$d</string>
     <string name="reader_text_not_ready">Text is not ready to show.</string>
     <string name="reader_details">Reading details</string>
+    <string name="lib_open_document">Open document</string>
 </resources>

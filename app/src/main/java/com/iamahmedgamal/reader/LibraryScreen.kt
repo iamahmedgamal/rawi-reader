@@ -88,7 +88,8 @@ fun LibraryScreen(
     onDelete: (LibRow) -> Unit,
     onDropScan: (LibRow) -> Unit,
     scanBytesOf: (String) -> Long,
-    /** Password retry has its own modal status, not a second animated progress indicator underneath. */
+    onListen: (LibRow) -> Unit,
+    /** Password retry has its own protected-file gate, not a second animated progress indicator underneath. */
     showImportProgress: Boolean = true,
 ) {
     // one primary action, and the three ways to add a book live behind it in one sheet: three buttons
@@ -141,7 +142,7 @@ fun LibraryScreen(
                 Text(stringResource(if (r.status == LibraryView.Status.READING && !r.finished) R.string.lib_reading_now else R.string.lib_last_read),
                     Modifier.padding(top = 12.dp, bottom = 10.dp),
                     fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                ContinueCard(r, onOpen)
+                ContinueCard(r, onOpen, onListen)
             }
         } }
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -327,18 +328,24 @@ private fun Cover(r: LibRow, modifier: Modifier, compact: Boolean = false) {
     }
 }
 
-/** The book he is in the middle of: named, with the one button that puts him back where he stopped. */
+/** One explicit listening action; ordinary shelf rows only open the document. */
 @Composable
-private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit) {
-    // One editorial accent surface earns the resume action. The shelf itself stays flat and readable.
+private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit, onListen: (LibRow) -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val label = if (r.status == LibraryView.Status.SCANNING) R.string.lib_open_document else
+        when (com.iamahmedgamal.reader.data.Library.action(
+            finished = r.finished, started = r.status == LibraryView.Status.READING)) {
+            com.iamahmedgamal.reader.data.Library.Action.START_OVER -> R.string.lib_start_over
+            com.iamahmedgamal.reader.data.Library.Action.START -> R.string.lib_start
+            com.iamahmedgamal.reader.data.Library.Action.CONTINUE -> R.string.lib_chip_continue
+        }
     Card(Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(r, Modifier.width(56.dp).height(78.dp), compact = true)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(12.dp)) {
+            // Preserve legible title and a 48dp action at 320dp and larger accessibility type.
+            val stack = maxWidth < 340.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+            val meta: @Composable () -> Unit = {
                 Text(r.title, style = MaterialTheme.typography.titleMedium, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 RowSupport(r, scheme.onPrimaryContainer)
@@ -346,18 +353,31 @@ private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit) {
                     Text(com.iamahmedgamal.reader.tools.TextTools.digitsToWestern(it), fontSize = 15.sp, color = scheme.onPrimaryContainer)
                 }
             }
-            Spacer(Modifier.width(8.dp))
-            // the concept's small chip carries the one action the card exists for, instead of a
-            // full-width button that competes with the shelf below it
-            Button({ onOpen(r) }, colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
-                Text(stringResource(when (com.iamahmedgamal.reader.data.Library.action(
-                    finished = r.finished,
-                    started = r.status != LibraryView.Status.NEW)) {
-                    com.iamahmedgamal.reader.data.Library.Action.START_OVER -> R.string.lib_start_over
-                    com.iamahmedgamal.reader.data.Library.Action.START -> R.string.lib_start
-                    com.iamahmedgamal.reader.data.Library.Action.CONTINUE -> R.string.lib_chip_continue
-                }), maxLines = 1)
+            val action: @Composable (Modifier) -> Unit = { modifier ->
+                Button(
+                    onClick = { if (r.status == LibraryView.Status.SCANNING) onOpen(r) else onListen(r) },
+                    modifier = modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
+                    shape = RoundedCornerShape(20.dp),
+                ) { Text(stringResource(label), maxLines = if (stack) Int.MAX_VALUE else 2) }
+            }
+            if (stack) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Cover(r, Modifier.width(56.dp).height(78.dp), compact = true)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) { meta() }
+                    }
+                    action(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Cover(r, Modifier.width(56.dp).height(78.dp), compact = true)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) { meta() }
+                    Spacer(Modifier.width(8.dp))
+                    action(Modifier.widthIn(max = 152.dp))
+                }
             }
         }
     }
