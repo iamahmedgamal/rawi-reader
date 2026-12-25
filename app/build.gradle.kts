@@ -39,7 +39,7 @@ android {
         versionName = "0.1." + ((project.findProperty("vcode") as String?) ?: "0")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Phone builds ship arm64 only (much smaller). The emulator test build keeps x86_64.
-        if (project.hasProperty("arm64")) ndk { abiFilters += "arm64-v8a" }
+        ndk { abiFilters += if (project.hasProperty("arm64")) setOf("arm64-v8a") else setOf("arm64-v8a", "x86_64") }
     }
     signingConfigs {
         // See signingKeyFile above: the upload key lives in the environment, never in the repository.
@@ -123,6 +123,10 @@ android {
         }
     }
     packaging {
+        // Static AAR is static on 64-bit ABIs; its 32-bit x86 variant brings a second shared ORT.
+        // Never pick an arbitrary ORT binary. Explicitly exclude untested 32-bit lab architectures.
+        jniLibs.excludes += setOf("**/x86/**", "**/armeabi-v7a/**")
+        if (project.hasProperty("arm64")) jniLibs.excludes += "**/x86_64/**"
         resources.excludes += setOf("META-INF/*.kotlin_module", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/INDEX.LIST", "org/bouncycastle/pqc/**")
     }
 }
