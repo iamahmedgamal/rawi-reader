@@ -36,9 +36,9 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -99,14 +99,16 @@ fun LibraryScreen(
     val last = rows.firstOrNull()
     var query by rememberSaveable { mutableStateOf("") }
     val filtered = rows.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
-    // The shelf is covers, not a list of titles: a book he recognises by its face is faster to find than
-    // a line of text, and the state under it says where he got to in the same glance.
+    // Phone libraries are compact document rows rather than huge synthetic cover tiles.
+    // Wider screens have space for the visual shelf; both use exactly the same data and actions.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val compact = maxWidth < 600.dp
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 140.dp),
+        columns = if (compact) GridCells.Fixed(1) else GridCells.Adaptive(minSize = 140.dp),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 16.dp),
     ) {
         if (busy) item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
@@ -148,11 +150,45 @@ fun LibraryScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(filtered, key = { it.id }) { r ->
-            BookCell(r, onOpen = { onOpen(r) }, onDelete = { onDelete(r) },
-                onDropScan = { onDropScan(r) }, showDrop = scanBytesOf(r.id) > 80L * 1024 * 1024)
+            val showDrop = scanBytesOf(r.id) > 80L * 1024 * 1024
+            if (compact) BookRow(r, onOpen = { onOpen(r) }, onDelete = { onDelete(r) },
+                onDropScan = { onDropScan(r) }, showDrop = showDrop)
+            else BookCell(r, onOpen = { onOpen(r) }, onDelete = { onDelete(r) },
+                onDropScan = { onDropScan(r) }, showDrop = showDrop)
         }
     }
+    }
     sheet()
+}
+
+/** A complete document row on compact screens. The entire row opens the book; its 48dp menu
+ * remains a separate action. Real scan progress is shown only when the source has a page count. */
+@Composable
+private fun BookRow(r: LibRow, onOpen: () -> Unit, onDelete: () -> Unit, onDropScan: () -> Unit, showDrop: Boolean) {
+    Column {
+        Row(Modifier.fillMaxWidth().heightIn(min = 88.dp).clickable(onClick = onOpen).padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Cover(r, Modifier.width(54.dp).height(76.dp), compact = true)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(r.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val type = kindLabel(r.kind)
+                val status = cellState(r)
+                Text(listOf(type, status).filter { it.isNotBlank() }.joinToString(" · "),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (r.status == LibraryView.Status.SCANNING && r.scanTotal > 0) {
+                    LinearProgressIndicator(progress = { (r.scanDone.toFloat() / r.scanTotal).coerceIn(0f, 1f) },
+                        Modifier.fillMaxWidth())
+                    Text(numberLabel(R.string.lib_scanning_progress, r.scanDone, r.scanTotal),
+                        fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            RowMenu(onDelete, if (showDrop) onDropScan else null)
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
 }
 
 /** One book on the shelf: its cover, its title, and where he got to, with the actions behind the ⋮. */
@@ -210,7 +246,7 @@ private fun cellState(r: LibRow): String =
  * cover - the app has no cover art - but it is the same book every time he sees it.
  */
 @Composable
-private fun Cover(r: LibRow, modifier: Modifier) {
+private fun Cover(r: LibRow, modifier: Modifier, compact: Boolean = false) {
     // The drawn cover is painted first and always, and the page image goes on top of it. A page that is
     // blank, or a render that failed, then falls back to the cover he already had instead of to a white
     // box, which is indistinguishable from a cover that never loaded.
@@ -258,14 +294,16 @@ private fun Cover(r: LibRow, modifier: Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.fillMaxHeight().width(4.dp).align(Alignment.CenterStart).background(pair.second))
-        Text(r.title, color = Color(0xFFFFFFFF).copy(alpha = .94f), fontSize = 15.sp, maxLines = 4,
+        if (compact) Icon(painterResource(R.drawable.readvoxa_mark), contentDescription = null,
+            tint = Color.White.copy(alpha = .94f), modifier = Modifier.size(30.dp))
+        else Text(r.title, color = Color(0xFFFFFFFF).copy(alpha = .94f), fontSize = 15.sp, maxLines = 4,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(8.dp))
         if (loadedPage != null && loadedPage.second != com.iamahmedgamal.reader.data.Covers.Style.DRAWN) {
             Image(loadedPage.first, contentDescription = null, modifier = Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop)
             // a thin edge, so a page that is all paper still has a boundary against the shelf
             Box(Modifier.matchParentSize().border(1.dp, Color.Black.copy(alpha = .14f), shape))
-            if (loadedPage.second == com.iamahmedgamal.reader.data.Covers.Style.IMAGE_WITH_TITLE) {
+            if (!compact && loadedPage.second == com.iamahmedgamal.reader.data.Covers.Style.IMAGE_WITH_TITLE) {
                 // a title page is mostly paper: the drawn title stays, as a band over the bottom of the
                 // image, rather than a cell of blank margin
                 // the band is opaque enough to read over a page of text, and it sits under a short scrim so
@@ -289,27 +327,26 @@ private fun Cover(r: LibRow, modifier: Modifier) {
 /** The book he is in the middle of: named, with the one button that puts him back where he stopped. */
 @Composable
 private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit) {
-    // On a dark surface a card with no lift disappears into the background, so it sits one step higher
-    // there. The elevation is the only difference: same shape, same contents, same action.
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    // One editorial accent surface earns the resume action. The shelf itself stays flat and readable.
+    val scheme = MaterialTheme.colorScheme
     Card(Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (dark) 4.dp else 1.dp)) {
+        colors = CardDefaults.cardColors(containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(r, Modifier.width(56.dp).height(78.dp))
+            Cover(r, Modifier.width(56.dp).height(78.dp), compact = true)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(r.title, style = MaterialTheme.typography.titleSmall, fontSize = 15.sp,
+                Text(r.title, style = MaterialTheme.typography.titleMedium, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                RowSupport(r)
+                RowSupport(r, scheme.onPrimaryContainer)
                 r.timeLeft?.let {
-                    Text(com.iamahmedgamal.reader.tools.TextTools.digitsToWestern(it), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(com.iamahmedgamal.reader.tools.TextTools.digitsToWestern(it), fontSize = 15.sp, color = scheme.onPrimaryContainer)
                 }
             }
             Spacer(Modifier.width(8.dp))
             // the concept's small chip carries the one action the card exists for, instead of a
             // full-width button that competes with the shelf below it
-            FilledTonalButton({ onOpen(r) },
+            Button({ onOpen(r) }, colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
                 Text(stringResource(when (com.iamahmedgamal.reader.data.Library.action(
                     finished = r.finished,
@@ -324,8 +361,7 @@ private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit) {
 }
 
 @Composable
-private fun RowSupport(r: LibRow) {
-    val kind = when (r.kind) {
+private fun kindLabel(kind: LibraryView.Kind): String = when (kind) {
         LibraryView.Kind.PDF -> stringResource(R.string.kind_pdf)
         LibraryView.Kind.EPUB -> stringResource(R.string.kind_epub)
         LibraryView.Kind.DOCX -> stringResource(R.string.kind_docx)
@@ -333,13 +369,17 @@ private fun RowSupport(r: LibRow) {
         LibraryView.Kind.LINK -> stringResource(R.string.kind_link)
         LibraryView.Kind.UNKNOWN -> ""
     }
+
+@Composable
+private fun RowSupport(r: LibRow, ink: Color) {
+    val kind = kindLabel(r.kind)
     val bits = ArrayList<String>()
     if (kind.isNotBlank()) bits.add(kind)
     when {
         r.position.startsWith("p") -> bits.add(numberLabel(R.string.lib_page, r.position.drop(1).toIntOrNull() ?: 0))
         r.position.startsWith("c") -> bits.add(numberLabel(R.string.lib_chapter_pos, r.position.drop(1).toIntOrNull() ?: 0))
     }
-    bits.add(stringResource(when (r.status) {
+    if (r.position.isBlank() || r.status == LibraryView.Status.SCANNING) bits.add(stringResource(when (r.status) {
         LibraryView.Status.NEW -> R.string.lib_status_new
         LibraryView.Status.READING -> R.string.lib_status_reading
         LibraryView.Status.SCANNING -> R.string.lib_status_scanning
@@ -347,17 +387,17 @@ private fun RowSupport(r: LibRow) {
     Column {
         // what the file is and where he got to is support, not the point: secondary ink, so the title and
         // the note are the two things that read first
-        Text(bits.joinToString(" · "), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(bits.joinToString(" · "), fontSize = 15.sp, color = ink)
         // the chip «كمل» asks the question by existing, so the card carries the statement: the question
         // form on top of the chip was the same sentence twice, and it wrapped a lone «هنا؟» onto its own line
         r.note?.let {
-            Text(com.iamahmedgamal.reader.tools.TextTools.digitsToWestern(it), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(com.iamahmedgamal.reader.tools.TextTools.digitsToWestern(it), fontSize = 15.sp, color = ink)
         }
         if (r.status == LibraryView.Status.SCANNING && r.scanTotal > 0) {
-            LinearProgressIndicator(progress = { r.scanDone.toFloat() / r.scanTotal },
+            LinearProgressIndicator(progress = { (r.scanDone.toFloat() / r.scanTotal).coerceIn(0f, 1f) },
                 Modifier.fillMaxWidth().padding(top = 6.dp))
             Text(numberLabel(R.string.lib_scanning_progress, r.scanDone, r.scanTotal),
-                fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
+                fontSize = 15.sp, color = ink)
         }
     }
 }
