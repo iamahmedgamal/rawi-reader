@@ -924,6 +924,7 @@ class MainActivity : ComponentActivity() {
             text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally) {
+                if (st.title.isNotBlank()) Text(st.title, style = MaterialTheme.typography.titleMedium)
                 TextButton({
                     details = false
                     Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", 0) }

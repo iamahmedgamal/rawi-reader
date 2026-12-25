@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -19,12 +20,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,23 +55,38 @@ internal fun ReaderBar(
     /** Where the title's cut landed, when a frame needs to report the index rather than guess it. */
     onTitleFit: ((com.iamahmedgamal.reader.ui.WordFit.Cut) -> Unit)? = null,
 ) {
-    TopAppBar(
+    val title = com.iamahmedgamal.reader.ui.Titles.show(bookTitle)
+    val sub = listOfNotNull(
+        if (chapterCount > 0) java.lang.String.format(java.util.Locale.US,
+            stringResource(R.string.chapter_of), chapterIdx + 1, chapterCount) else null,
+        if (pct >= 0) java.lang.String.format(java.util.Locale.US, stringResource(R.string.pct), pct) else null,
+    ).joinToString(" · ")
+    if (LocalDensity.current.fontScale >= 1.5f) {
+        // The fixed 64dp TopAppBar cannot fit a 200%-scaled title AND metadata. Give actions their
+        // own compact row, then lay out the real title/subtitle in a height-adaptive column. Do not
+        // shrink the reader's chosen font or hide the controls to make a screenshot fit.
+        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onBack, Modifier.size(48.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    ReaderBarActions(onChapters, onSearch, onVoice)
+                }
+                Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis)
+                    if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    } else TopAppBar(
         title = {
             Column {
-                // the title is the book's name, cleaned of its file name (ui/Titles.kt); a long one still runs
-                // past the icons, and FitText ends it at a space with the marker - the renderer's ellipsis
-                // would cut the last word in half, which in Arabic reads as a broken screen
-                com.iamahmedgamal.reader.ui.FitText(
-                    com.iamahmedgamal.reader.ui.Titles.show(bookTitle), maxLines = 1, onFit = onTitleFit,
-                )
-                // which chapter, and how far into the book, as one line of information under the title:
-                // a percentage in the icon cluster reads as a fourth control, and it is not one
-                val sub = listOfNotNull(
-                    // Latin digits in the chrome, like every other number the app shows
-                    if (chapterCount > 0) java.lang.String.format(java.util.Locale.US,
-                        stringResource(R.string.chapter_of), chapterIdx + 1, chapterCount) else null,
-                    if (pct >= 0) java.lang.String.format(java.util.Locale.US, stringResource(R.string.pct), pct) else null,
-                ).joinToString(" · ")
+                com.iamahmedgamal.reader.ui.FitText(title, maxLines = 1, onFit = onTitleFit)
                 if (sub.isNotEmpty()) {
                     Text(sub, style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -75,11 +94,16 @@ internal fun ReaderBar(
             }
         },
         navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
-        actions = {
-            IconButton(onChapters) { Icon(Icons.Default.List, stringResource(R.string.chapters)) }
-            if (onSearch != null) IconButton(onSearch) { Icon(Icons.Default.Search, stringResource(R.string.search_book)) }
-            if (onVoice != null) IconButton(onVoice) { Icon(Icons.Default.RecordVoiceOver, stringResource(R.string.voice_title)) }
-        })
+        actions = { ReaderBarActions(onChapters, onSearch, onVoice) },
+    )
+
+}
+
+@Composable
+private fun ReaderBarActions(onChapters: () -> Unit, onSearch: (() -> Unit)?, onVoice: (() -> Unit)?) {
+    IconButton(onChapters, Modifier.size(48.dp)) { Icon(Icons.Default.List, stringResource(R.string.chapters)) }
+    if (onSearch != null) IconButton(onSearch, Modifier.size(48.dp)) { Icon(Icons.Default.Search, stringResource(R.string.search_book)) }
+    if (onVoice != null) IconButton(onVoice, Modifier.size(48.dp)) { Icon(Icons.Default.RecordVoiceOver, stringResource(R.string.voice_title)) }
 }
 
 /**

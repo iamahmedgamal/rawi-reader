@@ -41,13 +41,22 @@ internal fun PdfPasswordPrompt(
         text = { PdfPasswordBody(password, wrong, busy, onPassword) },
         // the way in is the primary action and looks like one; cancel is a word, not a second button of
         // equal weight, because two equal buttons in a dialog make the reader stop and read both
-        confirmButton = {
-            androidx.compose.material3.Button(onClick = onOpen, enabled = password.isNotEmpty() && !busy) {
-                Text(stringResource(R.string.pdf_password_open))
-            }
-        },
-        dismissButton = { TextButton(onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { PdfPasswordOpenAction(password, busy, onOpen) },
+        dismissButton = { PdfPasswordCancelAction(busy, onCancel) },
     )
+}
+
+/** Actual dialog actions, also shared by the controlled single-root Compose regression. */
+@Composable
+internal fun PdfPasswordOpenAction(password: String, busy: Boolean, onOpen: () -> Unit) {
+    androidx.compose.material3.Button(onClick = onOpen, enabled = password.isNotEmpty() && !busy) {
+        Text(stringResource(R.string.pdf_password_open))
+    }
+}
+
+@Composable
+internal fun PdfPasswordCancelAction(busy: Boolean, onCancel: () -> Unit) {
+    TextButton(onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) }
 }
 
 /**
