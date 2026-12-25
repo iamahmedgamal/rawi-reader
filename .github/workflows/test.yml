@@ -20,6 +20,7 @@ jobs:
   # (they compile a hand-picked file set, so a broken Android file passes them), and then runs the suites
   # that need no device. The box run stays the primary evidence; this is the second pair of eyes.
   jvm:
+    if: github.actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -27,7 +28,9 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: 8.10.2 }
+        with: { gradle-version: 8.11.1 }
+      - name: Install target platform
+        run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
       - name: The app compiles
         run: gradle :app:compileReleaseKotlin --no-daemon
       - name: Kotlin compiler for the suites
@@ -36,10 +39,10 @@ jobs:
           unzip -q /tmp/kotlinc.zip -d /tmp
       - name: The suites that need no emulator
         run: |
-          KOTLINC=/tmp/kotlinc/bin/kotlinc SUITES=wordfit,libview,bidi,pagecheck,importreason,voicelabel,notiftext,sleeptimer,speakrules,chapterflow bash tests/run-jvm.sh
+          KOTLINC=/tmp/kotlinc/bin/kotlinc SUITES=wordfit,libview,bidi,pagecheck,importreason,importlimits,voicelabel,notiftext,sleeptimer,speakrules,chapterflow bash tests/run-jvm.sh
 
   test:
-    if: inputs.emulator
+    if: inputs.emulator && github.actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -47,7 +50,9 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: 8.9 }
+        with: { gradle-version: 8.11.1 }
+      - name: Install target platform
+        run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -70,7 +75,7 @@ jobs:
             ls -l /tmp/voice-proof-shakir.mp3 /tmp/reader-screen.png || true
             test ! -f /tmp/failed
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && github.event.repository.private
         with:
           name: test-reports
           path: |
