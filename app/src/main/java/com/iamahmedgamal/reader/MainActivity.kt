@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -63,9 +64,7 @@ class MainActivity : ComponentActivity() {
     private var errorMsg by mutableStateOf<String?>(null)
     // A PDF that needs a password: the file to retry, what kind it was, and whether a password was already
     // typed for it. The password itself is never kept here - it goes from the field to the importer once.
-    private var lockedUri by mutableStateOf<Uri?>(null)
-    private var lockedMime by mutableStateOf<String?>(null)
-    private var lockedTried by mutableStateOf(false)
+    private var lockedPdf by mutableStateOf<com.iamahmedgamal.reader.extract.PendingPdfImport<Uri>?>(null)
     private var screen by mutableStateOf("library")
     // The review screen: what the file is, and the two things about it that change what he will hear,
     // stated once before the reader opens. Null when no import is waiting to be reviewed.
@@ -196,6 +195,10 @@ class MainActivity : ComponentActivity() {
         password: String? = null,
     ) {
         if (busy) return // one import at a time; repeated taps cannot launch competing jobs
+        errorMsg = null // an explicit new import supersedes a previous import error
+        // Keep the protected-file gate mounted during a retry; an unrelated import supersedes it.
+        lockedPdf = com.iamahmedgamal.reader.extract.PendingPdfImport.begin(
+            lockedPdf, uri_, mime, !password.isNullOrEmpty())
         busy = true
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -210,6 +213,7 @@ class MainActivity : ComponentActivity() {
             busy = false
             docs = store.list()
             result.onSuccess { doc ->
+                lockedPdf = null
                 // The import lands on the review screen, not in the reader: a person who has just opened a
                 // book wants to read, not to answer questions about it. Everything the file has to say
                 // about itself is said here, once, and the reader opens clean.
@@ -229,10 +233,9 @@ class MainActivity : ComponentActivity() {
                     // get a sentence he can do nothing with: it gets a field for the password and a retry.
                     if (com.iamahmedgamal.reader.extract.ImportReason.of(it) ==
                         com.iamahmedgamal.reader.extract.ImportReason.LOCKED && uri_ != null) {
-                        lockedUri = uri_
-                        lockedMime = mime
-                        lockedTried = !password.isNullOrEmpty()
+                        lockedPdf = com.iamahmedgamal.reader.extract.PendingPdfImport.rejected(uri_, mime, !password.isNullOrEmpty())
                     } else {
+                        lockedPdf = null
                         // the reader gets a reason, not the exception's own text
                         errorMsg = getString(R.string.import_failed, getString(importReason(it)))
                     }
@@ -257,7 +260,6 @@ class MainActivity : ComponentActivity() {
             if (uri != null) importUri(uri, null)
         }
         val ocr by com.iamahmedgamal.reader.extract.Ocr.progress.collectAsStateWithLifecycle()
-        errorMsg?.let { m -> AlertDialog(onDismissRequest = { errorMsg = null }, confirmButton = { TextButton({ errorMsg = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(m) }) }
         // one look at the list for a book whose scan is over 80 MB and has not been warned about yet
         // the chapter count on a scanned book's row changes as the OCR replaces the placeholder blocks,
         // so the list is re-read when the reading moves on instead of showing a stale total
@@ -268,6 +270,31 @@ class MainActivity : ComponentActivity() {
                 b > 80L * 1024 * 1024 && store.ocrNext(it.id) == null && !store.scanWarned(it.id)
             }?.let { bigScan = it }
         }
+        // Imports can arrive while the library, intro, review or reader is open. The prompt belongs
+        // above all four screens, not inside ReaderScreen. Never persist the typed password.
+        val pending = lockedPdf
+        if (pending != null) {
+            key(pending.uri, pending.mime) {
+                var pw by remember { mutableStateOf("") }
+                PdfPasswordPrompt(
+                    password = pw,
+                    wrong = pending.wrong,
+                    busy = busy,
+                    onPassword = { pw = it },
+                    onOpen = {
+                        if (lockedPdf === pending && !busy) {
+                            val given = pw
+                            pw = ""
+                            run(uri_ = pending.uri, mime = pending.mime, password = given)
+                        }
+                    },
+                    onCancel = { if (!busy && lockedPdf === pending) { pw = ""; lockedPdf = null } },
+                )
+            }
+            // No background controls, screen semantics, or other dialog can be interacted with.
+            return
+        }
+        errorMsg?.let { m -> AlertDialog(onDismissRequest = { errorMsg = null }, confirmButton = { TextButton({ errorMsg = null }) { Text(stringResource(R.string.ok)) } }, text = { Text(m) }) }
         if (intro) { IntroScreen { store.seenIntro = true; intro = false }; return }
         if (screen == "review") { ReviewScreen(); return }
         if (screen == "reader") { ReaderScreen(); return }
@@ -367,6 +394,7 @@ class MainActivity : ComponentActivity() {
                 LibraryScreen(
                     rows = rows,
                     busy = busy,
+                    showImportProgress = lockedPdf == null,
                     onPick = {
                         // msword is here so an old .doc shows up and gets told to convert, instead of being
                         // invisible in the picker with no explanation
@@ -717,9 +745,22 @@ class MainActivity : ComponentActivity() {
         var textPct by remember { mutableStateOf(com.iamahmedgamal.reader.ui.TextSizePrefs.size(this@MainActivity)) }
         var leadPct by remember { mutableStateOf(com.iamahmedgamal.reader.ui.TextSizePrefs.lead(this@MainActivity)) }
         var spacing by remember { mutableStateOf(false) }
+        var accessibleText by remember { mutableStateOf(false) }
+        var details by remember { mutableStateOf(false) }
+        val timerLabel = when {
+            st.timerEndsAt < 0 -> stringResource(R.string.timer_end_chapter)
+            st.timerEndsAt > 0 -> java.lang.String.format(java.util.Locale.US, stringResource(R.string.minutes),
+                (((st.timerEndsAt - System.currentTimeMillis()) / 60000).coerceAtLeast(0) + 1).toInt())
+            else -> null
+        }
         var search by remember { mutableStateOf(false) }
         LaunchedEffect(pendingVoice) {
-            if (pendingVoice) { pendingVoice = false; voice = true; voiceNotice = true }
+            if (pendingVoice) {
+                pendingVoice = false
+                voiceNotice = true
+                // A private listening test must not open the rejected phone-voice picker automatically.
+                if (!BuildConfig.ISOLATED_LAB) voice = true
+            }
         }
         androidx.activity.compose.BackHandler { screen = "library"; docs = store.list() }
         Scaffold(topBar = {
@@ -729,8 +770,22 @@ class MainActivity : ComponentActivity() {
                 onChapters = { chapters = true },
                 onSearch = { search = true },
                 onVoice = { pack = true })
+        }, bottomBar = {
+            ReaderPlayerRail(
+                playing = st.playing, rateLabel = com.iamahmedgamal.reader.player.SpeedChoice.label(st.rate),
+                timerLabel = timerLabel,
+                onPrevious = { Reader.send(this@MainActivity, Reader.ACTION_PREV) },
+                onToggle = { Reader.send(this@MainActivity, Reader.ACTION_TOGGLE) },
+                onNext = { Reader.send(this@MainActivity, Reader.ACTION_NEXT) },
+                onSpeed = { speed = true }, onTimer = { timer = true },
+                onDisplay = { spacing = true }, onDetails = { details = true },
+            )
         }) { pad ->
-            Column(Modifier.padding(pad).fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            BoxWithConstraints(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp)) {
+            val statusLimit = maxHeight * .34f
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth().heightIn(max = statusLimit).verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
                 // where he is in the book belongs at the top, not next to the controls: it is the one
                 // thing he glances at, and the bar costs a line instead of a row of its own
                 if (st.sentCount > 0) {
@@ -746,9 +801,154 @@ class MainActivity : ComponentActivity() {
                     if (!resumeSeen && !st.playing && st.sentIdx > 0) showResume = true
                     if (st.playing) { showResume = false; resumeSeen = true }
                 }
-                ReaderHead(st.chapterTitle, showResume, voiceNotice && !st.voiceMissing) {
-                    Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", 0) }
+                Text(st.chapterTitle, style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center, maxLines = 2)
+                if (showResume) Text(stringResource(R.string.resume_here),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                // The page gets the remaining space. Only the most relevant status is shown here;
+                // all secondary notices and their actions are preserved in Details.
+                val blockingVoice = !bundledVoice && !st.voiceLoading && !store.phoneVoiceChosen
+                when {
+                    st.ocrStoppedPage != null -> {
+                        Text(stringResource(R.string.ocr_stopped_short, st.ocrStoppedPage ?: 0),
+                            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                        if (st.ocrRetryable) TextButton({
+                            st.docId?.let { id -> store.clearOcrNote(id) }
+                            com.iamahmedgamal.reader.extract.OcrService.start(this@MainActivity)
+                            st.docId?.let { id -> Reader.open(this@MainActivity, id, play = false, reload = true) }
+                        }) { Text(stringResource(R.string.ocr_retry)) }
+                    }
+                    com.iamahmedgamal.reader.ReaderNotice.showPreparing(st.preparing, st.playing, st.sentCount) -> {
+                        Text(stringResource(R.string.ocr_waiting), style = MaterialTheme.typography.bodyMedium)
+                        if (st.preparingTotal > 0) {
+                            LinearProgressIndicator(progress = { (st.preparingDone.toFloat() / st.preparingTotal).coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
+                            Text(java.lang.String.format(java.util.Locale.US, stringResource(R.string.ocr_progress),
+                                st.preparingDone, st.preparingTotal), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    st.voiceMissing -> {
+                        Text(stringResource(if (st.voiceWrongLocale) R.string.voice_not_arabic else R.string.no_voice), color = MaterialTheme.colorScheme.error)
+                        TextButton({ voice = true }) { Text(stringResource(R.string.pick_voice_here)) }
+                    }
+                    st.voiceNeedsNetwork -> {
+                        Text(stringResource(R.string.voice_local_unavailable_title), color = MaterialTheme.colorScheme.error)
+                        TextButton({ details = true }) { Text(stringResource(R.string.reader_details)) }
+                    }
+                    blockingVoice -> {
+                        Text(stringResource(R.string.voice_unavailable), color = MaterialTheme.colorScheme.error)
+                        TextButton({ pack = true }) { Text(stringResource(R.string.pack_open)) }
+                    }
+                    st.voiceLoading -> Text(stringResource(R.string.voice_loading), style = MaterialTheme.typography.bodyMedium)
+                    st.bookFinished -> Text(stringResource(R.string.lib_finished), color = MaterialTheme.colorScheme.primary)
+                    st.machineRead && st.docId?.let { !store.machineReadKept(it) && !store.reviewed(it) } == true -> {
+                        Text(stringResource(R.string.import_machine_read), style = MaterialTheme.typography.labelMedium, maxLines = 2)
+                        TextButton({ details = true }) { Text(stringResource(R.string.reader_details)) }
+                    }
+                    notifBlocked -> {
+                        Text(stringResource(R.string.notif_blocked), style = MaterialTheme.typography.labelMedium, maxLines = 2)
+                        TextButton({ details = true }) { Text(stringResource(R.string.reader_details)) }
+                    }
+                    else -> Unit
                 }
+                }
+                // The page is the reading surface. A scan shows the page itself with the marker on the
+                // word being read; a book with no page image (EPUB, Word, a PDF with real text) is laid
+                // out as pages of our own, with the same marker. The floating sentence is gone: what is
+                // on screen is the page, because that is what he asked to look at.
+                val textId = st.docId
+                val textChapter = st.chapterIdx
+                // Key the state itself, not only the producer, so old book/page text is never
+                // displayed under a new cursor while the private file is being loaded.
+                val chapterText = key(textId, textChapter, st.sentCount) {
+                    val loaded by produceState("") {
+                        value = withContext(Dispatchers.IO) {
+                            textId?.let { id -> store.load(id)?.chapters?.getOrNull(textChapter)?.text.orEmpty() }.orEmpty()
+                        }
+                    }
+                    loaded
+                }
+                val hasScan = remember(st.docId, st.page) { st.docId?.let { store.sourcePdf(it).isFile } == true }
+                if (accessibleText) {
+                    val sourcePage = st.page
+                    val extracted = key(textId, sourcePage, st.sentCount, hasScan) {
+                        val loaded by produceState<String?>(null) {
+                            // Do not run a full document or source-page read on the main thread.
+                            value = if (!hasScan || sourcePage <= 0) null else withContext(Dispatchers.IO) {
+                                textId?.let { store.readPageText(it, sourcePage) }
+                            }
+                        }
+                        loaded
+                    }
+                    AccessibleReadingText(
+                        text = if (hasScan) extracted else chapterText,
+                        sourcePage = if (hasScan && sourcePage > 0) sourcePage else null,
+                        scale = com.iamahmedgamal.reader.ui.TextSize.scale(textPct),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    )
+                } else if (hasScan && st.page > 0) {
+                    val shown = remember(st.docId, st.page, st.word, st.sentence) {
+                        val id = st.docId
+                        if (id == null) st.page to emptyList<com.iamahmedgamal.reader.extract.PageAlign.Word>()
+                        else {
+                            // the engine's word number only maps to a page word when the text it was handed
+                            // has the same words as the sentence on the page: numbers become words and
+                            // replacements rewrite phrases, so when they differ the marker stays on the
+                            // sentence instead of jumping to the wrong word
+                            val w = if (com.iamahmedgamal.reader.player.WordHighlight.alignsWithPage(st.spoken, st.sentence))
+                                st.word else -1
+                            com.iamahmedgamal.reader.player.WordHighlight.locate(st.sentence, w, st.page) { p -> store.boxes(id, p) }
+                        }
+                    }
+                    val pageLabel = stringResource(R.string.reader_pdf_page, shown.first)
+                    // the page keeps its aspect, so the slot is centred around it rather than the
+                    // page being stretched to the slot
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.ui.viewinterop.AndroidView(
+                            factory = { c -> PageView(c) },
+                            modifier = Modifier.fillMaxSize(),
+                            update = { v ->
+                                v.contentDescription = pageLabel
+                                v.open(st.docId?.let { store.sourcePdf(it) })
+                                v.showPage(shown.first)
+                                v.setHighlight(shown.second.map { android.graphics.Rect(it.left, it.top, it.right, it.bottom) })
+                            })
+                    }
+                } else {
+                    // The page is the reading surface: the chapter paginated with the same paint the boxes
+                    // were measured with, the page that holds the sentence on screen, and the word being
+                    // spoken marked on it. The sentence column stays for a chapter that cannot be
+                    // paginated at all, because a blank page would be worse than a line of text.
+                    if (chapterText.isBlank()) {
+                        SentenceColumn(chapterText, st.sentence, st.word,
+                            scale = com.iamahmedgamal.reader.ui.TextSize.scale(textPct),
+                            leading = com.iamahmedgamal.reader.ui.TextSize.leading(leadPct),
+                            modifier = Modifier.weight(1f).fillMaxWidth())
+                    } else {
+                        val alignedWord = if (com.iamahmedgamal.reader.player.WordHighlight.alignsWithPage(st.spoken, st.sentence))
+                            st.word else -1
+                        TextPageSurface(chapterText, st.sentence, alignedWord,
+                            sentenceIndex = st.sentIdx,
+                            scale = com.iamahmedgamal.reader.ui.TextSize.scale(textPct),
+                            leading = com.iamahmedgamal.reader.ui.TextSize.leading(leadPct),
+                            modifier = Modifier.weight(1f).fillMaxWidth())
+                    }
+                }
+            }
+            }
+        }
+        if (details) AlertDialog(
+            onDismissRequest = { details = false },
+            title = { Text(stringResource(R.string.reader_details)) },
+            confirmButton = { TextButton({ details = false }) { Text(stringResource(R.string.ok)) } },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                if (st.title.isNotBlank()) Text(st.title, style = MaterialTheme.typography.titleMedium)
+                TextButton({
+                    details = false
+                    Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", 0) }
+                }) { Text(stringResource(R.string.from_start)) }
+                if (voiceNotice && !st.voiceMissing) Text(stringResource(R.string.import_no_voice), style = MaterialTheme.typography.bodyMedium)
                 // a scanned chapter that is still being read from the scan has nothing to speak yet: say
                 // what is happening and how far the reading has got, so the screen never looks stuck
                 if (com.iamahmedgamal.reader.ReaderNotice.showPreparing(st.preparing, st.playing, st.sentCount)) {
@@ -787,8 +987,8 @@ class MainActivity : ComponentActivity() {
                 if (!bundledVoice && !st.voiceLoading && !store.phoneVoiceChosen) {
                     Spacer(Modifier.height(12.dp))
                     Text(stringResource(R.string.voice_unavailable), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-                    Button({ pack = true }) { Text(stringResource(R.string.pack_open)) }
-                    TextButton({ voice = true }) { Text(stringResource(R.string.voice_model_action)) }
+                    Button({ details = false; pack = true }) { Text(stringResource(R.string.pack_open)) }
+                    TextButton({ details = false; voice = true }) { Text(stringResource(R.string.voice_model_action)) }
                 }
                 if (st.voiceMissing) {
                     Spacer(Modifier.height(12.dp))
@@ -799,59 +999,8 @@ class MainActivity : ComponentActivity() {
                     // the refusal and the fix belong together: pick an Arabic voice here, or go to the
                     // phone's own settings when the engine has none installed at all
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton({ voice = true }) { Text(stringResource(R.string.pick_voice_here)) }
+                        TextButton({ details = false; voice = true }) { Text(stringResource(R.string.pick_voice_here)) }
                         TextButton({ startActivity(Intent("com.android.settings.TTS_SETTINGS")) }) { Text(stringResource(R.string.open_tts)) }
-                    }
-                }
-                // The page is the reading surface. A scan shows the page itself with the marker on the
-                // word being read; a book with no page image (EPUB, Word, a PDF with real text) is laid
-                // out as pages of our own, with the same marker. The floating sentence is gone: what is
-                // on screen is the page, because that is what he asked to look at.
-                val chapterText = remember(st.docId, st.chapterIdx) {
-                    st.docId?.let { id -> store.load(id)?.chapters?.getOrNull(st.chapterIdx)?.text.orEmpty() }.orEmpty()
-                }
-                val hasScan = remember(st.docId, st.page) { st.docId?.let { store.sourcePdf(it).isFile } == true }
-                if (hasScan && st.page > 0) {
-                    val shown = remember(st.docId, st.page, st.word, st.sentence) {
-                        val id = st.docId
-                        if (id == null) st.page to emptyList<com.iamahmedgamal.reader.extract.PageAlign.Word>()
-                        else {
-                            // the engine's word number only maps to a page word when the text it was handed
-                            // has the same words as the sentence on the page: numbers become words and
-                            // replacements rewrite phrases, so when they differ the marker stays on the
-                            // sentence instead of jumping to the wrong word
-                            val w = if (com.iamahmedgamal.reader.player.WordHighlight.alignsWithPage(st.spoken, st.sentence))
-                                st.word else -1
-                            com.iamahmedgamal.reader.player.WordHighlight.locate(st.sentence, w, st.page) { p -> store.boxes(id, p) }
-                        }
-                    }
-                    // the page keeps its aspect, so the slot is centred around it rather than the
-                    // page being stretched to the slot
-                    Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                        androidx.compose.ui.viewinterop.AndroidView(
-                            factory = { c -> PageView(c) },
-                            modifier = Modifier.fillMaxSize(),
-                            update = { v ->
-                                v.open(st.docId?.let { store.sourcePdf(it) })
-                                v.showPage(shown.first)
-                                v.setHighlight(shown.second.map { android.graphics.Rect(it.left, it.top, it.right, it.bottom) })
-                            })
-                    }
-                } else {
-                    // The page is the reading surface: the chapter paginated with the same paint the boxes
-                    // were measured with, the page that holds the sentence on screen, and the word being
-                    // spoken marked on it. The sentence column stays for a chapter that cannot be
-                    // paginated at all, because a blank page would be worse than a line of text.
-                    if (chapterText.isBlank()) {
-                        SentenceColumn(chapterText, st.sentence, st.word,
-                            scale = com.iamahmedgamal.reader.ui.TextSize.scale(textPct),
-                            leading = com.iamahmedgamal.reader.ui.TextSize.leading(leadPct),
-                            modifier = Modifier.weight(1f).fillMaxWidth())
-                    } else {
-                        TextPageSurface(chapterText, st.sentence, st.word,
-                            scale = com.iamahmedgamal.reader.ui.TextSize.scale(textPct),
-                            leading = com.iamahmedgamal.reader.ui.TextSize.leading(leadPct),
-                            modifier = Modifier.weight(1f).fillMaxWidth())
                     }
                 }
                 if (st.timerEndsAt < 0) Text(stringResource(R.string.timer_end_chapter), style = MaterialTheme.typography.labelMedium)
@@ -859,36 +1008,6 @@ class MainActivity : ComponentActivity() {
                     val mins = ((st.timerEndsAt - System.currentTimeMillis()) / 60000).coerceAtLeast(0) + 1
                     Text(java.lang.String.format(java.util.Locale.US, stringResource(R.string.minutes), mins.toInt()),
                         style = MaterialTheme.typography.labelMedium)
-                }
-                // One chip that says the speed he is on and opens the list, instead of eleven chips that
-                // turn the bottom of the reading screen into a control panel; the sleep timer sits at the
-                // other end as the ghost chip the concept gives it.
-                ReaderChips(com.iamahmedgamal.reader.player.SpeedChoice.label(st.rate),
-                    onSpeed = { speed = true }, onSleep = { timer = true })
-                // size and leading under it: the two things he sets while reading, one press each, no screen
-                // what the page is actually drawn at: the reader's size times the phone's text size,
-                // held at the ceiling. The row shows that number, and says so when the ceiling is why
-                val sysScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-                val effPct = com.iamahmedgamal.reader.ui.TextSize.effective(textPct, sysScale)
-                com.iamahmedgamal.reader.TextChips(
-                    effPct = effPct,
-                    capped = com.iamahmedgamal.reader.ui.TextSize.capped(textPct, sysScale),
-                    onSmaller = {
-                        val v = com.iamahmedgamal.reader.ui.TextSize.step(textPct, -1)
-                        textPct = v; com.iamahmedgamal.reader.ui.TextSizePrefs.setSize(this@MainActivity, v)
-                    },
-                    onLarger = {
-                        val v = com.iamahmedgamal.reader.ui.TextSize.step(textPct, 1)
-                        textPct = v; com.iamahmedgamal.reader.ui.TextSizePrefs.setSize(this@MainActivity, v)
-                    },
-                    onSpacing = { spacing = true },
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ Reader.send(this@MainActivity, Reader.ACTION_PREV) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, stringResource(R.string.previous), Modifier.size(36.dp)) }
-                    FilledIconButton({ Reader.send(this@MainActivity, Reader.ACTION_TOGGLE) }, Modifier.size(72.dp)) {
-                        Icon(if (st.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            stringResource(if (st.playing) R.string.pause else R.string.play), Modifier.size(44.dp)) }
-                    IconButton({ Reader.send(this@MainActivity, Reader.ACTION_NEXT) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, stringResource(R.string.next), Modifier.size(36.dp)) }
                 }
                 // hearing the voice must not need playback first: one control speaks a short sample in the
                 // selected voice, on its own engine, and never prints an engine id
@@ -946,14 +1065,14 @@ class MainActivity : ComponentActivity() {
                                 Button({ store.markMachineReadKept(machineReadId) }) {
                                     Text(stringResource(R.string.import_machine_read_keep))
                                 }
-                                TextButton({ screen = "library" }) {
+                                TextButton({ details = false; screen = "library" }) {
                                     Text(stringResource(R.string.import_machine_read_other))
                                 }
                             }
                         }
                     }
                 }
-                VoiceLine(playingVoice) { pack = true }
+                VoiceLine(playingVoice) { details = false; pack = true }
                 // The bundled voice could not speak: one plain sentence saying what happened. No choice is
                 // offered and there is nothing to dismiss; the phone's voices are not a menu.
                 // The voice has three states and each one says what is true: the good voice reading (nothing
@@ -978,13 +1097,14 @@ class MainActivity : ComponentActivity() {
                             Text(stringResource(R.string.voice_local_unavailable_title), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                             Text(stringResource(if (st.voiceNeedsNetworkReason == "offline-voice-missing") R.string.voice_offline_missing else R.string.voice_local_unavailable_body),
                                 style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
-                            TextButton({ voice = true }) { Text(stringResource(R.string.voice_use_phone)) }
+                            TextButton({ details = false; voice = true }) { Text(stringResource(R.string.voice_use_phone)) }
                             TextButton({ Reader.send(this@MainActivity, Reader.ACTION_RETRY_VOICE) }) { Text(stringResource(R.string.voice_retry)) }
                         }
                     }
                 }
-            }
-        }
+                }
+            },
+        )
         if (chapters) {
             val docId = st.docId
             // the page the scan has been read up to, so the list can show the part after the last finished
@@ -1047,8 +1167,32 @@ class MainActivity : ComponentActivity() {
         )
         if (spacing) AlertDialog(onDismissRequest = { spacing = false },
             confirmButton = { TextButton({ spacing = false }) { Text(stringResource(R.string.ok)) } },
-            title = { Text(stringResource(R.string.text_spacing)) },
-            text = { Column {
+            title = { Text(stringResource(R.string.reader_display)) },
+            text = { Column(Modifier.heightIn(max = 430.dp).verticalScroll(rememberScrollState())) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = accessibleText,
+                    role = androidx.compose.ui.semantics.Role.Switch, onValueChange = { accessibleText = it }),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.reader_accessible_text), Modifier.weight(1f))
+                    Switch(checked = accessibleText, onCheckedChange = null)
+                }
+                Text(stringResource(R.string.reader_accessible_hint), style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(12.dp))
+                val sysScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                val capped = com.iamahmedgamal.reader.ui.TextSize.capped(textPct, sysScale)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton({
+                        val v = com.iamahmedgamal.reader.ui.TextSize.step(textPct, -1)
+                        textPct = v; com.iamahmedgamal.reader.ui.TextSizePrefs.setSize(this@MainActivity, v)
+                    }) { Text(stringResource(R.string.text_smaller)) }
+                    Text(java.lang.String.format(java.util.Locale.US, stringResource(R.string.pct),
+                        com.iamahmedgamal.reader.ui.TextSize.effective(textPct, sysScale)))
+                    TextButton({
+                        val v = com.iamahmedgamal.reader.ui.TextSize.step(textPct, 1)
+                        textPct = v; com.iamahmedgamal.reader.ui.TextSizePrefs.setSize(this@MainActivity, v)
+                    }, enabled = !capped) { Text(stringResource(R.string.text_larger)) }
+                }
+                if (capped) Text(stringResource(R.string.text_cap_note), style = MaterialTheme.typography.labelSmall)
+                Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.text_spacing_hint), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1126,23 +1270,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 },
-            )
-        }
-        // A locked PDF asks for its password. The prompt is its own composable (PdfPasswordPrompt.kt) so a
-        // frame can render it: a masked field and an error line is the shape that breaks unseen.
-        lockedUri?.let { u ->
-            var pw by remember(u) { mutableStateOf("") }
-            PdfPasswordPrompt(
-                password = pw,
-                wrong = lockedTried,
-                onPassword = { pw = it },
-                onOpen = {
-                    val given = pw
-                    lockedUri = null
-                    lockedTried = true
-                    run(uri_ = u, mime = lockedMime, password = given)
-                },
-                onCancel = { lockedUri = null; lockedTried = false },
             )
         }
         if (timer) AlertDialog(onDismissRequest = { timer = false }, confirmButton = {},

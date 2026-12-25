@@ -24,6 +24,7 @@ class TextPageView(context: Context) : View(context) {
     private var total = 0
     private var density = 3f
     private var fontScale = 1f
+    private var rtl = true
     private val rects = ArrayList<RectF>()
 
     private val body = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -42,8 +43,14 @@ class TextPageView(context: Context) : View(context) {
         color = Color.argb(215, 176, 96, 40); style = Paint.Style.FILL
     }
 
-    fun show(p: PageLayout.Page?, totalPages: Int, boxes: List<Rect>, d: Float, fs: Float = 1f) {
+    fun show(p: PageLayout.Page?, totalPages: Int, boxes: List<Rect>, d: Float, fs: Float,
+             rtl: Boolean, ink: Int, pageNumberInk: Int, accent: Int) {
         page = p
+        this.rtl = rtl
+        body.color = ink
+        body.textAlign = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
+        number.color = pageNumberInk
+        mark.color = accent
         total = totalPages
         density = d
         fontScale = fs
@@ -66,7 +73,8 @@ class TextPageView(context: Context) : View(context) {
         val lineH = if (p.lines.isEmpty()) 0f else p.lines.first().bottom - p.lines.first().top
         val fm = body.fontMetrics
         val baseline = -fm.ascent + (lineH - (fm.descent - fm.ascent)) / 2f
-        for (l in p.lines) canvas.drawText(l.text, width - m, m + l.top + baseline, body)
+        val lineStart = if (rtl) width - m else m
+        for (l in p.lines) canvas.drawText(l.text, lineStart, m + l.top + baseline, body)
         for (r in rects) {
             val box = RectF(r.left + m, r.top + m, r.right + m, r.bottom + m)
             val h = 2.5f * density

@@ -28,19 +28,21 @@ object PageLayout {
     data class Spec(val columnWidth: Float, val lineHeight: Float, val linesPerPage: Int, val rtl: Boolean)
 
     /** One laid-out line: its text and the box of each word, in page pixels. */
-    data class Line(val text: String, val top: Float, val bottom: Float, val words: List<PageAlign.Word>)
+    data class Line(val text: String, val top: Float, val bottom: Float, val words: List<PageAlign.Word>,
+                    /** Absolute UTF-16 offsets in the displayed chapter; one per laid-out word. */
+                    val ranges: List<IntRange> = emptyList())
 
     /** One page: its 1-based number and the lines on it. */
     data class Page(val number: Int, val lines: List<Line>)
 
     fun paginate(text: String, spec: Spec, measure: (String) -> Float): List<Page> {
-        val words = text.split(Regex("[ \\t\\n\\u00A0]+")).filter { it.isNotBlank() }
+        val words = Regex("[^ \\t\\n\\u00A0]+").findAll(text).toList()
         if (words.isEmpty()) return emptyList()
-        val lines = ArrayList<List<String>>()
-        var line = ArrayList<String>()
+        val lines = ArrayList<List<MatchResult>>()
+        var line = ArrayList<MatchResult>()
         var width = 0f
         for (w in words) {
-            val ww = measure(w)
+            val ww = measure(w.value)
             val space = if (line.isEmpty()) 0f else measure(" ")
             if (line.isNotEmpty() && width + space + ww > spec.columnWidth) {
                 lines.add(line); line = ArrayList(); width = 0f
@@ -61,12 +63,12 @@ object PageLayout {
                 val boxes = ArrayList<PageAlign.Word>(ws.size)
                 var x = if (spec.rtl) spec.columnWidth else 0f
                 for (w in ws) {
-                    val ww = measure(w)
+                    val ww = measure(w.value)
                     val left = if (spec.rtl) x - ww else x
-                    boxes.add(PageAlign.Word(w, left.toInt(), top.toInt(), (left + ww).toInt(), (top + spec.lineHeight).toInt()))
+                    boxes.add(PageAlign.Word(w.value, left.toInt(), top.toInt(), (left + ww).toInt(), (top + spec.lineHeight).toInt()))
                     x += (if (spec.rtl) -ww else ww) + (if (spec.rtl) -measure(" ") else measure(" "))
                 }
-                laid.add(Line(ws.joinToString(" "), top, top + spec.lineHeight, boxes))
+                laid.add(Line(ws.joinToString(" ") { it.value }, top, top + spec.lineHeight, boxes, ws.map { it.range }))
             }
             pages.add(Page(pages.size + 1, laid))
             n += perPage

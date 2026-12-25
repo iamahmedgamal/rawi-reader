@@ -240,6 +240,13 @@ class Store(private val ctx: Context) {
         BookFiles.write(File(d, "$page.txt"), text)
     }
 
+    /** The exact saved OCR/text-layer page, never an inferred matching sentence from another page. */
+    fun readPageText(id: String, page: Int): String? = synchronized(writeLock) {
+        if (page <= 0) return@synchronized null
+        val file = File(File(File(dir, "pages"), id), "$page.txt")
+        runCatching { file.takeIf { it.isFile }?.readText() }.getOrNull()
+    }
+
     private fun numberedPages(id: String): List<Pair<Int, String>> {
         val files = File(File(dir, "pages"), id).listFiles() ?: return emptyList()
         return files.mapNotNull { f ->

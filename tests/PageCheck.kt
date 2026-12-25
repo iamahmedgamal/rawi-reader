@@ -1,6 +1,7 @@
 import com.iamahmedgamal.reader.extract.PageAlign
 import com.iamahmedgamal.reader.extract.PageTrim
 import com.iamahmedgamal.reader.pager.PageLayout
+import com.iamahmedgamal.reader.pager.GeneratedPageCursor
 import com.iamahmedgamal.reader.player.WordHighlight
 
 var bad = 0
@@ -30,6 +31,33 @@ fun main() {
 
     ck("empty text has no pages", PageLayout.paginate("   ", spec, measure).isEmpty())
     ck("rtl detection", PageLayout.isRtl("هذا نص عربي") && !PageLayout.isRtl("this is latin"))
+
+    // Generated pages must use the service's ordinal and source offsets, not the first repeated phrase.
+    val repeated = GeneratedPageCursor.present("Again again.\nAgain again.") { null }
+    val repeatedPages = PageLayout.paginate(repeated.shown, PageLayout.Spec(120f, 20f, 1, false), measure)
+    val first = GeneratedPageCursor.locate(repeatedPages, repeated, 0, "Again again.", 0)
+    val second = GeneratedPageCursor.locate(repeatedPages, repeated, 1, "Again again.", 1)
+    ck("exact cursor distinguishes repeated sentence pages", first?.page?.number == 1 && second?.page?.number == 2)
+    ck("exact cursor distinguishes repeated words", second?.boxes?.singleOrNull()?.text == "again." && first?.boxes?.singleOrNull()?.text == "Again")
+    val duplicateWords = GeneratedPageCursor.present("again again again.") { null }
+    val duplicatePages = PageLayout.paginate(duplicateWords.shown, PageLayout.Spec(500f, 20f, 1, false), measure)
+    val duplicateStart = GeneratedPageCursor.locate(duplicatePages, duplicateWords, 0, "again again again.", 0)
+    val duplicateNext = GeneratedPageCursor.locate(duplicatePages, duplicateWords, 0, "again again again.", 1)
+    ck("identical spelling highlights the requested occurrence", duplicateStart?.boxes?.singleOrNull()?.left == 0 && duplicateNext?.boxes?.singleOrNull()?.left == 60)
+    ck("preview refuses a duplicate without source index", GeneratedPageCursor.locate(repeatedPages, repeated, null, "Again again.", 1) == null)
+    ck("stale source cursor does not jump to another phrase", GeneratedPageCursor.locate(repeatedPages, repeated, 1, "Unrelated text.", 0) == null)
+    val marked = GeneratedPageCursor.present("First.\n\u0001n2\nAgain again.") { line -> if (line.startsWith('\u0001')) "Page two missing." else null }
+    val markedPages = PageLayout.paginate(marked.shown, PageLayout.Spec(120f, 20f, 1, false), measure)
+    ck("notice appears but does not consume speech ordinal", marked.shown.contains("Page two missing.") && marked.sentences.map { it.sentence } == listOf("First.", "Again again."))
+    ck("cursor after notice lands on spoken text", GeneratedPageCursor.locate(markedPages, marked, 1, "Again again.", 1)?.boxes?.singleOrNull()?.text == "again.")
+    val across = GeneratedPageCursor.present("One two three four five.") { null }
+    val acrossPages = PageLayout.paginate(across.shown, PageLayout.Spec(60f, 20f, 1, false), measure)
+    ck("timed word crosses generated page", GeneratedPageCursor.locate(acrossPages, across, 0, "One two three four five.", 4)?.page?.number == acrossPages.last().number)
+    ck("unknown timing keeps first exact sentence portion", GeneratedPageCursor.locate(acrossPages, across, 0, "One two three four five.", -1)?.page?.number == 1)
+    val raw = "Hello.\r\n\u0001a3\r\n" + "long ".repeat(80) + "end."
+    val source = GeneratedPageCursor.present(raw) { if (it.startsWith('\u0001')) "Approximate page" else null }
+    ck("speech ordinal identical after mark removal, CRLF and long sentence split", source.sentences.map { it.sentence } == com.iamahmedgamal.reader.extract.Text.sentences(raw))
+    ck("all sentence offsets address exact text", source.sentences.all { !it.range.isEmpty() && source.shown.substring(it.range) == it.sentence })
 
     // the marker holds the nearest box when the spoken word has none: OCR loses words on a scan
     val words = listOf(PageAlign.Word("واحد", 0, 0, 50, 20), PageAlign.Word("ثلاثة", 60, 0, 110, 20))
