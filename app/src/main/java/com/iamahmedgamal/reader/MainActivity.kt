@@ -404,7 +404,8 @@ class MainActivity : ComponentActivity() {
                     },
                     onLink = { dialog = "link" },
                     onText = { dialog = "text" },
-                    onOpen = { r -> Reader.open(this@MainActivity, r.id, play = true); screen = "reader" },
+                    onOpen = { r -> Reader.open(this@MainActivity, r.id, play = false); screen = "reader" },
+                    onListen = { r -> Reader.open(this@MainActivity, r.id, play = true); screen = "reader" },
                     onDelete = { r -> pendingDelete = docs.firstOrNull { it.id == r.id } },
                     onDropScan = { r ->
                         val dropped = store.dropScan(r.id); docs = store.list()

@@ -185,11 +185,11 @@
     <string name="lib_scan_hint">لو الكتاب صور، \u2066ReadVoxa\u2069 هيجهز النص الأول.</string>
     <string name="lib_add">أضف كتاب</string>
     <string name="lib_continue">كمل من مكانك</string>
-    <string name="lib_start">ابدأ القراءة</string>
+    <string name="lib_start">ابدأ الاستماع</string>
     <string name="lib_your_books">مكتبتي</string>
     <string name="lib_time_left">فاضل حوالي %1$d دقيقة</string>
     <string name="lib_reading_now">بتقرأ دلوقتي</string>
-    <string name="lib_chip_continue">كمل</string>
+    <string name="lib_chip_continue">كمل الاستماع</string>
     <string name="lib_last_read">آخر كتاب</string>
     <string name="clamp_moved_chapter">مكانك اتغير لأن الملف اتجدد، رجعناك لأول الفصل</string>
     <string name="clamp_moved_sentence">مكانك اتغير لأن الصفحة اتقصرت، رجعناك لأول جملة فيها</string>
@@ -198,7 +198,7 @@
     <string name="ocr_stopped_short">القراءة وقفت عند الصفحة %1$d</string>
     <string name="ocr_stopped_cell">وقفت عند صفحة %1$d</string>
     <string name="lib_finished">خلصته</string>
-    <string name="lib_start_over">إعادة من البداية</string>
+    <string name="lib_start_over">اسمع من البداية</string>
     <string name="lib_status_new">لم تبدأ</string>
     <string name="lib_status_reading">بدأته</string>
     <string name="lib_status_scanning">بيتجهز</string>
@@ -329,4 +329,5 @@
     <string name="reader_extracted_page">النص المستخرج · صفحة %1$d</string>
     <string name="reader_text_not_ready">النص لسه مش جاهز للعرض.</string>
     <string name="reader_details">تفاصيل القراءة</string>
+    <string name="lib_open_document">افتح المستند</string>
 </resources>
