@@ -43,7 +43,12 @@ class LockedPdfFlowCheck {
     }).around(compose)
 
     private fun waitFor(label: String) {
-        compose.waitUntil(15_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(15_000) {
+            // Dispatch a UI frame while the real IO importer works. Do not ask the automatic clock
+            // to settle a background indeterminate progress indicator while a modal is opening.
+            compose.mainClock.advanceTimeByFrame()
+            compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test fun lockedFileFromLibraryCanRetryCancelAndOpen() {
@@ -76,20 +81,24 @@ class LockedPdfFlowCheck {
             val open = compose.activity.getString(R.string.pdf_password_open)
             val wrong = compose.activity.getString(R.string.pdf_password_wrong)
             val cancel = compose.activity.getString(R.string.cancel)
+            compose.mainClock.autoAdvance = false
             submit()
             waitFor(title)
             compose.onNodeWithText(open).assertIsNotEnabled()
             compose.onNode(hasSetTextAction()).performTextInput("wrong-fixture-password")
+            compose.mainClock.advanceTimeBy(200)
             compose.onNodeWithText(open).performClick()
             waitFor(wrong)
             assertEquals(initial, store.list().map { it.id }.toSet())
             compose.onNodeWithText(open).assertIsNotEnabled() // rejected password was not retained
             compose.onNodeWithText(cancel).performClick()
+            compose.mainClock.advanceTimeBy(300)
             compose.onNodeWithText(title).assertDoesNotExist()
             assertEquals(initial, store.list().map { it.id }.toSet())
             submit()
             waitFor(title)
             compose.onNode(hasSetTextAction()).performTextInput("fixture-pass")
+            compose.mainClock.advanceTimeBy(200)
             compose.onNodeWithText(open).performClick()
             waitFor(compose.activity.getString(R.string.review_title))
             compose.onNodeWithText(title).assertDoesNotExist()
