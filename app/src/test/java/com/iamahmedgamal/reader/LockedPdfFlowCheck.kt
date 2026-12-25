@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.iamahmedgamal.reader.data.Store
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
@@ -67,7 +68,8 @@ class LockedPdfFlowCheck {
             }
             fun submit() {
                 compose.activityRule.scenario.onActivity {
-                    it.onNewIntent(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.fromFile(pdf), "application/pdf"))
+                    InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it,
+                        Intent(Intent.ACTION_VIEW).setDataAndType(Uri.fromFile(pdf), "application/pdf"))
                 }
             }
             val title = compose.activity.getString(R.string.pdf_password_title)
