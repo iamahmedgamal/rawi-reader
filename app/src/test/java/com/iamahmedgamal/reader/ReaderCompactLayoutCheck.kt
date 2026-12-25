@@ -61,8 +61,11 @@ class ReaderCompactLayoutCheck {
             }
             if (System.getProperty("screens") == "true")
                 compose.onRoot().captureRoboImage("build/screenshots/reader-320-rtl-200-errors.png")
-            println("Adaptive title bounds: " + compose.onNodeWithText("دفاتر الميناء").getUnclippedBoundsInRoot())
-            compose.onNodeWithText("دفاتر الميناء").assertIsDisplayed()
+            // Titles.show intentionally wraps the file name in FSI/PDI. The exact user-facing
+            // text includes those bidi controls; don't assert a different raw string.
+            val displayedTitle = com.iamahmedgamal.reader.ui.Titles.show("دفاتر الميناء")
+            println("Adaptive title bounds: " + compose.onNodeWithText(displayedTitle).getUnclippedBoundsInRoot())
+            compose.onNodeWithText(displayedTitle).assertIsDisplayed()
             val location = java.lang.String.format(java.util.Locale.US, a.getString(R.string.chapter_of), 1, 1) +
                 " · " + java.lang.String.format(java.util.Locale.US, a.getString(R.string.pct), 33)
             compose.onNodeWithText(location).assertIsDisplayed()
