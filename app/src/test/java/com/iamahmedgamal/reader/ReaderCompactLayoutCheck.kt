@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -58,14 +59,15 @@ class ReaderCompactLayoutCheck {
                 compose.onNodeWithContentDescription(a.getString(res))
                     .assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             }
+            if (System.getProperty("screens") == "true")
+                compose.onRoot().captureRoboImage("build/screenshots/reader-320-rtl-200-errors.png")
+            println("Adaptive title bounds: " + compose.onNodeWithText("دفاتر الميناء").getUnclippedBoundsInRoot())
             compose.onNodeWithText("دفاتر الميناء").assertIsDisplayed()
             val location = java.lang.String.format(java.util.Locale.US, a.getString(R.string.chapter_of), 1, 1) +
                 " · " + java.lang.String.format(java.util.Locale.US, a.getString(R.string.pct), 33)
             compose.onNodeWithText(location).assertIsDisplayed()
             compose.onNodeWithText(sentence).assertIsDisplayed()
             compose.onNodeWithText(a.getString(R.string.no_voice)).assertDoesNotExist()
-            if (System.getProperty("screens") == "true")
-                compose.onRoot().captureRoboImage("build/screenshots/reader-320-rtl-200-errors.png")
             compose.onNodeWithContentDescription(a.getString(R.string.reader_details)).performClick()
             compose.onNodeWithText(a.getString(R.string.no_voice)).performScrollTo().assertIsDisplayed()
         } finally {
