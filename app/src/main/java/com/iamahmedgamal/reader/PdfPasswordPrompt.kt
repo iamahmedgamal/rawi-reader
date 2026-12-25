@@ -33,19 +33,20 @@ internal fun PdfPasswordPrompt(
     onPassword: (String) -> Unit,
     onOpen: () -> Unit,
     onCancel: () -> Unit,
+    busy: Boolean = false,
 ) {
     AlertDialog(
-        onDismissRequest = onCancel,
+        onDismissRequest = { if (!busy) onCancel() },
         title = { Text(stringResource(R.string.pdf_password_title)) },
-        text = { PdfPasswordBody(password, wrong, onPassword) },
+        text = { PdfPasswordBody(password, wrong, busy, onPassword) },
         // the way in is the primary action and looks like one; cancel is a word, not a second button of
         // equal weight, because two equal buttons in a dialog make the reader stop and read both
         confirmButton = {
-            androidx.compose.material3.Button(onClick = onOpen, enabled = password.isNotEmpty()) {
+            androidx.compose.material3.Button(onClick = onOpen, enabled = password.isNotEmpty() && !busy) {
                 Text(stringResource(R.string.pdf_password_open))
             }
         },
-        dismissButton = { TextButton(onCancel) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(onCancel, enabled = !busy) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -57,6 +58,7 @@ internal fun PdfPasswordPrompt(
 internal fun PdfPasswordBody(
     password: String,
     wrong: Boolean,
+    busy: Boolean = false,
     onPassword: (String) -> Unit,
 ) {
     Column {
@@ -68,11 +70,14 @@ internal fun PdfPasswordBody(
                     singleLine = true,
                     label = { Text(stringResource(R.string.pdf_password_label)) },
                     visualTransformation = PasswordVisualTransformation(),
-                    isError = wrong,
+                    isError = wrong && !busy,
+                    enabled = !busy,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 )
-        if (wrong) {
+        if (busy) Text(stringResource(R.string.importing), Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.labelMedium)
+        else if (wrong) {
             Text(
                 stringResource(R.string.pdf_password_wrong),
                 Modifier.padding(top = 8.dp),

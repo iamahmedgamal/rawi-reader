@@ -253,6 +253,9 @@ else
   case ",${SUITES:-all}," in *,all,*|*,recovery,*) echo "recovery: FAILED, tests/lib JSON jar missing (run tools/fetch-test-jars.sh)"; fails=$((fails+1));; esac
 fi
 
+run PendingPdfImportCheckKt pendingpdf \
+  "$SRC/extract/PendingPdfImport.kt" tests/PendingPdfImportCheck.kt
+
 run PageCheckKt pagecheck \
   "$SRC/pager/PageLayout.kt" "$SRC/pager/GeneratedPageCursor.kt" "$SRC/extract/PageAlign.kt" "$SRC/extract/Text.kt" \
   "$SRC/data/Doc.kt" "$SRC/extract/Json.kt" "$SRC/extract/PageTrim.kt" "$SRC/player/WordHighlight.kt" \

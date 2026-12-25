@@ -88,6 +88,8 @@ fun LibraryScreen(
     onDelete: (LibRow) -> Unit,
     onDropScan: (LibRow) -> Unit,
     scanBytesOf: (String) -> Long,
+    /** Password retry has its own modal status, not a second animated progress indicator underneath. */
+    showImportProgress: Boolean = true,
 ) {
     // one primary action, and the three ways to add a book live behind it in one sheet: three buttons
     // side by side made adding a book look like a decision he had to make every time he opened the library
@@ -96,7 +98,7 @@ fun LibraryScreen(
         if (addOpen) AddSheet(onDismiss = { addOpen = false }, onPick = { addOpen = false; onPick() },
             onLink = { addOpen = false; onLink() }, onText = { addOpen = false; onText() })
     }
-    if (rows.isEmpty()) { sheet(); FirstBook(busy, { addOpen = true }); return }
+    if (rows.isEmpty()) { sheet(); FirstBook(busy, { addOpen = true }, showImportProgress); return }
     val last = rows.firstOrNull()
     var query by rememberSaveable { mutableStateOf("") }
     val filtered = rows.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
@@ -111,7 +113,7 @@ fun LibraryScreen(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 16.dp),
     ) {
-        if (busy) item(span = { GridItemSpan(maxLineSpan) }) {
+        if (busy && showImportProgress) item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Text(stringResource(R.string.importing), Modifier.padding(vertical = 8.dp), fontSize = 15.sp)
@@ -404,7 +406,7 @@ private fun RowSupport(r: LibRow, ink: Color) {
 }
 
 @Composable
-private fun FirstBook(busy: Boolean, onPick: () -> Unit) {
+private fun FirstBook(busy: Boolean, onPick: () -> Unit, showImportProgress: Boolean) {
     Column(
         Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
@@ -424,7 +426,7 @@ private fun FirstBook(busy: Boolean, onPick: () -> Unit) {
         }
         Text(stringResource(R.string.lib_scan_hint), fontSize = 15.sp, textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (busy) {
+        if (busy && showImportProgress) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(stringResource(R.string.importing), fontSize = 15.sp)
         }
