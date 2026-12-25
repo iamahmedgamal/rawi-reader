@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -56,9 +57,12 @@ fun TextPageSurface(
     // The page is a page: its own paper, a hairline edge, and the number at the foot, so what he is
     // looking at is the page of a book and not text floating on the app's background.
     val density = LocalDensity.current
+    val colors = MaterialTheme.colorScheme
     androidx.compose.material3.Surface(
         modifier,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .35f),
+        // Generated text is UI, unlike an original PDF image. Use an opaque theme paper and its
+        // matching ink; the native View must not keep a dark hardcoded paint in dark/AMOLED mode.
+        color = colors.surface,
         shape = androidx.compose.foundation.shape.RoundedCornerShape(3.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -96,7 +100,11 @@ fun TextPageSurface(
         androidx.compose.ui.viewinterop.AndroidView(
             factory = { c -> TextPageView(c) },
             modifier = Modifier.fillMaxSize(),
-            update = { v -> v.show(page, pages.size, listOfNotNull(box), density.density, fontScale) },
+            update = { v ->
+                v.show(page, pages.size, listOfNotNull(box), density.density, fontScale,
+                    rtl = spec.rtl, ink = colors.onSurface.toArgb(),
+                    pageNumberInk = colors.onSurfaceVariant.toArgb(), accent = colors.primary.toArgb())
+            },
         )
     }
     }

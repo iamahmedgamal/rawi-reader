@@ -63,9 +63,8 @@ class MainActivity : ComponentActivity() {
     private var errorMsg by mutableStateOf<String?>(null)
     // A PDF that needs a password: the file to retry, what kind it was, and whether a password was already
     // typed for it. The password itself is never kept here - it goes from the field to the importer once.
-    private var lockedUri by mutableStateOf<Uri?>(null)
-    private var lockedMime by mutableStateOf<String?>(null)
-    private var lockedTried by mutableStateOf(false)
+    private data class LockedPdf(val uri: Uri, val mime: String?, val wrong: Boolean)
+    private var lockedPdf by mutableStateOf<LockedPdf?>(null)
     private var screen by mutableStateOf("library")
     // The review screen: what the file is, and the two things about it that change what he will hear,
     // stated once before the reader opens. Null when no import is waiting to be reviewed.
@@ -196,6 +195,8 @@ class MainActivity : ComponentActivity() {
         password: String? = null,
     ) {
         if (busy) return // one import at a time; repeated taps cannot launch competing jobs
+        // A new import supersedes only the pending prompt, never another in-flight import.
+        lockedPdf = null
         busy = true
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -229,9 +230,7 @@ class MainActivity : ComponentActivity() {
                     // get a sentence he can do nothing with: it gets a field for the password and a retry.
                     if (com.iamahmedgamal.reader.extract.ImportReason.of(it) ==
                         com.iamahmedgamal.reader.extract.ImportReason.LOCKED && uri_ != null) {
-                        lockedUri = uri_
-                        lockedMime = mime
-                        lockedTried = !password.isNullOrEmpty()
+                        lockedPdf = LockedPdf(uri_, mime, wrong = !password.isNullOrEmpty())
                     } else {
                         // the reader gets a reason, not the exception's own text
                         errorMsg = getString(R.string.import_failed, getString(importReason(it)))
@@ -267,6 +266,27 @@ class MainActivity : ComponentActivity() {
                 val b = store.scanBytes(it.id)
                 b > 80L * 1024 * 1024 && store.ocrNext(it.id) == null && !store.scanWarned(it.id)
             }?.let { bigScan = it }
+        }
+        // Imports can arrive while the library, intro, review or reader is open. The prompt belongs
+        // above all four screens, not inside ReaderScreen. Never persist the typed password.
+        lockedPdf?.let { pending ->
+            key(pending) {
+                var pw by remember { mutableStateOf("") }
+                PdfPasswordPrompt(
+                    password = pw,
+                    wrong = pending.wrong,
+                    onPassword = { pw = it },
+                    onOpen = {
+                        if (lockedPdf === pending && !busy) {
+                            val given = pw
+                            pw = ""
+                            lockedPdf = null
+                            run(uri_ = pending.uri, mime = pending.mime, password = given)
+                        }
+                    },
+                    onCancel = { pw = ""; if (lockedPdf === pending) lockedPdf = null },
+                )
+            }
         }
         if (intro) { IntroScreen { store.seenIntro = true; intro = false }; return }
         if (screen == "review") { ReviewScreen(); return }
@@ -1102,23 +1122,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 },
-            )
-        }
-        // A locked PDF asks for its password. The prompt is its own composable (PdfPasswordPrompt.kt) so a
-        // frame can render it: a masked field and an error line is the shape that breaks unseen.
-        lockedUri?.let { u ->
-            var pw by remember(u) { mutableStateOf("") }
-            PdfPasswordPrompt(
-                password = pw,
-                wrong = lockedTried,
-                onPassword = { pw = it },
-                onOpen = {
-                    val given = pw
-                    lockedUri = null
-                    lockedTried = true
-                    run(uri_ = u, mime = lockedMime, password = given)
-                },
-                onCancel = { lockedUri = null; lockedTried = false },
             )
         }
         if (timer) AlertDialog(onDismissRequest = { timer = false }, confirmButton = {},
