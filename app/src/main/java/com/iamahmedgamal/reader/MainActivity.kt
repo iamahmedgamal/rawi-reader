@@ -390,16 +390,25 @@ class MainActivity : ComponentActivity() {
             "link" -> InputDialog(stringResource(R.string.link_hint), false, { dialog = null }) { v, _ -> dialog = null; run(url_ = v.trim()) }
             "text" -> InputDialog(stringResource(R.string.text_hint), true, { dialog = null }) { v, t -> dialog = null; run(text_ = v, title = t) }
             "settings" -> {
-                // the optional model's row: its state is read from the download itself, and a tap is the
-                // only thing that starts one
-                val dl = remember { com.iamahmedgamal.reader.player.DiacritizerDownload(this@MainActivity) }
-                var dstate by remember(dialog) { mutableStateOf(dl.status()) }
+                // The old optional harakat model is used only by a private legacy-voice lab.
+                // Normal builds carry no legacy voice; do not offer a useless 82MB download.
+                val legacyLab = remember { com.iamahmedgamal.reader.player.TinyVoca.installed(this@MainActivity) }
+                val dl = remember(legacyLab) { if (legacyLab) com.iamahmedgamal.reader.player.DiacritizerDownload(this@MainActivity) else null }
+                var dstate by remember(dl) { mutableStateOf<com.iamahmedgamal.reader.player.Diacritizer.Status?>(null) }
+                val settingsScope = rememberCoroutineScope()
+                LaunchedEffect(dl) {
+                    if (dl != null) while (true) {
+                        dstate = withContext(Dispatchers.IO) { dl.status() }
+                        kotlinx.coroutines.delay(1200)
+                    }
+                }
                 com.iamahmedgamal.reader.ui.SettingsSheet(
                     mode = themeMode,
                     onPick = { m -> themeMode = m; store.theme = m },
                     onDismiss = { dialog = null },
                     diacritizer = dstate,
-                    onDiacritizer = { dl.start(); dstate = dl.status() },
+                    onDiacritizer = { dl?.let { download -> settingsScope.launch { dstate = withContext(Dispatchers.IO) { download.start(); download.status() } } } },
+                    onLanguage = { dialog = "lang" },
                     onPlayStore = { if (!com.iamahmedgamal.reader.data.PlayStore.open(this@MainActivity)) errorMsg = getString(R.string.play_store_unavailable) },
                 )
             }

@@ -46,6 +46,7 @@ fun SettingsSheet(
     diacritizer: com.iamahmedgamal.reader.player.Diacritizer.Status? = null,
     onDiacritizer: () -> Unit = {},
     onPlayStore: (() -> Unit)? = null,
+    onLanguage: (() -> Unit)? = null,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -53,7 +54,7 @@ fun SettingsSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 0.dp,
         dragHandle = null,
-    ) { SettingsSheetBody(mode, onPick, diacritizer, onDiacritizer, onPlayStore) }
+    ) { SettingsSheetBody(mode, onPick, diacritizer, onDiacritizer, onPlayStore, onLanguage) }
 }
 
 /** The sheet's content, apart from the sheet that shows it, so a test frame renders what he sees. */
@@ -64,6 +65,7 @@ internal fun SettingsSheetBody(
     diacritizer: com.iamahmedgamal.reader.player.Diacritizer.Status? = null,
     onDiacritizer: () -> Unit = {},
     onPlayStore: (() -> Unit)? = null,
+    onLanguage: (() -> Unit)? = null,
 ) {
     // the gesture bar is not in the harness, so the note is kept off the sheet's edge by the system inset
     // plus a small fixed margin: a one-line note clipped by a gesture bar is the kind of thing only a device
@@ -97,6 +99,12 @@ internal fun SettingsSheetBody(
             Modifier.padding(start = 20.dp, end = 20.dp),
             fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (onLanguage != null) {
+            HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            androidx.compose.material3.TextButton(onLanguage, Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Text(stringResource(R.string.lang_title), fontSize = 15.sp)
+            }
+        }
         if (onPlayStore != null) {
             HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
             androidx.compose.material3.TextButton(onPlayStore, Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {

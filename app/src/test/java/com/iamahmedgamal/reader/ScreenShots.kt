@@ -88,8 +88,16 @@ class ScreenShots {
     }
 
     @Test fun libraryWithBooks() {
-        compose.setContent { Frame(light) { LibraryScreen(rows(), false, {}, {}, {}, {}, {}, {}, { 0L }) } }
+        compose.setContent { Frame(light) { ShelfFrame(rows()) } }
         compose.onRoot().captureRoboImage("build/screenshots/library-books.png")
+    }
+
+    @Composable
+    private fun ShelfFrame(books: List<LibRow>) {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+            com.iamahmedgamal.reader.ui.LibraryTopBar({}, {}, {}, {}, showDeveloperActions = false)
+            LibraryScreen(books, false, {}, {}, {}, {}, {}, {}, { 0L })
+        }
     }
 
     private fun englishRows() = listOf(
@@ -103,14 +111,14 @@ class ScreenShots {
     @Test
     @Config(sdk = [31], qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
     fun libraryEnglish() {
-        compose.setContent { Frame(light) { LibraryScreen(englishRows(), false, {}, {}, {}, {}, {}, {}, { 0L }) } }
+        compose.setContent { Frame(light) { ShelfFrame(englishRows()) } }
         compose.onRoot().captureRoboImage("build/screenshots/library-english.png")
     }
 
     @Test
     @Config(sdk = [31], qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
     fun libraryEnglishDark() {
-        compose.setContent { Frame(dark) { LibraryScreen(englishRows(), false, {}, {}, {}, {}, {}, {}, { 0L }) } }
+        compose.setContent { Frame(dark) { ShelfFrame(englishRows()) } }
         compose.onRoot().captureRoboImage("build/screenshots/library-english-dark.png")
     }
 
@@ -131,7 +139,7 @@ class ScreenShots {
     }
 
     @Test fun libraryWithBooksDark() {
-        compose.setContent { Frame(dark) { LibraryScreen(rows(), false, {}, {}, {}, {}, {}, {}, { 0L }) } }
+        compose.setContent { Frame(dark) { ShelfFrame(rows()) } }
         compose.onRoot().captureRoboImage("build/screenshots/library-books-dark.png")
     }
 
@@ -178,7 +186,7 @@ class ScreenShots {
                 Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth(),
                 color = scheme.surfaceContainerLow,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
-            ) { com.iamahmedgamal.reader.ui.SettingsSheetBody(mode, {}) }
+            ) { com.iamahmedgamal.reader.ui.SettingsSheetBody(mode, {}, onLanguage = {}) }
         }
     }
 
