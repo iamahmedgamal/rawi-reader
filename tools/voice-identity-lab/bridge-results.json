@@ -1,0 +1,294 @@
+{
+  "decision": "research only; no release evidence or real-person clone",
+  "model_sha": {
+    "converter.onnx": "17c254cb33ca437f192d80e3bdc9cfdde39620aeb995a472345352e393955b64",
+    "ref_encoder.onnx": "2e8b8b34c880b6f5759b31e7a8ee4ac0a5eeeca2362ec5d1270c10793703ad02"
+  },
+  "source_demo_sha": {
+    "female-1.wav": "6391fffd5da29938ed59b6a3c1e057559b67d1914e9661e8e3f7329c261977d1",
+    "female-4.wav": "435302dd29b0416935362c5fc43ab9eeb9a7f0820d6604bf5b9538ead8a953e6",
+    "male-1.wav": "1faf12a2204065e957b586b92441f69f9d041a09fe78aa01904f2e6cd11c6717",
+    "male-4.wav": "7e3dcb1fdcbb50c3de16c226d3cd5cb223f8f1710ccaf9936cc78fc95210624c"
+  },
+  "target_roles": {
+    "female": "F2",
+    "male": "M4"
+  },
+  "target_reference": "two synthetic official preset references per role (AR + EN), averaged OpenVoice tone embedding; no reference WAV export",
+  "seed": 0,
+  "runtime": "ORT1.23.2 and sherpa2.0.4 CPU single thread",
+  "rows": [
+    {
+      "label": "female-1",
+      "language": "ar",
+      "target": "female",
+      "source": {
+        "seconds": 6.24,
+        "peak": 0.409034,
+        "rms": 0.03701,
+        "clipped": 0
+      },
+      "converted": {
+        "seconds": 6.23456,
+        "peak": 0.39098,
+        "rms": 0.033193,
+        "clipped": 0
+      },
+      "conversion_seconds": 5.86992,
+      "rtf": 0.94069,
+      "source_target_cos_ar_en": [
+        0.448667622035856,
+        0.1977074911128199
+      ],
+      "converted_target_cos_ar_en": [
+        0.5132833789345241,
+        0.20097543925816436
+      ],
+      "duration_delta_ms": -5.44,
+      "asr": {
+        "before": "أهلًا بيك الأرض بثاكت أكد وها تصالك رسال على WhatsApp فيها Ultraking Number",
+        "after": "أين لن بيك. الأردر بتاكت أكد. وها تصالق السلال على WhatsApp فيها تركي",
+        "expected_before": {
+          "wer": 0.5714,
+          "cer": 0.2239
+        },
+        "expected_after": {
+          "wer": 0.7857,
+          "cer": 0.5075
+        },
+        "paired_before_after": {
+          "wer": 0.6154,
+          "cer": 0.4032
+        }
+      }
+    },
+    {
+      "label": "female-4",
+      "language": "ar",
+      "target": "female",
+      "source": {
+        "seconds": 7.11469,
+        "peak": 0.306893,
+        "rms": 0.037681,
+        "clipped": 0
+      },
+      "converted": {
+        "seconds": 7.10531,
+        "peak": 0.301999,
+        "rms": 0.032351,
+        "clipped": 0
+      },
+      "conversion_seconds": 7.7109,
+      "rtf": 1.0838,
+      "source_target_cos_ar_en": [
+        0.40646824353166705,
+        0.1839287346541322
+      ],
+      "converted_target_cos_ar_en": [
+        0.5295877661083352,
+        0.2175413048717797
+      ],
+      "duration_delta_ms": -9.39,
+      "asr": {
+        "before": "سباح الخير يجمعه. الجو النهر دحر شوية. والحرارة تنزل بالللم عشوية وهو",
+        "after": "سباح الخير يجمعه. إجاون نعرض حرش ويه. والحرارة تنزل بالنين مع شوية",
+        "expected_before": {
+          "wer": 0.7333,
+          "cer": 0.197
+        },
+        "expected_after": {
+          "wer": 0.7333,
+          "cer": 0.303
+        },
+        "paired_before_after": {
+          "wer": 0.5833,
+          "cer": 0.2143
+        }
+      }
+    },
+    {
+      "label": "male-1",
+      "language": "ar",
+      "target": "male",
+      "source": {
+        "seconds": 6.63469,
+        "peak": 0.445873,
+        "rms": 0.045394,
+        "clipped": 0
+      },
+      "converted": {
+        "seconds": 6.6293,
+        "peak": 0.290354,
+        "rms": 0.037743,
+        "clipped": 0
+      },
+      "conversion_seconds": 7.06287,
+      "rtf": 1.06454,
+      "source_target_cos_ar_en": [
+        0.41460296464430385,
+        0.2575290553597742
+      ],
+      "converted_target_cos_ar_en": [
+        0.5789949593179303,
+        0.3725539049245796
+      ],
+      "duration_delta_ms": -5.4,
+      "asr": {
+        "before": "أهلًا بيك. الأرض بتاكت أكد. وهتوصلك رسالة على WhatsApp فيها ترك",
+        "after": "أحلم بك. الأرض بتاكت أكد. وها تصالك رسال على WhatsApp فيها تركي الننبر",
+        "expected_before": {
+          "wer": 0.5,
+          "cer": 0.3433
+        },
+        "expected_after": {
+          "wer": 0.7857,
+          "cer": 0.4478
+        },
+        "paired_before_after": {
+          "wer": 0.6364,
+          "cer": 0.28
+        }
+      }
+    },
+    {
+      "label": "male-4",
+      "language": "ar",
+      "target": "male",
+      "source": {
+        "seconds": 7.06136,
+        "peak": 0.381227,
+        "rms": 0.045043,
+        "clipped": 0
+      },
+      "converted": {
+        "seconds": 7.05887,
+        "peak": 0.315888,
+        "rms": 0.041897,
+        "clipped": 0
+      },
+      "conversion_seconds": 9.26765,
+      "rtf": 1.31244,
+      "source_target_cos_ar_en": [
+        0.4440210399544188,
+        0.2840864031274165
+      ],
+      "converted_target_cos_ar_en": [
+        0.5686684003093673,
+        0.33706409099096035
+      ],
+      "duration_delta_ms": -2.49,
+      "asr": {
+        "before": "سباح الخير يجمعا الجو النهر دحر شوية ولحراره تنز البلل مع شويةها و",
+        "after": "سباح الخير يجمعا الجو النهر دحر شوية والحرارة تنز البلل مع شويةها و",
+        "expected_before": {
+          "wer": 0.7333,
+          "cer": 0.2576
+        },
+        "expected_after": {
+          "wer": 0.6667,
+          "cer": 0.2424
+        },
+        "paired_before_after": {
+          "wer": 0.0769,
+          "cer": 0.0185
+        }
+      }
+    },
+    {
+      "label": "same-target-control-ar",
+      "language": "ar",
+      "target": "female",
+      "source": {
+        "seconds": 7.26907,
+        "peak": 0.354361,
+        "rms": 0.049085,
+        "clipped": 0
+      },
+      "converted": {
+        "seconds": 7.26785,
+        "peak": 0.300142,
+        "rms": 0.045584,
+        "clipped": 0
+      },
+      "conversion_seconds": 7.48106,
+      "rtf": 1.02916,
+      "source_target_cos_ar_en": [
+        0.840913443695293,
+        0.40959182805182165
+      ],
+      "converted_target_cos_ar_en": [
+        0.753730040375346,
+        0.27322769399187996
+      ],
+      "duration_delta_ms": -1.22,
+      "asr": {
+        "before": "وصل عمر إلى المكتابة وحملك تابه إلى نافذ المطلاة على الحديقة",
+        "after": "وصل عمر إلى المكتبه وحملك تابه إرى نافظ المطلال على الحديقة",
+        "expected_before": {
+          "wer": 0.4545,
+          "cer": 0.098
+        },
+        "expected_after": {
+          "wer": 0.4545,
+          "cer": 0.1373
+        },
+        "paired_before_after": {
+          "wer": 0.3636,
+          "cer": 0.08
+        }
+      }
+    },
+    {
+      "label": "same-target-control-en",
+      "language": "en",
+      "target": "female",
+      "source": {
+        "seconds": 5.80558,
+        "peak": 0.320536,
+        "rms": 0.051766,
+        "clipped": 0
+      },
+      "converted": {
+        "seconds": 5.80499,
+        "peak": 0.338223,
+        "rms": 0.051545,
+        "clipped": 0
+      },
+      "conversion_seconds": 6.30082,
+      "rtf": 1.0853,
+      "source_target_cos_ar_en": [
+        0.45000157038772287,
+        0.7742533818885616
+      ],
+      "converted_target_cos_ar_en": [
+        0.34961821184242536,
+        0.5886216771927122
+      ],
+      "duration_delta_ms": -0.59,
+      "asr": {
+        "before": "Omar arrived at the library and carried his book to the window overlooking the garden.",
+        "after": "Omar arrived at the library and carried his book to the window overlooking the garden.",
+        "expected_before": {
+          "wer": 0.0,
+          "cer": 0.0
+        },
+        "expected_after": {
+          "wer": 0.0,
+          "cer": 0.0
+        },
+        "paired_before_after": {
+          "wer": 0.0,
+          "cer": 0.0
+        }
+      }
+    }
+  ],
+  "conversion_peak_rss_mib": 725.0,
+  "asr_sha": {
+    "tiny-encoder.int8.onnx": "d24fb083ae3b1041fc24e97971d60e280c9342201fbb67b0ab428a8b4a51a434",
+    "tiny-decoder.int8.onnx": "d2fece8dd42771f1df975c6c0445770d0c292bf7547c2cae04a6c0cc57540925",
+    "tiny-tokens.txt": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"
+  },
+  "asr_warning": "Whisper Tiny provides noisy paired transcription only, not native quality or word-preservation proof. Arabic forced language, task transcribe; mixed Latin may be transliterated or omitted.",
+  "peak_rss_mib": 835.6
+}
