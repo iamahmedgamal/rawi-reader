@@ -1400,7 +1400,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val d = doc
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
+            .setSmallIcon(R.drawable.ic_readvoxa_notification)
             .setContentTitle(d?.chapters?.getOrNull(chIdx)?.title ?: getString(R.string.app_name))
             .setContentText(d?.title.orEmpty())
             // where he is, readable from the shade: chapter 3 of 12, sentence 45 of 120

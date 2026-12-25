@@ -1,0 +1,73 @@
+{
+  "brand": "ReadVoxa",
+  "displayArabic": "ريد فوكسا",
+  "themes": {
+    "light": {
+      "background": "#FAF6F0",
+      "surface": "#FFFFFF",
+      "text": "#241E1B",
+      "muted": "#645D55",
+      "accent": "#963D24",
+      "onAccent": "#FAF6F0"
+    },
+    "dark": {
+      "background": "#171512",
+      "surface": "#211D19",
+      "text": "#F4EEE6",
+      "muted": "#C1B5A6",
+      "accent": "#EFAE88",
+      "onAccent": "#171512"
+    },
+    "amoled": {
+      "background": "#000000",
+      "surface": "#13110F",
+      "text": "#F4EEE6",
+      "muted": "#C1B5A6",
+      "accent": "#EFAE88",
+      "onAccent": "#171512"
+    }
+  },
+  "contrast": {
+    "light": {
+      "text/background": 15.28,
+      "text/surface": 16.45,
+      "muted/background": 6.02,
+      "muted/surface": 6.48,
+      "accent/background": 6.52,
+      "accent/surface": 7.02,
+      "onAccent/accent": 6.52
+    },
+    "dark": {
+      "text/background": 15.81,
+      "text/surface": 14.52,
+      "muted/background": 9.05,
+      "muted/surface": 8.31,
+      "accent/background": 9.61,
+      "accent/surface": 8.83,
+      "onAccent/accent": 9.61
+    },
+    "amoled": {
+      "text/background": 18.22,
+      "text/surface": 16.34,
+      "muted/background": 10.43,
+      "muted/surface": 9.35,
+      "accent/background": 11.08,
+      "accent/surface": 9.94,
+      "onAccent/accent": 9.61
+    }
+  },
+  "spacingDp": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32
+  ],
+  "touchTargetDp": 48,
+  "motionMs": {
+    "feedback": 100,
+    "transition": 180,
+    "panel": 240
+  }
+}

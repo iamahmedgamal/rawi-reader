@@ -3,30 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="assets/readvoxa-icon.svg">
 <title id="title">ريد فوكسا للأدوات</title>
 <style>
-  :root { color-scheme: light dark; }
-  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 16px; line-height: 1.7; }
-  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2em; }
-  textarea, input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; margin-top: 4px; }
+  :root { color-scheme: light dark; --paper:#FAF6F0; --surface:#FFFFFF; --ink:#241E1B; --muted:#645D55; --accent:#963D24; --line:#C9BAAE; }
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 16px; line-height: 1.7; background:var(--paper); color:var(--ink); }
+  .brand-header { display:flex; align-items:center; gap:12px; }
+  .brand-header img { width:40px; height:40px; }
+  h1 { font-size: 1.4rem; margin:0; } h2 { font-size: 1.1rem; margin-top: 2em; }
+  textarea, input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; margin-top: 4px; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; }
   textarea { min-height: 110px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
-  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid #888; background: none; cursor: pointer; }
-  button:active { transform: scale(0.98); }
-  .out { white-space: pre-wrap; border: 1px dashed #888; border-radius: 8px; padding: 8px; min-height: 1.5em; }
-  .note { font-size: 0.8rem; opacity: 0.7; }
+  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color:var(--ink); cursor: pointer; min-height:48px; }
+  button:active, button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .out { white-space: pre-wrap; border: 1px dashed var(--line); border-radius: 8px; padding: 8px; min-height: 1.5em; }
+  .note { font-size: 0.875rem; color:var(--muted); }
   .ymd { display: flex; gap: 8px; } .ymd label { flex: 1; }
-  footer { margin-top: 3em; font-size: 0.8rem; opacity: 0.6; }
+  footer { margin-top: 3em; font-size: 0.875rem; color:var(--muted); }
   @media (prefers-color-scheme: dark) {
-    body { background: #17130f; color: #e9e1d6; }
-    textarea, input { background: #241e18; color: #e9e1d6; border: 1px solid #555; }
-    button { border-color: #666; color: #e9e1d6; }
-    .out { border-color: #666; }
+    :root { --paper:#171512; --surface:#211D19; --ink:#F4EEE6; --muted:#C1B5A6; --accent:#EFAE88; --line:#766A5E; }
   }
 </style>
 </head>
 <body>
-  <h1 id="brand">ريد فوكسا للأدوات</h1>
+  <header class="brand-header">
+    <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readvoxa-mark-dark.svg"><img src="assets/readvoxa-mark-light.svg" alt="" width="40" height="40"></picture>
+    <h1 id="brand">ريد فوكسا للأدوات</h1>
+  </header>
   <p class="note">كل شيء يعمل على جهازك. لا يُرفع أي ملف أو نص إلى أي خادم.</p>
 
   <h2>نص عربي</h2>

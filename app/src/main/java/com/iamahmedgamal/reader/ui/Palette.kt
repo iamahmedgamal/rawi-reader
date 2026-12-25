@@ -16,12 +16,7 @@ import androidx.compose.ui.graphics.Color
  */
 object Palette {
 
-    /**
-     * The six cover shades, here rather than in the screen. They are on their way out: Codex's ruling is
-     * that a cover is content, not chrome, so these flat swatches are replaced by real covers (the first
-     * page of the PDF, or a per-book type treatment). The fourth is the cool purple and it stays - it was
-     * never a palette defect, and recolouring content to match chrome was the wrong fix.
-     */
+    /** Flat per-book cover shades; imported cover images and book content retain their own identity. */
     val coverShades: List<Pair<Color, Color>> = listOf(
         Color(0xFF8C4A2F) to Color(0xFF5A2E1D),
         Color(0xFF3F5A4C) to Color(0xFF22332B),
@@ -31,16 +26,16 @@ object Palette {
         Color(0xFF344C50) to Color(0xFF203235),
     )
 
-    private val terracotta = Color(0xFF9B4325)
-    private val terracottaTint = Color(0xFFE8A07A)
+    private val terracotta = Color(0xFF963D24)
+    private val terracottaTint = Color(0xFFEFAE88)
 
     fun light(): ColorScheme = lightColorScheme(
         primary = terracotta,
-        onPrimary = Color(0xFFFFFFFF),
+        onPrimary = Color(0xFFFAF6F0),
         primaryContainer = Color(0xFFF3DCCB),
         onPrimaryContainer = Color(0xFF3A1A08),
         inversePrimary = terracottaTint,
-        secondary = Color(0xFF6B5B4B),
+        secondary = Color(0xFF645D55),
         onSecondary = Color(0xFFFFFFFF),
         secondaryContainer = Color(0xFFEDE4D3),
         onSecondaryContainer = Color(0xFF241C14),
@@ -48,12 +43,12 @@ object Palette {
         onTertiary = Color(0xFFFFFFFF),
         tertiaryContainer = Color(0xFFEFE2C8),
         onTertiaryContainer = Color(0xFF241C0A),
-        background = Color(0xFFFAF6EF),
-        onBackground = Color(0xFF1F1B16),
-        surface = Color(0xFFFAF6EF),
-        onSurface = Color(0xFF1F1B16),
+        background = Color(0xFFFAF6F0),
+        onBackground = Color(0xFF241E1B),
+        surface = Color(0xFFFFFFFF),
+        onSurface = Color(0xFF241E1B),
         surfaceVariant = Color(0xFFEFE6D8),
-        onSurfaceVariant = Color(0xFF6B5B4B),
+        onSurfaceVariant = Color(0xFF645D55),
         surfaceTint = terracotta,
         inverseSurface = Color(0xFF332E27),
         inverseOnSurface = Color(0xFFF6F0E6),
@@ -77,17 +72,17 @@ object Palette {
 
     /** [amoled] is the black mode: the surfaces go to true black, everything else stays warm. */
     fun dark(amoled: Boolean = false): ColorScheme {
-        val bg = if (amoled) Color(0xFF000000) else Color(0xFF17130F)
+        val bg = if (amoled) Color(0xFF000000) else Color(0xFF171512)
         // Pure black is the page in amoled mode, so the sheet surface has to be a step above it or a sheet
         // stops reading as a sheet. The ladder also has to stay monotonic: lowest was lighter than low.
-        val low = if (amoled) Color(0xFF14100C) else Color(0xFF1D1813)
+        val low = if (amoled) Color(0xFF13110F) else Color(0xFF211D19)
         return darkColorScheme(
             primary = terracottaTint,
-            onPrimary = Color(0xFF3A1A08),
+            onPrimary = Color(0xFF171512),
             primaryContainer = Color(0xFF5A3420),
             onPrimaryContainer = Color(0xFFF3DCCB),
             inversePrimary = terracotta,
-            secondary = Color(0xFFC7BBA9),
+            secondary = Color(0xFFC1B5A6),
             onSecondary = Color(0xFF2A2118),
             secondaryContainer = Color(0xFF3A3128),
             onSecondaryContainer = Color(0xFFEFE4D2),
@@ -96,19 +91,19 @@ object Palette {
             tertiaryContainer = Color(0xFF4A3B22),
             onTertiaryContainer = Color(0xFFEFE2C8),
             background = bg,
-            onBackground = Color(0xFFE9E1D6),
-            surface = bg,
-            onSurface = Color(0xFFE9E1D6),
+            onBackground = Color(0xFFF4EEE6),
+            surface = low,
+            onSurface = Color(0xFFF4EEE6),
             surfaceVariant = Color(0xFF3A3128),
-            onSurfaceVariant = Color(0xFFC7BBA9),
+            onSurfaceVariant = Color(0xFFC1B5A6),
             surfaceTint = terracottaTint,
-            inverseSurface = Color(0xFFE9E1D6),
+            inverseSurface = Color(0xFFF4EEE6),
             inverseOnSurface = Color(0xFF332E27),
-            surfaceContainerLowest = if (amoled) Color(0xFF0A0806) else Color(0xFF0F0C09),
+            surfaceContainerLowest = if (amoled) Color(0xFF0A0806) else Color(0xFF171512),
             surfaceContainerLow = low,
-            surfaceContainer = Color(0xFF221C16),
-            surfaceContainerHigh = Color(0xFF2B241C),
-            surfaceContainerHighest = Color(0xFF352C22),
+            surfaceContainer = if (amoled) Color(0xFF191512) else Color(0xFF29231E),
+            surfaceContainerHigh = Color(0xFF322923),
+            surfaceContainerHighest = Color(0xFF3C3229),
             outline = Color(0xFF9A8C7A),
             outlineVariant = Color(0xFF4A4034),
             error = Color(0xFFF0B4A8),
