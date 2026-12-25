@@ -21,17 +21,23 @@ fun main(args: Array<String>) {
     val guarded = PageText.guardPages(listOf(PageText.Page(body, englishOcrQuality=PageText.Quality.NORMAL,possibleMissingRows=true)),emptySet(),7)
     check(guarded.approximate==1 && guarded.unreadable==0 && guarded.pages.single().substringAfter('\n') == body && PageText.markPage(guarded.pages.single().lineSequence().first())==7); println("PASS warning retains all recognized text and actual page number")
     check(PageText.guardPages(listOf(PageText.Page(body, englishOcrQuality=PageText.Quality.NORMAL)),emptySet()).pages.single()==body); println("PASS normal page unchanged")
+    // Both columns share row heights; one absent left row must not be masked by the right column.
+    for (top in listOf(100,200,300)) for (y in top until top+30) for (x in 650 until 950) if (x%8 < 3) px[y*w+x] = 0xff000000.toInt()
+    val regions=OcrCoverage.inkRegions(px,w,h)
+    check(regions.size==6); println("PASS strong gutter checks six individual column rows")
+    check(OcrCoverage.possibleMissingRegions(regions,regions.filterNot { it.left==0 && it.top==200 })); println("PASS other column cannot mask missing row")
+    check(!OcrCoverage.possibleMissingRegions(regions,regions)); println("PASS complete two-column coverage unchanged")
     // Optional independent host evidence: original rendered page and Tesseract word geometry.
     // CLI TSV is a host experiment, not Android OCR instrumentation.
     for (arg in args) {
         val fields=arg.split('|'); require(fields.size==3)
         val img=ImageIO.read(File(fields[0])); val pixels=img.getRGB(0,0,img.width,img.height,null,0,img.width)
         PageImage.normalizeInPlace(pixels,img.width,img.height)
-        val ink=OcrCoverage.inkBands(pixels,img.width,img.height)
+        val ink=OcrCoverage.inkRegions(pixels,img.width,img.height)
         val words=File(fields[1]).readLines().drop(1).mapNotNull { line ->
-            val a=line.split('\t'); if(a.size<12 || a[0]!="5" || (a[10].toFloatOrNull()?:-1f)<=25 || a[11].isBlank()) null else band(a[7].toInt(),a[7].toInt()+a[9].toInt())
+            val a=line.split('\t'); if(a.size<12 || a[0]!="5" || (a[10].toFloatOrNull()?:-1f)<=25 || a[11].isBlank()) null else OcrCoverage.Region(a[6].toInt(),a[7].toInt(),a[6].toInt()+a[8].toInt(),a[7].toInt()+a[9].toInt())
         }
-        val actual=OcrCoverage.possibleMissingRows(ink,words)
+        val actual=OcrCoverage.possibleMissingRegions(ink,words)
         check(actual==fields[2].toBooleanStrict()) { "${fields[0]} expected ${fields[2]}, got $actual (${ink.size} bands)" }
         println("PASS ${File(fields[0]).name} ${ink.size} ink bands, possibleMissingRows=$actual")
     }

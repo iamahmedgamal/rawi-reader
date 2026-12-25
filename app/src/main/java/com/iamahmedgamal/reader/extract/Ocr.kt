@@ -71,7 +71,7 @@ object Ocr {
                 try {
                 bmp.eraseColor(Color.WHITE)
                 p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                val inkBands = evenLight(bmp)
+                val inkRegions = evenLight(bmp)
                 api.setImage(bmp)
                 val scale = p.width.toFloat() / renderW
                 val words = ArrayList<PageAlign.Word>()
@@ -130,15 +130,15 @@ object Ocr {
                     kept.addAll(joined)
                 }
                 val text = if (words.isEmpty()) api.getUTF8Text().orEmpty() else sb.toString()
-                val recognised = kept.map { OcrCoverage.Band((it.top / scale).toInt(), (it.bottom / scale).toInt()) }
-                return PageResult(text, kept, OcrCoverage.possibleMissingRows(inkBands, recognised))
+                val recognised = kept.map { OcrCoverage.Region((it.left / scale).toInt(), (it.top / scale).toInt(), (it.right / scale).toInt(), (it.bottom / scale).toInt()) }
+                return PageResult(text, kept, OcrCoverage.possibleMissingRegions(inkRegions, recognised))
                 } finally { runCatching { api.clear() }; bmp.recycle() }
             }
         }
 
         /** Evens out the paper under the print before Tesseract reads it: a scanned page photographed
          *  with one side darker reads badly, and the words it loses are the ones in the dark. */
-        private fun evenLight(bmp: Bitmap): List<OcrCoverage.Band> {
+        private fun evenLight(bmp: Bitmap): List<OcrCoverage.Region> {
             val w = bmp.width
             val h = bmp.height
             if (w < 8 || h < 8) return emptyList()
@@ -146,7 +146,7 @@ object Ocr {
             bmp.getPixels(px, 0, w, 0, 0, w, h)
             PageImage.normalizeInPlace(px, w, h)
             bmp.setPixels(px, 0, w, 0, 0, w, h)
-            return OcrCoverage.inkBands(px, w, h)
+            return OcrCoverage.inkRegions(px, w, h)
         }
 
         override fun close() { api.recycle() }
