@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -133,6 +135,32 @@ class ScreenShots {
         compose.onNodeWithText("Download 129 MB").assertIsNotEnabled()
         // This test never presses Download. Consent is a deliberate UI action, not a launch side effect.
         captureScreenRoboImage("build/screenshots/narrator-pack-consent.png")
+    }
+
+    @Test
+    @Config(sdk = [31], qualifiers = "ar-rEG-w320dp-h700dp-xhdpi")
+    fun libraryCompact320Actions() {
+        var deleted: String? = null
+        compose.setContent {
+            Frame(light) {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                    com.iamahmedgamal.reader.ui.LibraryTopBar({}, {}, {}, {}, showDeveloperActions = false)
+                    LibraryScreen(rows().take(1), false, {}, {}, {}, {}, { deleted = it.id }, {}, { 0L })
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/library-320-rtl.png")
+        // The only book is also the featured book; its menu must still be reachable on a 320dp phone.
+        compose.onNodeWithContentDescription("خيارات الكتاب").assertIsDisplayed().performClick()
+        compose.onNodeWithText("حذف").performClick()
+        compose.runOnIdle { org.junit.Assert.assertEquals("a1", deleted) }
+    }
+
+    @Test
+    @Config(sdk = [31], qualifiers = "en-rUS-w700dp-h900dp-xhdpi")
+    fun libraryWideShelf() {
+        compose.setContent { Frame(light) { ShelfFrame(englishRows()) } }
+        compose.onRoot().captureRoboImage("build/screenshots/library-wide-en.png")
     }
 
     @Test fun readingColumn() {
