@@ -1,0 +1,20 @@
+[
+  {"id":"egy-01","register":"egy","style":"neutral","text":"النهارده الجو هادي. مريم قفلت الشباك ورجعت تكمل الكتاب."},
+  {"id":"egy-02","register":"egy","style":"neutral","text":"جمال جاب الجاكيت من قدام الباب، وقعد جنب القطة عالقهوة."},
+  {"id":"egy-03","register":"egy","style":"neutral","text":"هدى دفعت خمسة وتلاتين جنيه، وركبت قطر الساعة سبعة ونص."},
+  {"id":"egy-04","register":"egy","style":"curious","text":"هو إنت فاكر إن المفتاح لسه في الشنطة؟ ولا نسيته عند الباب؟"},
+  {"id":"egy-05","register":"egy","style":"suspense","text":"النور طفى فجأة. سمعنا صوت خفيف جاي من آخر الأوضة، واستنينا من غير كلام."},
+  {"id":"egy-06","register":"egy","style":"tender","text":"مسكت إيدها بهدوء وقالت لها: أنا جنبك، ومش هسيبك لوحدك."},
+  {"id":"msa-01","register":"msa","style":"neutral","text":"الجو هادئ اليوم. أغلقت مريم النافذة وعادت لتكمل الكتاب."},
+  {"id":"msa-02","register":"msa","style":"neutral","text":"جاء جمال بمعطفه من أمام الباب، وجلس قرب القطة في المقهى."},
+  {"id":"msa-03","register":"msa","style":"neutral","text":"دفعت هدى خمسة وثلاثين جنيها، واستقلت قطار الساعة السابعة والنصف."},
+  {"id":"msa-04","register":"msa","style":"curious","text":"أتظن أن المفتاح لا يزال في الحقيبة؟ أم نسيته عند الباب؟"},
+  {"id":"msa-05","register":"msa","style":"suspense","text":"انطفأ الضوء فجأة. وسمعنا صوتا خافتا من آخر الغرفة، وانتظرنا في صمت."},
+  {"id":"msa-06","register":"msa","style":"tender","text":"أمسكت يدها برفق وقالت لها: أنا بجانبك، ولن أتركك وحدك."},
+  {"id":"en-01","register":"en","style":"neutral","text":"The weather is quiet today. Mary closed the window and returned to her book."},
+  {"id":"en-02","register":"en","style":"neutral","text":"Jamal brought his jacket from the doorway and sat beside the cat in the cafe."},
+  {"id":"en-03","register":"en","style":"neutral","text":"Huda paid thirty-five pounds and boarded the train at half past seven."},
+  {"id":"en-04","register":"en","style":"curious","text":"Do you think the key is still in the bag? Or did you leave it by the door?"},
+  {"id":"en-05","register":"en","style":"suspense","text":"The light went out suddenly. We heard a faint sound from the far end of the room, and waited in silence."},
+  {"id":"en-06","register":"en","style":"tender","text":"She gently took her hand and said: I am here beside you, and I will not leave you alone."}
+]
