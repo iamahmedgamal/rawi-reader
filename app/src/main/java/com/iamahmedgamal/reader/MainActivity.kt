@@ -622,7 +622,7 @@ class MainActivity : ComponentActivity() {
         val pagesText = resources.getQuantityString(R.plurals.review_pages, pages.coerceAtLeast(1), pages)
         val chaptersText = resources.getQuantityString(R.plurals.review_chapters, chapters.coerceAtLeast(1), chapters)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)
+            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp)
         ) {
             Text(stringResource(R.string.review_title), style = MaterialTheme.typography.titleLarge)
             Text(
@@ -775,6 +775,7 @@ class MainActivity : ComponentActivity() {
         val chapterPosition = com.iamahmedgamal.reader.ui.ReaderChapterPosition.from(
             st.sentIdx, st.sentCount, st.chapterIdx, st.chapterTitles.size, st.bookFinished)
         val narratorSetupNeeded = !bundledVoice && !st.voiceLoading && !store.phoneVoiceChosen
+        val showNarratorSetup = narratorSetupNeeded && !st.playing
         androidx.activity.compose.BackHandler { screen = "library"; docs = store.list() }
         Scaffold(topBar = {
             ReaderBar(st.title, st.chapterIdx, st.chapterTitles.size,
@@ -782,16 +783,16 @@ class MainActivity : ComponentActivity() {
                 onBack = { screen = "library"; docs = store.list() },
                 onChapters = { chapters = true },
                 onSearch = { search = true },
-                onVoice = { pack = true })
+                onVoice = if (showNarratorSetup) null else ({ pack = true }))
         }, bottomBar = {
             ReaderPlayerRail(
                 playing = st.playing, rateLabel = com.iamahmedgamal.reader.player.SpeedChoice.label(st.rate),
                 timerLabel = timerLabel,
+                onNarratorSetup = if (showNarratorSetup) ({ pack = true }) else null,
                 onPrevious = { Reader.send(this@MainActivity, Reader.ACTION_PREV) },
                 onToggle = {
-                    // An explicit listening action with no narrator should open setup, not fail silently.
-                    if (!st.playing && narratorSetupNeeded) pack = true
-                    else Reader.send(this@MainActivity, Reader.ACTION_TOGGLE)
+                    // The read-only rail exposes setup instead of this action.
+                    Reader.send(this@MainActivity, Reader.ACTION_TOGGLE)
                 },
                 onNext = { Reader.send(this@MainActivity, Reader.ACTION_NEXT) },
                 onSpeed = { speed = true }, onTimer = { timer = true },
@@ -842,21 +843,16 @@ class MainActivity : ComponentActivity() {
                                 liveOcrDone, liveOcrTotal), style = MaterialTheme.typography.labelSmall)
                         }
                     }
-                    st.voiceMissing -> {
+                    st.voiceMissing && !showNarratorSetup -> {
                         Text(stringResource(if (st.voiceWrongLocale) R.string.voice_not_arabic else R.string.no_voice), color = MaterialTheme.colorScheme.error)
                         TextButton({ voice = true }) { Text(stringResource(R.string.pick_voice_here)) }
                     }
-                    st.voiceNeedsNetwork -> {
+                    st.voiceNeedsNetwork && !showNarratorSetup -> {
                         Text(stringResource(R.string.voice_local_unavailable_title), color = MaterialTheme.colorScheme.error)
                         TextButton({ details = true }) { Text(stringResource(R.string.reader_details)) }
                     }
                     st.voiceLoading -> Text(stringResource(R.string.voice_loading), style = MaterialTheme.typography.bodyMedium)
                     st.bookFinished -> Text(stringResource(R.string.lib_finished), color = MaterialTheme.colorScheme.primary)
-                    narratorSetupNeeded -> {
-                        Text(stringResource(R.string.reader_narrator_setup),
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        TextButton({ pack = true }) { Text(stringResource(R.string.pack_open)) }
-                    }
                     st.machineRead && st.docId?.let { !store.machineReadKept(it) && !store.reviewed(it) } == true -> {
                         Text(stringResource(R.string.import_machine_read), style = MaterialTheme.typography.labelMedium, maxLines = 2)
                         TextButton({ details = true }) { Text(stringResource(R.string.reader_details)) }
@@ -965,7 +961,7 @@ class MainActivity : ComponentActivity() {
                     details = false
                     Reader.send(this@MainActivity, Reader.ACTION_CHAPTER) { putExtra("idx", 0) }
                 }) { Text(stringResource(R.string.from_start)) }
-                if (voiceNotice && !st.voiceMissing) Text(stringResource(R.string.import_no_voice), style = MaterialTheme.typography.bodyMedium)
+                if (voiceNotice && !st.voiceMissing && !showNarratorSetup) Text(stringResource(R.string.import_no_voice), style = MaterialTheme.typography.bodyMedium)
                 // a scanned chapter that is still being read from the scan has nothing to speak yet: say
                 // what is happening and how far the reading has got, so the screen never looks stuck
                 if (com.iamahmedgamal.reader.ReaderNotice.showPreparing(st.preparing, st.playing, st.sentCount)) {
@@ -1013,13 +1009,10 @@ class MainActivity : ComponentActivity() {
                 }
                 // Missing optional audio is setup, not a text-reader error. A real failed voice still
                 // has its own error branch; the private lab never offers the rejected device fallback.
-                if (narratorSetupNeeded) {
+                // The single setup action lives in the read-only rail, not in Details.
+                if (showNarratorSetup) {
                     Spacer(Modifier.height(12.dp))
                     Text(stringResource(R.string.reader_narrator_setup), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                    Button({ details = false; pack = true }) { Text(stringResource(R.string.pack_open)) }
-                    if (!BuildConfig.ISOLATED_LAB && BuildConfig.DEVICE_TTS) {
-                        TextButton({ details = false; voice = true }) { Text(stringResource(R.string.voice_model_action)) }
-                    }
                 }
                 if (st.voiceMissing) {
                     Spacer(Modifier.height(12.dp))
@@ -1029,7 +1022,7 @@ class MainActivity : ComponentActivity() {
                     )
                     // the refusal and the fix belong together: pick an Arabic voice here, or go to the
                     // phone's own settings when the engine has none installed at all
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!showNarratorSetup) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton({ details = false; voice = true }) { Text(stringResource(R.string.pick_voice_here)) }
                         TextButton({ startActivity(Intent("com.android.settings.TTS_SETTINGS")) }) { Text(stringResource(R.string.open_tts)) }
                     }
@@ -1103,7 +1096,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                VoiceLine(playingVoice) { details = false; pack = true }
+                if (!showNarratorSetup) VoiceLine(playingVoice) { details = false; pack = true }
                 // The bundled voice could not speak: one plain sentence saying what happened. No choice is
                 // offered and there is nothing to dismiss; the phone's voices are not a menu.
                 // The voice has three states and each one says what is true: the good voice reading (nothing
@@ -1128,8 +1121,10 @@ class MainActivity : ComponentActivity() {
                             Text(stringResource(R.string.voice_local_unavailable_title), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                             Text(stringResource(if (st.voiceNeedsNetworkReason == "offline-voice-missing") R.string.voice_offline_missing else R.string.voice_local_unavailable_body),
                                 style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
-                            TextButton({ details = false; voice = true }) { Text(stringResource(R.string.voice_use_phone)) }
-                            TextButton({ Reader.send(this@MainActivity, Reader.ACTION_RETRY_VOICE) }) { Text(stringResource(R.string.voice_retry)) }
+                            if (!showNarratorSetup) {
+                                TextButton({ details = false; voice = true }) { Text(stringResource(R.string.voice_use_phone)) }
+                                TextButton({ Reader.send(this@MainActivity, Reader.ACTION_RETRY_VOICE) }) { Text(stringResource(R.string.voice_retry)) }
+                            }
                         }
                     }
                 }

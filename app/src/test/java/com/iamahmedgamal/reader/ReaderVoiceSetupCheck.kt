@@ -3,6 +3,8 @@ package com.iamahmedgamal.reader
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -17,7 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** No model/permission/network operation: play opens consent rather than invoking the player. */
+/** No model/permission/network operation: missing narrator exposes one setup action, not Play. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [31], qualifiers = "en-rUS-w411dp-h890dp-xxhdpi")
@@ -40,7 +42,11 @@ class ReaderVoiceSetupCheck {
             compose.onNodeWithText(location).assertIsDisplayed()
             compose.onNodeWithText(a.getString(R.string.reader_narrator_setup)).assertIsDisplayed()
             compose.onNodeWithText(a.getString(R.string.voice_unavailable)).assertDoesNotExist()
-            compose.onNodeWithContentDescription(a.getString(R.string.play)).performClick()
+            compose.onNodeWithContentDescription(a.getString(R.string.play)).assertDoesNotExist()
+            compose.onNodeWithContentDescription(a.getString(R.string.voice_title)).assertDoesNotExist()
+            compose.onNodeWithText(a.getString(R.string.pack_open)).assertDoesNotExist()
+            compose.onAllNodesWithText(a.getString(R.string.reader_setup_audio)).assertCountEquals(1)
+            compose.onNodeWithText(a.getString(R.string.reader_setup_audio)).performClick()
             compose.onNodeWithText(a.getString(R.string.pack_title)).assertIsDisplayed()
             compose.onNodeWithText(a.getString(R.string.cancel)).performClick()
         } finally {
