@@ -68,9 +68,21 @@ object Reload {
      */
     fun chapterAfterOcr(current: Int, oldStarts: List<Int>, newStarts: List<Int>): Int {
         if (newStarts.isEmpty()) return 0
-        if (current in newStarts.indices) return current
-        val page = oldStarts.getOrNull(current) ?: 0
-        val landed = newStarts.indexOfLast { it <= page }
-        return if (landed >= 0) landed else 0
+        val page = oldStarts.getOrNull(current)?.takeIf { it > 0 }
+        // An in-range index is not proof of the same chapter: newly recognised headings can
+        // split or merge earlier sections. When both lists locate physical pages, follow the page.
+        if (page != null && newStarts.any { it > 0 }) {
+            if (newStarts.getOrNull(current) == page) return current
+            return chapterAtPage(page.toLong(), newStarts)
+        }
+        return current.takeIf { it in newStarts.indices } ?: 0
     }
+
+    /** Unknown page starts (0) cannot identify a physical chapter. */
+    fun chapterAtPage(page: Long, newStarts: List<Int>): Int =
+        newStarts.indexOfLast { it > 0 && it.toLong() <= page }.coerceAtLeast(0)
+
+    /** Legacy OCR placeholders start at page 1; use Long arithmetic, never allocate a list from a saved index. */
+    fun placeholderPage(chapter: Int, pagesPerChapter: Int): Long =
+        1L + chapter.coerceAtLeast(0).toLong() * pagesPerChapter.coerceAtLeast(1).toLong()
 }

@@ -66,12 +66,14 @@ object Library {
 
     fun clampWithReason(p: Progress, chapterCount: Int, sentenceCount: (Int) -> Int): ClampResult {
         val to = clamp(p, chapterCount, sentenceCount)
-        val moved = when {
-            to == p -> Moved.NO
-            to.chapter != p.chapter -> Moved.CHAPTER
-            else -> Moved.SENTENCE
-        }
-        return ClampResult(to, moved, p)
+        return ClampResult(to, movement(p, to), p)
+    }
+
+    /** Compare the actual final cursor with the original, including an OCR remap before clamping. */
+    fun movement(from: Progress, to: Progress, fromPage: Int = 0, toPage: Int = 0): Moved = when {
+        to.chapter != from.chapter || (fromPage > 0 && toPage > 0 && fromPage != toPage) -> Moved.CHAPTER
+        to == from -> Moved.NO
+        else -> Moved.SENTENCE
     }
 
     /**

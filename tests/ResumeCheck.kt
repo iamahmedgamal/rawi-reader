@@ -67,6 +67,21 @@ fun main() {
         Reload.chapterAfterOcr(0, placeholders, listOf(0, 12, 40)) == 0)
     ck("a chapter that is still in range is left alone",
         Reload.chapterAfterOcr(2, placeholders, placeholders) == 2)
+    // A chapter index can still be valid even when it now points to the wrong physical page.
+    ck("in-range placeholder follows its physical page after headings split chapters",
+        Reload.chapterAfterOcr(2, listOf(1, 9, 17, 25), listOf(1, 4, 12, 17)) == 3)
+    ck("in-range chapter maps backward when earlier headings are merged",
+        Reload.chapterAfterOcr(2, listOf(1, 5, 9, 17), listOf(1, 9, 17, 25)) == 1)
+    ck("unknown page map preserves an existing valid index",
+        Reload.chapterAfterOcr(2, listOf(0, 0, 0), listOf(1, 9, 17)) == 2)
+    ck("chapter starts without page evidence cannot override a known physical start",
+        Reload.chapterAtPage(19L, listOf(1, 9, 17, 0)) == 2)
+    ck("page earlier than the first known start stays on first chapter",
+        Reload.chapterAtPage(1L, listOf(4, 12)) == 0)
+    ck("placeholder page is one-based", Reload.placeholderPage(2, 8) == 17L)
+    ck("corrupt huge saved chapter never allocates or overflows",
+        Reload.placeholderPage(Int.MAX_VALUE, 8) == 17179869177L &&
+        Reload.chapterAtPage(Reload.placeholderPage(Int.MAX_VALUE, 8), listOf(1, 9, 17)) == 2)
     ck("no new chapter has reached the page yet falls back to the first chapter",
         Reload.chapterAfterOcr(40, placeholders, listOf(0)) == 0)
     ck("an empty new list cannot index past the end", Reload.chapterAfterOcr(40, placeholders, emptyList()) == 0)

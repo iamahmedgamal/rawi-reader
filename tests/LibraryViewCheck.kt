@@ -1,5 +1,6 @@
 import com.iamahmedgamal.reader.ui.LibraryView
 import com.iamahmedgamal.reader.data.Library
+import com.iamahmedgamal.reader.data.Progress
 
 /**
  * What a library row may say. Two rules are being protected here: a book whose type was never recorded
@@ -45,6 +46,21 @@ fun main() {
     ck("a moved chapter drops the offset", Library.resumeChar(140, Library.Moved.CHAPTER) == 0)
     ck("a moved sentence drops the offset", Library.resumeChar(140, Library.Moved.SENTENCE) == 0)
     ck("a negative offset is not a position", Library.resumeChar(-5, Library.Moved.NO) == 0)
+    val original = Progress(5, 2)
+    val remapped = Progress(1, 0)
+    val localClamp = Library.clampWithReason(remapped, 2) { 4 }
+    ck("post-remap clamp alone cannot detect movement", localClamp.moved == Library.Moved.NO)
+    ck("original cursor compared to final remap drops stale char and reports chapter move",
+        Library.movement(original, localClamp.progress) == Library.Moved.CHAPTER &&
+        Library.resumeChar(12, Library.movement(original, localClamp.progress)) == 0)
+    ck("same chapter with different sentence drops old char",
+        Library.resumeChar(12, Library.movement(Progress(1, 2), Progress(1, 0))) == 0)
+    ck("unchanged final cursor keeps char",
+        Library.resumeChar(12, Library.movement(original, original)) == 12)
+    ck("same numeric cursor with a changed physical chapter anchor drops old char",
+        Library.resumeChar(12, Library.movement(original, original, 17, 12)) == 0)
+    ck("missing page evidence does not invent movement",
+        Library.movement(original, original, 0, 12) == Library.Moved.NO)
 
     // which books get a cover rendered: a scan, no cover, and not one that already failed
     val ids = listOf("a", "b", "c", "d")

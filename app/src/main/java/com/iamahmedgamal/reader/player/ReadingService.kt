@@ -452,11 +452,16 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         // and the position is mapped to the part that really exists now instead of being clamped to
         // whatever happens to be last and resuming him in a paragraph he never reached
         val raw = store.progress(id)
+        val priorChapterPage = d.chapters.getOrNull(raw.chapter)?.pageStart ?: 0
         // loadChapter writes its new position. Read the previous offset before that write, not after.
         val savedChar = store.savedChar(id)
         val saved = if (store.ocrNext(id) != null && raw.chapter > d.chapters.lastIndex && d.chapters.isNotEmpty())
             com.iamahmedgamal.reader.data.Progress(
-                Reload.chapterAfterOcr(raw.chapter, List(raw.chapter + 1) { it * com.iamahmedgamal.reader.extract.Ocr.PAGES_PER_CHAPTER }, d.chapters.map { it.pageStart }),
+                Reload.chapterAtPage(
+                    store.savedPage(id).takeIf { it > 0 }?.toLong()
+                        ?: Reload.placeholderPage(raw.chapter, com.iamahmedgamal.reader.extract.Ocr.PAGES_PER_CHAPTER),
+                    d.chapters.map { it.pageStart }
+                ),
                 0
             )
         else raw
@@ -464,21 +469,26 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             Text.sentences(d.chapters[c].text).size
         }
         val p = clamped.progress
-        // the move is said once, in the library row, instead of happening silently: a person whose place
-        // changed should be able to see why without being told every time they open the app
-        store.setClampNote(id, when (clamped.moved) {
+        chIdx = p.chapter
+        loadChapter(chIdx, p.sentence)
+        // Compare with the original cursor, not the already remapped one; loadChapter can also
+        // remap against OCR that commits between the initial load and the second read.
+        val moved = com.iamahmedgamal.reader.data.Library.movement(
+            raw, com.iamahmedgamal.reader.data.Progress(chIdx, sIdx),
+            priorChapterPage, doc?.chapters?.getOrNull(chIdx)?.pageStart ?: 0
+        )
+        // the move is said once, in the library row, instead of happening silently
+        store.setClampNote(id, when (moved) {
             com.iamahmedgamal.reader.data.Library.Moved.CHAPTER -> getString(R.string.clamp_moved_chapter)
             com.iamahmedgamal.reader.data.Library.Moved.SENTENCE -> getString(R.string.clamp_moved_sentence)
             com.iamahmedgamal.reader.data.Library.Moved.NO -> null
         })
-        chIdx = p.chapter
-        loadChapter(chIdx, p.sentence)
         // the offset is only meaningful for the sentence it was saved in, so it is restored together with
         // the sentence index and nothing else: a resume after a kill continues from the word he heard, not
         // from the first word of the sentence
         // only when the place did not move: an offset into a sentence that is no longer the same sentence
         // would skip words he has never heard
-        lastChar = com.iamahmedgamal.reader.data.Library.resumeChar(savedChar, clamped.moved)
+        lastChar = com.iamahmedgamal.reader.data.Library.resumeChar(savedChar, moved)
         curSentence = sIdx
         save()
         if (play) playNow()
@@ -487,6 +497,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun loadChapter(idx: Int, sentence: Int) {
         var d = doc ?: return
         var i = if (d.chapters.isEmpty()) 0 else idx.coerceIn(0, d.chapters.lastIndex)
+        var wantedSentence = sentence
         var text = d.chapters.getOrNull(i)?.text.orEmpty()
         if (text.isBlank()) { // scanned book: this part may have been OCR'd since we loaded the document
             store.load(d.id)?.let { fresh ->
@@ -494,7 +505,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                     // the real chapters replace the import's placeholder blocks as the OCR lands, so the
                     // list can get shorter under a chapter he picked ahead: follow the page, never the
                     // raw index, or the next reload indexes past the end of the list
-                    i = Reload.chapterAfterOcr(i, d.chapters.map { it.pageStart }, fresh.chapters.map { it.pageStart })
+                    val mapped = Reload.chapterAfterOcr(i, d.chapters.map { it.pageStart }, fresh.chapters.map { it.pageStart })
+                    val beforePage = d.chapters.getOrNull(i)?.pageStart ?: 0
+                    val afterPage = fresh.chapters.getOrNull(mapped)?.pageStart ?: 0
+                    if (mapped != i || (beforePage > 0 && afterPage > 0 && beforePage != afterPage)) wantedSentence = 0
+                    i = mapped
                     d = fresh
                     doc = fresh
                     text = fresh.chapters.getOrNull(i)?.text.orEmpty()
@@ -506,7 +521,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         awaitingNextChapter = false
         sentences = Text.sentences(text)
         paras = Paragraphs.split(i, text)
-        sIdx = Reload.sentenceAfterOcr(sentence, sentences.size)
+        sIdx = Reload.sentenceAfterOcr(wantedSentence, sentences.size)
         curSentence = sIdx
         lastChar = 0; spokenAt = 0L; spokenMs = 0L; spokenFrom = 0; wordIdx = -1
         onDeviceSkip = -1; clipFailedFor = -1
