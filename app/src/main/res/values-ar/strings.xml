@@ -330,4 +330,8 @@
     <string name="reader_text_not_ready">النص لسه مش جاهز للعرض.</string>
     <string name="reader_details">تفاصيل القراءة</string>
     <string name="lib_open_document">افتح المستند</string>
+    <string name="reader_chapter_position">عند %1$d٪</string>
+    <string name="reader_narrator_setup">علشان تسمع الكتاب، نزل حزمة صوت الراوي.</string>
+    <string name="ocr_pause_keep">وقّف تجهيز الكتاب مؤقتًا (احتفظ بيه)</string>
+    <string name="ocr_coverage_keep_source">ممكن يكون في نص ناقص أو تقريبي. اتحفظ ملف PDF الأصلي.</string>
 </resources>

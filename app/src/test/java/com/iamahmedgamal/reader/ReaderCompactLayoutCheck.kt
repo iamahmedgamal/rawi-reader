@@ -67,7 +67,7 @@ class ReaderCompactLayoutCheck {
             println("Adaptive title bounds: " + compose.onNodeWithText(displayedTitle).getUnclippedBoundsInRoot())
             compose.onNodeWithText(displayedTitle).assertIsDisplayed()
             val location = java.lang.String.format(java.util.Locale.US, a.getString(R.string.chapter_of), 1, 1) +
-                " · " + java.lang.String.format(java.util.Locale.US, a.getString(R.string.pct), 33)
+                " · " + java.lang.String.format(java.util.Locale.US, a.getString(R.string.reader_chapter_position), 0)
             compose.onNodeWithText(location).assertIsDisplayed()
             compose.onNodeWithText(sentence).assertIsDisplayed()
             compose.onNodeWithText(a.getString(R.string.no_voice)).assertDoesNotExist()

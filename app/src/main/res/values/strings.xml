@@ -319,4 +319,8 @@
     <string name="reader_text_not_ready">Text is not ready to show.</string>
     <string name="reader_details">Reading details</string>
     <string name="lib_open_document">Open document</string>
+    <string name="reader_chapter_position">At %1$d%%</string>
+    <string name="reader_narrator_setup">Set up the narrator pack to listen.</string>
+    <string name="ocr_pause_keep">Pause preparation (keep the book)</string>
+    <string name="ocr_coverage_keep_source">Some text may be missing or approximate. The original PDF is retained.</string>
 </resources>

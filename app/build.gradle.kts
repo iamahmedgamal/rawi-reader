@@ -17,6 +17,8 @@ plugins {
 // builds stay unsigned. A build that cannot sign says so instead of inventing a key.
 // Explicit private test opt-in: never read or decode the production upload key for the isolated lab.
 val isolatedLab = project.hasProperty("isolatedLab")
+val paddleOcrLab = isolatedLab && project.hasProperty("paddleOcrLab")
+require(!project.hasProperty("paddleOcrLab") || isolatedLab) { "Paddle OCR weights may only enter the isolated debug lab" }
 val signingKeyFile: File? = if (isolatedLab) null else run {
     val b64 = System.getenv("RAWI_KEYSTORE_B64")
     val path = System.getenv("RAWI_KEYSTORE_PATH")
@@ -69,6 +71,7 @@ android {
             signingConfig = if (isolatedLab) signingConfigs.getByName("debug")
                 else signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
             buildConfigField("boolean", "ISOLATED_LAB", isolatedLab.toString())
+            buildConfigField("boolean", "PADDLE_OCR_LAB", paddleOcrLab.toString())
             // Shrunk even in test builds so the APK fits private sharing limits and the build tests what ships.
             // -Pnominify skips R8 for a local smoke build: on the 2 GB box R8 alone runs longer than one command
             // slice, so the local loop needs a way past it. An APK meant for a phone is built without the flag.
@@ -85,6 +88,7 @@ android {
             // Signed with the upload key when the environment carries one; otherwise the APK is unsigned.
             signingConfig = signingConfigs.findByName("upload")
             buildConfigField("boolean", "ISOLATED_LAB", "false")
+            buildConfigField("boolean", "PADDLE_OCR_LAB", "false")
             // Shrinking stays off by default so a plain release build is reproducible and fast; pass
             // -Pminify to produce the small build that goes to a phone by message (size matters there).
             isMinifyEnabled = project.hasProperty("minify")
@@ -257,3 +261,18 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.27.1")
 }
 tasks.named("preBuild").configure { dependsOn(prepareSherpa) }
+
+if (paddleOcrLab) {
+    val root = file(project.findProperty("paddleOcrAssets")?.toString() ?: error("Pass the verified Paddle OCR lab asset root"))
+    val expected = mapOf(
+        "det.onnx" to "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
+        "rec.onnx" to "799113ebf267fbe742deb99eb36e8d42c9ddc5291ceacf92add41b4d52a59110",
+        "chars.json" to "14cd61f82060316d6a30cd51e5a2d430eb4e667b0fbf288157225250e9ed8c7a"
+    )
+    expected.forEach { (name, digest) ->
+        val model = root.resolve("paddle-ocr-lab/$name")
+        val actual = MessageDigest.getInstance("SHA-256").digest(model.readBytes()).joinToString("") { "%02x".format(it) }
+        check(actual == digest) { "Paddle OCR lab asset hash mismatch: $name" }
+    }
+    android.sourceSets.getByName("debug").assets.srcDir(root)
+}

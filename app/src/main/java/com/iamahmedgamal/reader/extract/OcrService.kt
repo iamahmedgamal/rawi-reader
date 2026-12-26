@@ -89,16 +89,17 @@ class OcrService : Service() {
         val store = Store(this)
         val dict = OcrRepair.dictionary(this).keys
         val knownWords = dict.mapTo(HashSet()) { PageFlow.key(it) }
+        PaddlePageOcr.openIfEnabled(this).use { paddle ->
         Ocr.Engine(this, OcrLanguage.Language.ARABIC).use { arabic ->
             Ocr.Engine(this, OcrLanguage.Language.ENGLISH).use { english ->
                 for (id in store.pendingOcr()) {
                     if (shuttingDown) break
                     val claimed = synchronized(queueLock) {
-                        store.ocrNext(id) != null && processing.add(id)
+                        store.ocrNext(id) != null && !store.ocrPaused(id) && processing.add(id)
                     }
                     if (!claimed) continue
                     try {
-                        if (!isCancelled(id)) readBook(store, id, dict, knownWords, arabic, english)
+                        if (!isCancelled(id)) readBook(store, id, dict, knownWords, arabic, english, paddle)
                     } catch (e: Exception) {
                         // Do not move the cursor past pages that have not been committed; the next
                         // attempt redoes at most one eight-page batch instead of permanently losing it.
@@ -115,9 +116,11 @@ class OcrService : Service() {
         }
     }
 
-    private data class RawPage(val text: String, val layer: Boolean = false, val english: PageText.Quality? = null)
+    }
 
-    private fun readBook(store: Store, id: String, dict: Set<String>, knownWords: Set<String>, arabic: Ocr.Engine, english: Ocr.Engine) {
+    private data class RawPage(val text: String, val layer: Boolean = false, val english: PageText.Quality? = null, val blank: Boolean = false, val arabic: PageText.Quality? = null, val external: Boolean = false)
+
+    private fun readBook(store: Store, id: String, dict: Set<String>, knownWords: Set<String>, arabic: Ocr.Engine, english: Ocr.Engine, paddle: PaddlePageOcr?) {
         val pdf = store.sourcePdf(id)
         if (!pdf.isFile) {
             store.setOcrNote(id, (store.ocrNext(id) ?: 0) + 1)
@@ -134,40 +137,42 @@ class OcrService : Service() {
             renderer.use { r ->
                 val total = r.pageCount
                 var next = store.reconcileOcr(id, total)
-                var preferred: OcrLanguage.Language? = null
-                while (next < total && !shuttingDown && !isCancelled(id)) {
+                while (next < total && !shuttingDown && !isCancelled(id) && !store.ocrPaused(id)) {
                     val end = minOf(next + Ocr.PAGES_PER_CHAPTER, total)
                     val raw = ArrayList<RawPage>()
                     for (p in next until end) {
-                        if (shuttingDown || isCancelled(id)) return
+                        if (shuttingDown || isCancelled(id) || store.ocrPaused(id)) return
                         val own = try { layer?.let { stripper.startPage = p + 1; stripper.endPage = p + 1; stripper.getText(it) } } catch (e: Exception) { null }
                         try {
                             if (own != null && !Ocr.looksScanned(own, 1) && !ArabicFix.looksUnreadable(own)) {
-                                raw.add(RawPage(ArabicFix.fix(Text.clean(own)), layer = true))
+                                raw.add(RawPage(own, layer = true))
                                 val boxes = layer?.let { runCatching { PdfWords.words(it, p + 1) }.getOrDefault(emptyList()) }.orEmpty()
                                 store.saveBoxes(id, p + 1, boxes)
                             } else {
-                                // First page (or a weak subsequent page) compares two separate engines.
-                                // Arabic plus English in one engine introduced Latin flourishes in Arabic prose.
-                                var ar: PageResult? = null
-                                var en: PageResult? = null
-                                if (preferred != OcrLanguage.Language.ENGLISH) ar = arabic.pageAndWords(r, p)
-                                if (preferred == OcrLanguage.Language.ENGLISH) en = english.pageAndWords(r, p)
-                                val initial = if (preferred == OcrLanguage.Language.ENGLISH) en else ar
-                                val evidence = initial?.let { OcrLanguage.evidence(it.words, preferred ?: OcrLanguage.Language.ARABIC) }
-                                if (preferred == null || evidence == null || !OcrLanguage.confident(evidence)) {
-                                    if (ar == null) ar = arabic.pageAndWords(r, p)
-                                    if (en == null) en = english.pageAndWords(r, p)
-                                    preferred = OcrLanguage.choose(
-                                        OcrLanguage.evidence(requireNotNull(ar).words, OcrLanguage.Language.ARABIC),
-                                        OcrLanguage.evidence(requireNotNull(en).words, OcrLanguage.Language.ENGLISH),
-                                    )
+                                val candidate = runCatching {
+                                    paddle?.page(r, p) { shuttingDown || isCancelled(id) || store.ocrPaused(id) }
+                                }.getOrNull()
+                                if (shuttingDown || isCancelled(id) || store.ocrPaused(id)) return
+                                if (candidate != null && (candidate.blank || candidate.text.any { it.isLetter() })) {
+                                    // Posterior confidence is not calibrated against Tesseract's bands or book quality.
+                                    // Retain the source and label every experimental result approximate.
+                                    raw.add(RawPage(candidate.text, blank = candidate.blank, external = !candidate.blank))
+                                    store.saveBoxes(id, p + 1, candidate.words)
+                                } else {
+                                    // Compare script evidence on every page; never inherit its predecessor's language.
+                                    val ar = arabic.pageAndWords(r, p)
+                                    val en = if (ar.confirmedBlank) ar else english.pageAndWords(r, p)
+                                    val arabicEvidence = OcrLanguage.evidence(ar.words, OcrLanguage.Language.ARABIC)
+                                    val englishEvidence = OcrLanguage.evidence(en.words, OcrLanguage.Language.ENGLISH)
+                                    val chosen = OcrLanguage.choose(arabicEvidence, englishEvidence)
+                                    val selected = if (chosen == OcrLanguage.Language.ENGLISH) en else ar
+                                    val quality = if (chosen == OcrLanguage.Language.ENGLISH)
+                                        OcrLanguage.englishQuality(englishEvidence) else null
+                                    val arabicQuality = if (chosen == OcrLanguage.Language.ARABIC)
+                                        OcrLanguage.confidenceQuality(arabicEvidence) else null
+                                    raw.add(RawPage(selected.text, english = quality, blank = selected.confirmedBlank, arabic = arabicQuality))
+                                    store.saveBoxes(id, p + 1, selected.words)
                                 }
-                                val selected = if (preferred == OcrLanguage.Language.ENGLISH) requireNotNull(en) else requireNotNull(ar)
-                                val quality = if (preferred == OcrLanguage.Language.ENGLISH)
-                                    OcrLanguage.englishQuality(OcrLanguage.evidence(selected.words, OcrLanguage.Language.ENGLISH)) else null
-                                raw.add(RawPage(selected.text, english = quality))
-                                store.saveBoxes(id, p + 1, selected.words)
                             }
                         } catch (e: Exception) {
                             store.setOcrNote(id, p + 1)
@@ -177,23 +182,22 @@ class OcrService : Service() {
                         Ocr.progress.value = OcrProgress(id, p + 1, total)
                         getSystemService(NotificationManager::class.java).notify(2, note(p + 1, total))
                     }
-                    if (shuttingDown || isCancelled(id)) return
-                    var pages = Ocr.dropRepeatedEdges(raw.map { it.text }, knownWords)
-                    val pageShift = if (next == 0) PageFlow.frontMatterOffset(pages) else 0
-                    if (pageShift > 0) pages = PageFlow.dropFrontMatter(pages)
-                    // Keep OCR lane and real text layer provenance aligned with physical page numbers.
+                    if (shuttingDown || isCancelled(id) || store.ocrPaused(id)) return
+                    // Do not remove cover/title-like pages or repeated prose from physical PDF slots.
+                    // Legacy OCR cleanup cannot inspect (or remove) trusted text-layer/Paddle content.
+                    val pages = PageText.preparePhysicalPages(raw.map { it.text }, raw.map { it.layer || it.external }, knownWords)
                     val cleaned = pages.mapIndexed { i, body ->
-                        val origin = raw[pageShift + i]
-                        val text = if (origin.layer) PageText.joinWrappedLines(ArabicFix.fix(Text.clean(Ocr.dropPageLines(body)))) else Ocr.clean(body)
-                        PageText.Page(text, alphabetLost = ArabicFix.looksUnreadable(text), trustedTextLayer = origin.layer, englishOcrQuality = origin.english)
+                        val origin = raw[i]
+                        val text = if (origin.layer) PageText.joinWrappedLines(ArabicFix.fix(Text.clean(body))) else if (origin.external) body.trim() else Ocr.clean(body)
+                        PageText.Page(text, alphabetLost = ArabicFix.looksUnreadable(text), trustedTextLayer = origin.layer, englishOcrQuality = origin.english, confirmedBlank = origin.blank, arabicOcrQuality = origin.arabic, externalOcrQuality = if (origin.external) PageText.Quality.APPROXIMATE else null)
                     }
-                    val guarded = PageText.guardPages(cleaned, dict, next + pageShift + 1)
-                    guarded.pages.forEachIndexed { i, text -> store.savePageText(id, next + pageShift + i + 1, text) }
+                    val guarded = PageText.guardPages(cleaned, dict, next + 1)
+                    guarded.pages.forEachIndexed { i, text -> store.savePageText(id, next + i + 1, text) }
                     val splits = Chaptering.of(guarded.pages, Ocr.PAGES_PER_CHAPTER) { a, b ->
-                        getString(R.string.pages_range, next + pageShift + a, next + pageShift + b)
+                        getString(R.string.pages_range, next + a, next + b)
                     }
                     // The cursor is persisted in the chapter JSON itself, before the legacy pending flag.
-                    store.commitOcrBatch(id, next, end, total, splits.map { Chapter(it.title, it.text.trim().ifBlank { "." }, it.pageStart + next + pageShift) }, guarded.unreadable)
+                    store.commitOcrBatch(id, next, end, total, splits.map { Chapter(it.title, it.text.trim().ifBlank { "." }, it.pageStart + next) }, guarded.unreadable)
                     next = end
                 }
             }
@@ -208,6 +212,15 @@ class OcrService : Service() {
         fun start(ctx: Context): Boolean = runCatching {
             androidx.core.content.ContextCompat.startForegroundService(ctx, Intent(ctx, OcrService::class.java))
         }.isSuccess
+
+        /** User may pause preparation without removing the source or committed pages. */
+        fun pause(ctx: Context, id: String) = synchronized(queueLock) {
+            val store = Store(ctx)
+            val next = store.ocrNext(id) ?: return@synchronized
+            store.setOcrPaused(id, true)
+            store.setOcrNote(id, next + 1)
+            Unit
+        }
 
         /** Queued books disappear immediately; an active book stops between pages and owns its cleanup. */
         fun cancel(ctx: Context, id: String) = synchronized(queueLock) {

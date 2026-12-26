@@ -107,9 +107,11 @@ class Store(private val ctx: Context) {
 
     fun ocrNext(id: String): Int? = prefs.getInt("ocr_$id", -1).takeIf { it >= 0 }
     fun setOcrNext(id: String, page: Int?) {
-        prefs.edit().apply { if (page == null) remove("ocr_$id") else putInt("ocr_$id", page) }.apply()
+        prefs.edit().apply { if (page == null) { remove("ocr_$id"); remove("op_$id") } else putInt("ocr_$id", page) }.apply()
     }
-    fun pendingOcr(): List<String> = prefs.all.keys.filter { it.startsWith("ocr_") }.map { it.removePrefix("ocr_") }.filter { File(dir, "$it.json").exists() }
+    fun ocrPaused(id: String): Boolean = prefs.getBoolean("op_$id", false)
+    fun setOcrPaused(id: String, paused: Boolean) { prefs.edit().apply { if (paused) putBoolean("op_$id", true) else remove("op_$id") }.apply() }
+    fun pendingOcr(): List<String> = prefs.all.keys.filter { it.startsWith("ocr_") }.map { it.removePrefix("ocr_") }.filter { File(dir, "$it.json").exists() && !ocrPaused(it) }
 
     fun sourcePdf(id: String) = File(ctx.filesDir, "src").also { it.mkdirs() }.let { File(it, "$id.pdf") }
 
@@ -279,9 +281,16 @@ class Store(private val ctx: Context) {
     /** Size of the scan kept for this book, in bytes; 0 when there is none. */
     fun scanBytes(id: String): Long = sourcePdf(id).let { if (it.isFile) it.length() else 0L }
 
+    /** A source is still needed whenever page extraction was incomplete or uncertain. */
+    fun extractionUncertain(id: String): Boolean {
+        if (ocrNext(id) != null || ocrNote(id) != null || (unreadable(id)?.first ?: 0) > 0) return true
+        val doc = load(id) ?: return true
+        return doc.chapters.any { chapter -> chapter.text.lineSequence().any { com.iamahmedgamal.reader.extract.PageText.isMark(it) } }
+    }
+
     /** "Delete the scan, keep the text": drops the PDF only, the chapters and word boxes stay. */
     fun dropScan(id: String): Boolean = synchronized(writeLock) {
-        if (ocrNext(id) != null) false else runCatching { sourcePdf(id).delete() }.getOrDefault(false)
+        if (extractionUncertain(id)) false else runCatching { sourcePdf(id).delete() }.getOrDefault(false)
     }
 
     /**
@@ -298,7 +307,7 @@ class Store(private val ctx: Context) {
     }
 
     /** The page reading stopped at, kept so the screen can say which page and offer to carry on from it. */
-    fun ocrNote(id: String): Int? = prefs.getInt("on_$id", -1).takeIf { it > 0 }
+    fun ocrNote(id: String): Int? = prefs.getInt("on_$id", -1).takeIf { it > 0 } ?: if (ocrPaused(id)) ocrNext(id)?.plus(1) else null
     fun setOcrNote(id: String, page: Int) { prefs.edit().putInt("on_$id", page).apply() }
     fun clearOcrNote(id: String) { prefs.edit().remove("on_$id").apply() }
 
@@ -328,7 +337,7 @@ class Store(private val ctx: Context) {
         File(File(dir, "boxes"), id).deleteRecursively()
         coverFile(id).delete()
         prefs.edit().apply {
-            listOf("p", "ocr", "o", "f", "sw", "lw", "lm", "cf", "tk", "mr", "rv", "mrk", "pg", "cn", "on", "fin").forEach { remove("${it}_$id") }
+            listOf("p", "ocr", "o", "f", "sw", "lw", "lm", "cf", "tk", "mr", "rv", "mrk", "pg", "cn", "on", "op", "fin").forEach { remove("${it}_$id") }
             if (lastDocId == id) { remove("last"); putBoolean("was_playing", false) }
         }.apply()
         val sourceDeleted = sourcePdf(id).delete()

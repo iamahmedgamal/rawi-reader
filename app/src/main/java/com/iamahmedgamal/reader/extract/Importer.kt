@@ -112,14 +112,12 @@ class Importer(private val ctx: Context, private val store: Store) {
             val pages = d.numberOfPages
             if (pages > ImportLimits.MAX_PDF_PAGES) ImportLimits.tooLarge()
             val stripper = PDFTextStripper().apply { sortByPosition = true }
-            // Sample 5 pages spread over the book (a text title page in front of a scanned body is common).
-            val picks = (0 until minOf(pages, 5)).map { it * pages / minOf(pages, 5) + 1 }.distinct()
-            val scannedPages = picks.count { pg ->
-                stripper.startPage = pg; stripper.endPage = pg
-                Ocr.looksScanned(stripper.getText(d), 1)
-            }
-            // When most sampled pages are scans the book goes to the page-by-page path, which reads the text layer where a page has one and OCR where it has none.
-            if (scannedPages * 2 > picks.size) {
+            // Any content-bearing page with an unreliable layer must remain recoverable.
+            // Check sampling only as an early exit; the full text loop checks every page.
+            fun needsOcr(page: String, index: Int): Boolean =
+                PageText.needsOcr(page, d.getPage(index - 1).hasContents())
+
+            fun queueOcr(): Doc {
                 // PdfRenderer on older Android versions cannot reopen a password-protected file. The
                 // password is never saved: keep a readable copy only in the app's private storage.
                 if (d.isEncrypted) {
@@ -143,16 +141,22 @@ class Importer(private val ctx: Context, private val store: Store) {
                 val doc = store.add(title, chapters, id)
                 store.setKind(id, "pdf")
                 store.setOcrNext(id, 0)
-                OcrService.start(ctx)
+                if (!OcrService.start(ctx)) store.setOcrNote(id, 1)
                 return doc
             }
-            copy.delete()
+            val picks = (0 until minOf(pages, 5)).map { it * pages / minOf(pages, 5) + 1 }.distinct()
+            if (picks.any { pg ->
+                if (Thread.currentThread().isInterrupted) throw InterruptedException("import cancelled")
+                stripper.startPage = pg; stripper.endPage = pg
+                needsOcr(stripper.getText(d), pg)
+            }) return queueOcr()
             val pageTexts = ArrayList<String>()
             var totalChars = 0L
             for (p in 1..pages) {
                 if (Thread.currentThread().isInterrupted) throw InterruptedException("import cancelled")
                 stripper.startPage = p; stripper.endPage = p
                 val page = stripper.getText(d)
+                if (needsOcr(page, p)) return queueOcr()
                 totalChars += page.length.toLong()
                 if (totalChars > ImportLimits.MAX_TEXT_CHARS) ImportLimits.tooLarge()
                 pageTexts.add(page)
@@ -162,20 +166,19 @@ class Importer(private val ctx: Context, private val store: Store) {
                 if (words.isNotEmpty()) store.saveBoxes(id, p, words)
             }
             // running headers/footers (first or last lines repeating on 3+ pages) and bare page-number lines
-            val knownWords = OcrRepair.dictionary(ctx).keys.mapTo(HashSet()) { PageFlow.key(it) }
             // The guard runs page by page, before the pages are joined: after the join a page has no
             // identity left, and a page the guard drops has to keep its place in the text as a line.
             val dict = OcrRepair.dictionary(ctx).keys
             var readable = 0
             // measured on the raw text, before the page loop normalises anything
             val keepTashkeel = Tashkeel.keep(pageTexts.joinToString("\n"))
-            val pageList = Ocr.dropWatermarks(pageTexts, knownWords).map { t ->
-                val page = PageText.joinWrappedLines(ArabicFix.fix(Text.clean(Ocr.dropPageLines(t)), keepTashkeel = keepTashkeel))
+            val pageList = pageTexts.mapIndexed { index, t ->
+                val page = PageText.joinWrappedLines(ArabicFix.fix(Text.clean(t), keepTashkeel = keepTashkeel))
                 // a page whose font has no Unicode map comes out as another alphabet: reading it aloud is
                 // worse than silence, but silence is not the same as absence, so it keeps its line
                 val lost = ArabicFix.looksUnreadable(page)
                 if (page.isNotBlank() && !lost) readable++
-                PageText.Page(page, alphabetLost = lost, trustedTextLayer = true)
+                PageText.Page(page, alphabetLost = lost, trustedTextLayer = true, confirmedBlank = !d.getPage(index).hasContents() && t.isBlank())
             }
             if (readable == 0) throw ImportException("this PDF has no readable text")
             // one run of pages through the shared guard: the text with its marks, and the count the reader is told
@@ -190,6 +193,7 @@ class Importer(private val ctx: Context, private val store: Store) {
                 store.setMachineRead(id, machineRead)
                 store.setKeepTashkeel(id, keepTashkeel)
                 store.saveRawText(id, pageTexts.joinToString("\n"))
+                if (guarded.unreadable == 0 && guarded.approximate == 0) copy.delete()
             }
         } } catch(e: Exception) {
             // The UUID belongs to this import, never to a prior book. Remove any partial boxes, metadata

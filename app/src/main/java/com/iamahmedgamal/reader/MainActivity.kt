@@ -647,16 +647,14 @@ class MainActivity : ComponentActivity() {
             // a scan is prepared in the background, so its notice is information, not a decision
             if (store.ocrNext(d.id) != null) {
                 ReviewNotice(stringResource(R.string.review_scanned))
-                // A long scan can be stopped from here, and stopping it leaves nothing behind: the book,
-                // its private copy and the chapters already written go with it. A cancel that arrives
-                // after the last page is a late one and the import stands.
+                // Pause at a page boundary and preserve the source and committed chapters.
                 TextButton({
-                    com.iamahmedgamal.reader.extract.OcrService.cancel(this@MainActivity, d.id)
+                    com.iamahmedgamal.reader.extract.OcrService.pause(this@MainActivity, d.id)
                     reviewDoc = null
                     reviewMachineRead = false
                     docs = store.list()
                     screen = "library"
-                }) { Text(stringResource(R.string.import_cancel)) }
+                }) { Text(stringResource(R.string.ocr_pause_keep)) }
             }
             store.unreadable(d.id)?.let { (bad, total) ->
                 if (bad > 0) ReviewNotice(
@@ -731,6 +729,17 @@ class MainActivity : ComponentActivity() {
     fun ReaderScreen() {
         val st by Reader.state.collectAsStateWithLifecycle()
         val ocr by com.iamahmedgamal.reader.extract.Ocr.progress.collectAsStateWithLifecycle()
+        // Playback's OCR polling intentionally stops when there is no listening intent.
+        // A visible text-only reader still needs its completed/stopped checkpoint, without
+        // starting audio or reloading the book on every page.
+        LaunchedEffect(st.docId, st.preparing, st.playing, ocr) {
+            val id = st.docId ?: return@LaunchedEffect
+            if (st.preparing && !st.playing && (store.ocrNext(id) == null || store.ocrNote(id) != null)) {
+                Reader.open(this@MainActivity, id, play = false, reload = true)
+            }
+        }
+        val liveOcrDone = if (ocr.docId != null && ocr.docId == st.docId) ocr.done else st.preparingDone
+        val liveOcrTotal = if (ocr.docId != null && ocr.docId == st.docId) ocr.total else st.preparingTotal
         var chapters by remember { mutableStateOf(false) }
         var timer by remember { mutableStateOf(false) }
         var voice by remember { mutableStateOf(false) }
@@ -763,10 +772,13 @@ class MainActivity : ComponentActivity() {
                 if (!BuildConfig.ISOLATED_LAB) voice = true
             }
         }
+        val chapterPosition = com.iamahmedgamal.reader.ui.ReaderChapterPosition.from(
+            st.sentIdx, st.sentCount, st.chapterIdx, st.chapterTitles.size, st.bookFinished)
+        val narratorSetupNeeded = !bundledVoice && !st.voiceLoading && !store.phoneVoiceChosen
         androidx.activity.compose.BackHandler { screen = "library"; docs = store.list() }
         Scaffold(topBar = {
             ReaderBar(st.title, st.chapterIdx, st.chapterTitles.size,
-                if (st.sentCount > 0) (st.sentIdx + 1) * 100 / st.sentCount else -1,
+                chapterPosition?.percent ?: -1,
                 onBack = { screen = "library"; docs = store.list() },
                 onChapters = { chapters = true },
                 onSearch = { search = true },
@@ -776,7 +788,11 @@ class MainActivity : ComponentActivity() {
                 playing = st.playing, rateLabel = com.iamahmedgamal.reader.player.SpeedChoice.label(st.rate),
                 timerLabel = timerLabel,
                 onPrevious = { Reader.send(this@MainActivity, Reader.ACTION_PREV) },
-                onToggle = { Reader.send(this@MainActivity, Reader.ACTION_TOGGLE) },
+                onToggle = {
+                    // An explicit listening action with no narrator should open setup, not fail silently.
+                    if (!st.playing && narratorSetupNeeded) pack = true
+                    else Reader.send(this@MainActivity, Reader.ACTION_TOGGLE)
+                },
                 onNext = { Reader.send(this@MainActivity, Reader.ACTION_NEXT) },
                 onSpeed = { speed = true }, onTimer = { timer = true },
                 onDisplay = { spacing = true }, onDetails = { details = true },
@@ -789,8 +805,8 @@ class MainActivity : ComponentActivity() {
                     horizontalAlignment = Alignment.CenterHorizontally) {
                 // where he is in the book belongs at the top, not next to the controls: it is the one
                 // thing he glances at, and the bar costs a line instead of a row of its own
-                if (st.sentCount > 0) {
-                    LinearProgressIndicator(progress = { (st.sentIdx + 1f) / st.sentCount },
+                if (chapterPosition != null) {
+                    LinearProgressIndicator(progress = { chapterPosition.fraction },
                         Modifier.fillMaxWidth().height(3.dp), strokeCap = androidx.compose.ui.graphics.StrokeCap.Round)
                     Spacer(Modifier.height(10.dp))
                 }
@@ -808,23 +824,22 @@ class MainActivity : ComponentActivity() {
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 // The page gets the remaining space. Only the most relevant status is shown here;
                 // all secondary notices and their actions are preserved in Details.
-                val blockingVoice = !bundledVoice && !st.voiceLoading && !store.phoneVoiceChosen
                 when {
                     st.ocrStoppedPage != null -> {
                         Text(stringResource(R.string.ocr_stopped_short, st.ocrStoppedPage ?: 0),
                             color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                         if (st.ocrRetryable) TextButton({
-                            st.docId?.let { id -> store.clearOcrNote(id) }
+                            st.docId?.let { id -> store.setOcrPaused(id, false); store.clearOcrNote(id) }
                             com.iamahmedgamal.reader.extract.OcrService.start(this@MainActivity)
                             st.docId?.let { id -> Reader.open(this@MainActivity, id, play = false, reload = true) }
                         }) { Text(stringResource(R.string.ocr_retry)) }
                     }
                     com.iamahmedgamal.reader.ReaderNotice.showPreparing(st.preparing, st.playing, st.sentCount) -> {
                         Text(stringResource(R.string.ocr_waiting), style = MaterialTheme.typography.bodyMedium)
-                        if (st.preparingTotal > 0) {
-                            LinearProgressIndicator(progress = { (st.preparingDone.toFloat() / st.preparingTotal).coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
+                        if (liveOcrTotal > 0) {
+                            LinearProgressIndicator(progress = { (liveOcrDone.toFloat() / liveOcrTotal).coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
                             Text(java.lang.String.format(java.util.Locale.US, stringResource(R.string.ocr_progress),
-                                st.preparingDone, st.preparingTotal), style = MaterialTheme.typography.labelSmall)
+                                liveOcrDone, liveOcrTotal), style = MaterialTheme.typography.labelSmall)
                         }
                     }
                     st.voiceMissing -> {
@@ -835,12 +850,13 @@ class MainActivity : ComponentActivity() {
                         Text(stringResource(R.string.voice_local_unavailable_title), color = MaterialTheme.colorScheme.error)
                         TextButton({ details = true }) { Text(stringResource(R.string.reader_details)) }
                     }
-                    blockingVoice -> {
-                        Text(stringResource(R.string.voice_unavailable), color = MaterialTheme.colorScheme.error)
-                        TextButton({ pack = true }) { Text(stringResource(R.string.pack_open)) }
-                    }
                     st.voiceLoading -> Text(stringResource(R.string.voice_loading), style = MaterialTheme.typography.bodyMedium)
                     st.bookFinished -> Text(stringResource(R.string.lib_finished), color = MaterialTheme.colorScheme.primary)
+                    narratorSetupNeeded -> {
+                        Text(stringResource(R.string.reader_narrator_setup),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton({ pack = true }) { Text(stringResource(R.string.pack_open)) }
+                    }
                     st.machineRead && st.docId?.let { !store.machineReadKept(it) && !store.reviewed(it) } == true -> {
                         Text(stringResource(R.string.import_machine_read), style = MaterialTheme.typography.labelMedium, maxLines = 2)
                         TextButton({ details = true }) { Text(stringResource(R.string.reader_details)) }
@@ -954,21 +970,33 @@ class MainActivity : ComponentActivity() {
                 // what is happening and how far the reading has got, so the screen never looks stuck
                 if (com.iamahmedgamal.reader.ReaderNotice.showPreparing(st.preparing, st.playing, st.sentCount)) {
                     Text(stringResource(R.string.ocr_waiting), Modifier.padding(top = 12.dp), textAlign = TextAlign.Center)
-                    if (st.preparingTotal > 0) {
-                        LinearProgressIndicator(progress = { st.preparingDone.toFloat() / st.preparingTotal }, Modifier.fillMaxWidth().padding(top = 8.dp))
+                    if (liveOcrTotal > 0) {
+                        LinearProgressIndicator(progress = { (liveOcrDone.toFloat() / liveOcrTotal).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().padding(top = 8.dp))
                         Text(java.lang.String.format(java.util.Locale.US,
-                                stringResource(R.string.ocr_progress), st.preparingDone, st.preparingTotal),
+                                stringResource(R.string.ocr_progress), liveOcrDone, liveOcrTotal),
                             Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 st.ocrStoppedPage?.let { page ->
                     Text(stringResource(R.string.ocr_stopped_short, page), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                     if (st.ocrRetryable) TextButton({
-                        st.docId?.let { id -> store.clearOcrNote(id) }
+                        st.docId?.let { id -> store.setOcrPaused(id, false); store.clearOcrNote(id) }
                         com.iamahmedgamal.reader.extract.OcrService.start(this@MainActivity)
                         st.docId?.let { id -> Reader.open(this@MainActivity, id, play = false, reload = true) }
                     }) { Text(stringResource(R.string.ocr_retry)) }
                 }
+                val coverage = remember(st.docId, st.preparingDone, st.preparing, st.ocrStoppedPage) {
+                    st.docId?.let { id -> store.unreadable(id) }
+                }
+                coverage?.let { (bad, total) ->
+                    if (bad > 0) Text(resources.getQuantityString(R.plurals.import_unreadable_pages, bad, bad, total),
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
+                val uncertain = remember(st.docId, st.preparingDone, st.preparing, st.ocrStoppedPage) {
+                    st.docId?.let { id -> !st.preparing && store.scanBytes(id) > 0 && store.extractionUncertain(id) } == true
+                }
+                if (uncertain) Text(stringResource(R.string.ocr_coverage_keep_source),
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 if (st.bookFinished) Text(stringResource(R.string.lib_finished), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
                 // One UI puts sideloaded apps to sleep and takes the foreground service with it; offer the
                 // system switch that keeps reading alive with the screen off, only while it is still on
@@ -983,13 +1011,15 @@ class MainActivity : ComponentActivity() {
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(R.string.notif_blocked), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                 }
-                // A build with no bundled voice says so and points at the build that has it. Nothing
-                // reads in a voice that was rejected, and nothing pretends the reading is fine.
-                if (!bundledVoice && !st.voiceLoading && !store.phoneVoiceChosen) {
+                // Missing optional audio is setup, not a text-reader error. A real failed voice still
+                // has its own error branch; the private lab never offers the rejected device fallback.
+                if (narratorSetupNeeded) {
                     Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.voice_unavailable), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                    Text(stringResource(R.string.reader_narrator_setup), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                     Button({ details = false; pack = true }) { Text(stringResource(R.string.pack_open)) }
-                    TextButton({ details = false; voice = true }) { Text(stringResource(R.string.voice_model_action)) }
+                    if (!BuildConfig.ISOLATED_LAB && BuildConfig.DEVICE_TTS) {
+                        TextButton({ details = false; voice = true }) { Text(stringResource(R.string.voice_model_action)) }
+                    }
                 }
                 if (st.voiceMissing) {
                     Spacer(Modifier.height(12.dp))
@@ -1159,7 +1189,7 @@ class MainActivity : ComponentActivity() {
             } })
         if (pack) com.iamahmedgamal.reader.ui.NarratorPackDialog(
             onDismiss = { pack = false },
-            onDeviceVoice = { voice = true },
+            onDeviceVoice = if (!BuildConfig.ISOLATED_LAB && BuildConfig.DEVICE_TTS) ({ voice = true }) else null,
             onReady = {
                 store.phoneVoiceChosen = false
                 bundledVoice = true

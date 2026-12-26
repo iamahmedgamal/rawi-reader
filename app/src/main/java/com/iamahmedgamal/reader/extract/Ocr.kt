@@ -9,7 +9,7 @@ import com.googlecode.tesseract.android.TessBaseAPI
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 
-data class PageResult(val text: String, val words: List<PageAlign.Word>)
+data class PageResult(val text: String, val words: List<PageAlign.Word>, val confirmedBlank: Boolean = false)
 
 data class OcrProgress(val docId: String? = null, val done: Int = 0, val total: Int = 0)
 
@@ -71,8 +71,10 @@ object Ocr {
                 try {
                 bmp.eraseColor(Color.WHITE)
                 p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                evenLight(bmp)
+                if (evenLight(bmp)) return PageResult("", emptyList(), confirmedBlank = true)
                 api.setImage(bmp)
+                // Trigger recognition before asking for its iterator and confidence.
+                api.getUTF8Text()
                 val scale = p.width.toFloat() / renderW
                 val words = ArrayList<PageAlign.Word>()
                 val lineOf = ArrayList<Int>()
@@ -129,7 +131,7 @@ object Ocr {
                     sb.append(joined.joinToString(" ") { it.text })
                     kept.addAll(joined)
                 }
-                val text = if (words.isEmpty()) api.getUTF8Text().orEmpty() else sb.toString()
+                val text = sb.toString()
                 return PageResult(text, kept)
                 } finally { runCatching { api.clear() }; bmp.recycle() }
             }
@@ -137,14 +139,16 @@ object Ocr {
 
         /** Evens out the paper under the print before Tesseract reads it: a scanned page photographed
          *  with one side darker reads badly, and the words it loses are the ones in the dark. */
-        private fun evenLight(bmp: Bitmap) {
+        private fun evenLight(bmp: Bitmap): Boolean {
             val w = bmp.width
             val h = bmp.height
-            if (w < 8 || h < 8) return
+            if (w < 8 || h < 8) return false
             val px = IntArray(w * h)
             bmp.getPixels(px, 0, w, 0, 0, w, h)
+            if (px.all { (it and 0x00ffffff) == 0x00ffffff }) return true
             PageImage.normalizeInPlace(px, w, h)
             bmp.setPixels(px, 0, w, 0, 0, w, h)
+            return false
         }
 
         override fun close() { api.recycle() }
