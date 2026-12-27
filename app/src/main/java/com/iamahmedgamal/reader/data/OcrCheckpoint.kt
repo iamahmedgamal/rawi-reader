@@ -30,9 +30,21 @@ internal object OcrCheckpoint {
     data class QueueRecovery(val state: QueueState, val next: Int)
 
     fun recover(book: JSONObject, sourcePresent: Boolean): QueueRecovery {
-        val total = book.optInt("ocr_total", -1)
-        val next = book.optInt("ocr_done", -1)
-        if (total <= 0 || next !in 0..total || !book.has("chapters")) return QueueRecovery(QueueState.INVALID, 0)
+        // A marker is only an index. Reject damaged document shapes rather than letting optInt
+        // round a fractional cursor or queuing a document the renderer cannot actually read.
+        fun integer(key: String): Int? = when (val value = book.opt(key)) {
+            is Int -> value
+            is Long -> value.takeIf { it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() }?.toInt()
+            else -> null
+        }
+        val total = integer("ocr_total") ?: -1
+        val next = integer("ocr_done") ?: -1
+        val bad = integer("ocr_bad") ?: -1
+        val values = book.optJSONArray("chapters")
+        if (total <= 0 || next !in 0..total || bad !in 0..next || values == null || book.opt("title") !is String ||
+            (0 until values.length()).any { i -> values.optJSONObject(i)?.let { c ->
+                c.opt("t") !is String || c.opt("x") !is String
+            } != false }) return QueueRecovery(QueueState.INVALID, 0)
         return QueueRecovery(when {
             next == total -> QueueState.COMPLETE
             !sourcePresent -> QueueState.SOURCE_MISSING

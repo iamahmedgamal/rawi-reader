@@ -9,3 +9,7 @@ Added pure file-state regression and Android Store synthetic test. Cloud disconn
 ## Actual JVM verification
 
 PASS 24/24 checks on exact source commit `c1a7ef3bfd102b1f39d4be7f1e8560b92554f4ce`, Kotlin 2.2.21 and org.json 20240303, with all 11 fetched source blobs independently checked against Git hashes. Seven added checks cover missing initial preferences, durable page-zero state, stale metadata vs committed cursor, missing private source with saved text retained, completed book no requeue without source, completion metadata, and reproduction of the original missing marker. This run used synthetic files only. Full Android build, Robolectric Store test and physical process-death exercise remain unverified.
+
+## Malformed checkpoint follow-up
+
+Reproduced `recover` incorrectly reporting PENDING for a JSON object in place of a chapter array. New validation requires real integer cursor/total/unreadable values, consistent counts, valid title and chapter arrays with textual chapter fields. Malformed records stay stopped and unmodified. Actual 31/31 JVM checks pass (7 additional malformed-state fixtures; original failure reproduced first). Android SDK, Gradle and AVD absent in current cloud after reset; no Android process-kill or full build claim. No TTS change.

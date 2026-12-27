@@ -52,6 +52,20 @@ fun main() {
             OcrCheckpoint.metadata(JSONObject(metaFile.readText()), JSONObject(initFile.readText()), 999).let {
                 !OcrCheckpoint.hasPendingMarker(it) && it.getLong("at") == 123L && it.getInt("n") == 2
             })
+        val corruptBase = OcrCheckpoint.initial("Synthetic damaged data", listOf(placeholder), 20)
+        val damaged = listOf(
+            "chapters object" to JSONObject(corruptBase.toString()).put("chapters", JSONObject()),
+            "chapters null" to JSONObject(corruptBase.toString()).put("chapters", JSONObject.NULL),
+            "chapter entry" to JSONObject(corruptBase.toString()).put("chapters", org.json.JSONArray().put("not an object")),
+            "missing chapter text" to JSONObject(corruptBase.toString()).put("chapters", org.json.JSONArray().put(JSONObject().put("t", "ok"))),
+            "fractional cursor" to JSONObject(corruptBase.toString()).put("ocr_done", 0.5),
+            "invalid unreadable" to JSONObject(corruptBase.toString()).put("ocr_bad", -1),
+            "invalid total" to JSONObject(corruptBase.toString()).put("ocr_total", 0),
+        )
+        for ((name, candidate) in damaged) {
+            val raw = candidate.toString()
+            ck("malformed $name stays stopped and unchanged", OcrCheckpoint.recover(candidate, true).state == OcrCheckpoint.QueueState.INVALID && candidate.toString() == raw)
+        }
         val first = Chapter("First", "A first paragraph.", 3)
         OcrCheckpoint.append(book, 0, 8, 20, listOf(first), 1, 0)
         BookFiles.write(f, book.toString())
