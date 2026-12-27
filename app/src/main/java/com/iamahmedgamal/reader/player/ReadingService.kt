@@ -226,13 +226,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "reader:tts").apply { setReferenceCounted(false) }
         channel()
         startFg()
-        // The phone's own voice is never the default and is never offered as a choice: it speaks only when
-        // the bundled voice cannot (VoiceFallback), and the screen says so in one sentence when it does.
-        // It is built in every variant anyway, because a phone whose TTS never initialises must not stop
-        // the bundled voice from playing at all.
-        // read with Google's engine when the phone has it: its Arabic voice is the one worth having, and
-        // the system default on One UI is Samsung's
-        tts = TextToSpeech(this, this, if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else null)
+        // The build rejects the phone voice. Do not even bind a system TTS engine unless that
+        // option is explicitly enabled, and do not leave its initialization gate waiting forever.
+        if (com.iamahmedgamal.reader.BuildConfig.DEVICE_TTS) {
+            tts = TextToSpeech(this, this, if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else null)
+        } else ttsInitDone = true
         loadLocalEngine()
     }
 
@@ -543,13 +541,18 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     // ---- playback ------------------------------------------------------------
 
+    private fun canPlayAudioNow(): Boolean = speechEngine != null || (store.phoneVoiceChosen && ttsReady)
+
     private fun playNow() {
         val opened = doc ?: run { openLast(); return }
+        if (!engineInitDone || (speechEngine == null && !ttsInitDone)) { pendingPlay = true; publish(); return }
+        // A stale media-session Play action must not reset a completed book, request audio focus,
+        // or start a rejected engine merely because the user opened the text reader.
+        if (!canPlayAudioNow()) { markNeedsNetwork("local-unavailable"); return }
         if (store.finished(opened.id)) {
             store.setFinished(opened.id, false)
             loadChapter(0, 0) // explicit play on a completed book means read it again
         }
-        if (!engineInitDone || (speechEngine == null && !ttsInitDone)) { pendingPlay = true; publish(); return }
         pendingPlay = false
         if (!requestFocus()) return
         playing = true
@@ -1075,11 +1078,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, d?.chapters?.getOrNull(chIdx)?.title.orEmpty())
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, d?.title.orEmpty()).build()
         )
+        val audioActions = if (playing || canPlayAudioNow()) PlaybackStateCompat.ACTION_PLAY or
+            PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_PLAY_PAUSE else 0L
         session.setPlaybackState(
             PlaybackStateCompat.Builder()
                 .setActions(
-                    PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_PLAY_PAUSE or
-                        PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or PlaybackStateCompat.ACTION_STOP
+                    audioActions or PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or PlaybackStateCompat.ACTION_STOP
                 )
                 .setState(
                     if (playing) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
@@ -1483,10 +1487,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun notification(): Notification {
         val d = doc
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        return NotificationCompat.Builder(this, CHANNEL)
+        val audioAvailable = playing || canPlayAudioNow()
+        val builder = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_readvoxa_notification)
             .setContentTitle(d?.chapters?.getOrNull(chIdx)?.title ?: getString(com.iamahmedgamal.reader.AppIdentity.labelResource))
-            .setContentText(d?.title.orEmpty())
+            .setContentText(if (audioAvailable) d?.title.orEmpty() else
+                listOfNotNull(d?.title, getString(if (engineInitDone) R.string.reader_narrator_setup else R.string.voice_loading)).joinToString(" · "))
             // where he is, readable from the shade: chapter 3 of 12, sentence 45 of 120
             // in words, not "3/12": two slashed fractions in a right-to-left shade can be drawn backwards
             .setSubText(if (d == null) null else com.iamahmedgamal.reader.player.NotificationText.where(
@@ -1497,11 +1503,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .addAction(act(Reader.ACTION_PREV, android.R.drawable.ic_media_previous, getString(R.string.previous)))
-            .addAction(
-                if (playing) act(Reader.ACTION_PAUSE, android.R.drawable.ic_media_pause, getString(R.string.pause))
-                else act(Reader.ACTION_PLAY, android.R.drawable.ic_media_play, getString(R.string.play))
-            )
-            .addAction(act(Reader.ACTION_NEXT, android.R.drawable.ic_media_next, getString(R.string.next)))
+        if (audioAvailable) builder.addAction(
+            if (playing) act(Reader.ACTION_PAUSE, android.R.drawable.ic_media_pause, getString(R.string.pause))
+            else act(Reader.ACTION_PLAY, android.R.drawable.ic_media_play, getString(R.string.play))
+        )
+        return builder.addAction(act(Reader.ACTION_NEXT, android.R.drawable.ic_media_next, getString(R.string.next)))
             .addAction(act(Reader.ACTION_STOP, android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.stop)))
             .setStyle(MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2))
             .build()

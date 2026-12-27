@@ -222,10 +222,8 @@ class MainActivity : ComponentActivity() {
                 reviewPreview = doc.chapters.firstOrNull()?.text?.lineSequence()
                     ?.firstOrNull { it.isNotBlank() }?.trim()?.take(160).orEmpty()
                 screen = "review"
-                // the import is the moment to find out there is no Arabic voice on this phone
-                // Only a build with no bundled voice has anything to ask. With the bundled voice in the APK the
-                // sheet would offer the phone's robotic voices and nothing else, which is the one menu he refused.
-                if (!com.iamahmedgamal.reader.player.VoiceCatalog.installed(this@MainActivity) &&
+                // Importing a document does not request speech or probe a rejected device voice.
+                if (BuildConfig.DEVICE_TTS && !com.iamahmedgamal.reader.player.VoiceCatalog.installed(this@MainActivity) &&
                     !com.iamahmedgamal.reader.player.VoiceCheck.hasArabicVoice(this@MainActivity)) pendingVoice = true
             }
                 .onFailure {
@@ -242,6 +240,10 @@ class MainActivity : ComponentActivity() {
                 }
         }
     }
+
+    private fun canRequestAudio(): Boolean = com.iamahmedgamal.reader.player.VoiceChoice.canRequestListening(
+        com.iamahmedgamal.reader.player.VoiceCatalog.installed(this),
+        BuildConfig.DEVICE_TTS, store.phoneVoiceChosen)
 
     // ---------------------------------------------------------------- UI
 
@@ -395,6 +397,7 @@ class MainActivity : ComponentActivity() {
                     rows = rows,
                     busy = busy,
                     showImportProgress = lockedPdf == null,
+                    canRequestAudio = canRequestAudio(),
                     onPick = {
                         // msword is here so an old .doc shows up and gets told to convert, instead of being
                         // invisible in the picker with no explanation
@@ -405,7 +408,8 @@ class MainActivity : ComponentActivity() {
                     onLink = { dialog = "link" },
                     onText = { dialog = "text" },
                     onOpen = { r -> Reader.open(this@MainActivity, r.id, play = false); screen = "reader" },
-                    onListen = { r -> Reader.open(this@MainActivity, r.id, play = true); screen = "reader" },
+                    // Re-check on tap: a pack may have disappeared since the shelf was drawn.
+                    onListen = { r -> Reader.open(this@MainActivity, r.id, play = canRequestAudio()); screen = "reader" },
                     onDelete = { r -> pendingDelete = docs.firstOrNull { it.id == r.id } },
                     onDropScan = { r ->
                         val dropped = store.dropScan(r.id); docs = store.list()
@@ -769,12 +773,13 @@ class MainActivity : ComponentActivity() {
                 pendingVoice = false
                 voiceNotice = true
                 // A private listening test must not open the rejected phone-voice picker automatically.
-                if (!BuildConfig.ISOLATED_LAB) voice = true
+                if (!BuildConfig.ISOLATED_LAB && BuildConfig.DEVICE_TTS) voice = true
             }
         }
         val chapterPosition = com.iamahmedgamal.reader.ui.ReaderChapterPosition.from(
             st.sentIdx, st.sentCount, st.chapterIdx, st.chapterTitles.size, st.bookFinished)
-        val narratorSetupNeeded = !bundledVoice && !st.voiceLoading && !store.phoneVoiceChosen
+        val narratorSetupNeeded = !com.iamahmedgamal.reader.player.VoiceChoice.canRequestListening(
+            bundledVoice, BuildConfig.DEVICE_TTS, store.phoneVoiceChosen)
         val showNarratorSetup = narratorSetupNeeded && !st.playing
         androidx.activity.compose.BackHandler { screen = "library"; docs = store.list() }
         Scaffold(topBar = {
@@ -845,13 +850,13 @@ class MainActivity : ComponentActivity() {
                     }
                     st.voiceMissing && !showNarratorSetup -> {
                         Text(stringResource(if (st.voiceWrongLocale) R.string.voice_not_arabic else R.string.no_voice), color = MaterialTheme.colorScheme.error)
-                        TextButton({ voice = true }) { Text(stringResource(R.string.pick_voice_here)) }
+                        if (BuildConfig.DEVICE_TTS) TextButton({ voice = true }) { Text(stringResource(R.string.pick_voice_here)) }
                     }
                     st.voiceNeedsNetwork && !showNarratorSetup -> {
                         Text(stringResource(R.string.voice_local_unavailable_title), color = MaterialTheme.colorScheme.error)
                         TextButton({ details = true }) { Text(stringResource(R.string.reader_details)) }
                     }
-                    st.voiceLoading -> Text(stringResource(R.string.voice_loading), style = MaterialTheme.typography.bodyMedium)
+                    st.voiceLoading && !showNarratorSetup -> Text(stringResource(R.string.voice_loading), style = MaterialTheme.typography.bodyMedium)
                     st.bookFinished -> Text(stringResource(R.string.lib_finished), color = MaterialTheme.colorScheme.primary)
                     st.machineRead && st.docId?.let { !store.machineReadKept(it) && !store.reviewed(it) } == true -> {
                         Text(stringResource(R.string.import_machine_read), style = MaterialTheme.typography.labelMedium, maxLines = 2)
@@ -1014,7 +1019,7 @@ class MainActivity : ComponentActivity() {
                     Spacer(Modifier.height(12.dp))
                     Text(stringResource(R.string.reader_narrator_setup), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
-                if (st.voiceMissing) {
+                if (st.voiceMissing && BuildConfig.DEVICE_TTS) {
                     Spacer(Modifier.height(12.dp))
                     Text(
                         stringResource(if (st.voiceWrongLocale) R.string.voice_not_arabic else R.string.no_voice),
@@ -1105,8 +1110,8 @@ class MainActivity : ComponentActivity() {
                 // is never reached on its own: it is the voice he rejected.
                 // The card below only says "needs internet" when the phone really has no network; a
                 // service that dropped the connection is reported as the service's problem.
-                if (st.voiceLoading) Text(stringResource(R.string.voice_loading), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-                if (st.voiceFallback) {
+                if (st.voiceLoading && !showNarratorSetup) Text(stringResource(R.string.voice_loading), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                if (st.voiceFallback && BuildConfig.DEVICE_TTS) {
                     Column(Modifier.padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(stringResource(R.string.voice_phone_reading), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                         TextButton({
@@ -1119,10 +1124,10 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.padding(top = 8.dp).fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(stringResource(R.string.voice_local_unavailable_title), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                            Text(stringResource(if (st.voiceNeedsNetworkReason == "offline-voice-missing") R.string.voice_offline_missing else R.string.voice_local_unavailable_body),
+                            Text(stringResource(if (BuildConfig.DEVICE_TTS && st.voiceNeedsNetworkReason == "offline-voice-missing") R.string.voice_offline_missing else R.string.voice_local_unavailable_body),
                                 style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
                             if (!showNarratorSetup) {
-                                TextButton({ details = false; voice = true }) { Text(stringResource(R.string.voice_use_phone)) }
+                                if (BuildConfig.DEVICE_TTS) TextButton({ details = false; voice = true }) { Text(stringResource(R.string.voice_use_phone)) }
                                 TextButton({ Reader.send(this@MainActivity, Reader.ACTION_RETRY_VOICE) }) { Text(stringResource(R.string.voice_retry)) }
                             }
                         }
@@ -1166,7 +1171,7 @@ class MainActivity : ComponentActivity() {
                     }
                 } })
         }
-        if (voice) VoicePicker(this@MainActivity, store) { voice = false }
+        if (voice && BuildConfig.DEVICE_TTS) VoicePicker(this@MainActivity, store) { voice = false }
         if (speed) AlertDialog(onDismissRequest = { speed = false }, confirmButton = { TextButton({ speed = false }) { Text(stringResource(R.string.cancel)) } },
             title = { Text(stringResource(R.string.speed)) },
             text = { Column {

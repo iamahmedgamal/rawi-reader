@@ -1,6 +1,8 @@
 package com.iamahmedgamal.reader
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -91,6 +93,8 @@ fun LibraryScreen(
     onListen: (LibRow) -> Unit,
     /** Password retry has its own protected-file gate, not a second animated progress indicator underneath. */
     showImportProgress: Boolean = true,
+    /** Presence permits explicit testing only. Fail closed to document reading if no candidate is installed. */
+    canRequestAudio: Boolean = false,
 ) {
     // one primary action, and the three ways to add a book live behind it in one sheet: three buttons
     // side by side made adding a book look like a decision he had to make every time he opened the library
@@ -99,7 +103,7 @@ fun LibraryScreen(
         if (addOpen) AddSheet(onDismiss = { addOpen = false }, onPick = { addOpen = false; onPick() },
             onLink = { addOpen = false; onLink() }, onText = { addOpen = false; onText() })
     }
-    if (rows.isEmpty()) { sheet(); FirstBook(busy, { addOpen = true }, showImportProgress); return }
+    if (rows.isEmpty()) { sheet(); FirstBook(busy, { addOpen = true }, showImportProgress, canRequestAudio); return }
     val last = rows.firstOrNull()
     var query by rememberSaveable { mutableStateOf("") }
     val filtered = rows.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
@@ -133,6 +137,8 @@ fun LibraryScreen(
                 OutlinedTextField(query, { query = it }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(), leadingIcon = { Icon(Icons.Default.Search, null) },
                     label = { Text(stringResource(R.string.lib_search)) })
+                Text(stringResource(if (canRequestAudio) R.string.lib_audio_experimental else R.string.lib_audio_unavailable),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
             }
         }
         last?.takeIf { query.isBlank() }?.let { r -> item(span = { GridItemSpan(maxLineSpan) }) {
@@ -142,7 +148,7 @@ fun LibraryScreen(
                 Text(stringResource(if (r.status == LibraryView.Status.READING && !r.finished) R.string.lib_reading_now else R.string.lib_last_read),
                     Modifier.padding(top = 12.dp, bottom = 10.dp),
                     fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                ContinueCard(r, onOpen, onListen)
+                ContinueCard(r, onOpen, onListen, canRequestAudio)
             }
         } }
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -330,10 +336,12 @@ private fun Cover(r: LibRow, modifier: Modifier, compact: Boolean = false) {
 
 /** One explicit listening action; ordinary shelf rows only open the document. */
 @Composable
-private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit, onListen: (LibRow) -> Unit) {
+private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit, onListen: (LibRow) -> Unit, canRequestAudio: Boolean) {
     val scheme = MaterialTheme.colorScheme
-    val label = if (r.status == LibraryView.Status.SCANNING) R.string.lib_open_document else
-        when (com.iamahmedgamal.reader.data.Library.action(
+    val listen = canRequestAudio && r.status != LibraryView.Status.SCANNING
+    val label = if (!listen) {
+        if (r.status == LibraryView.Status.READING && !r.finished) R.string.lib_resume_reading else R.string.lib_open_document
+    } else when (com.iamahmedgamal.reader.data.Library.action(
             finished = r.finished, started = r.status == LibraryView.Status.READING)) {
             com.iamahmedgamal.reader.data.Library.Action.START_OVER -> R.string.lib_start_over
             com.iamahmedgamal.reader.data.Library.Action.START -> R.string.lib_start
@@ -349,13 +357,13 @@ private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit, onListen: (LibRow)
                 Text(r.title, style = MaterialTheme.typography.titleMedium, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 RowSupport(r, scheme.onPrimaryContainer)
-                r.timeLeft?.let {
+                if (listen) r.timeLeft?.let {
                     Text(com.iamahmedgamal.reader.tools.TextTools.digitsToWestern(it), fontSize = 15.sp, color = scheme.onPrimaryContainer)
                 }
             }
             val action: @Composable (Modifier) -> Unit = { modifier ->
                 Button(
-                    onClick = { if (r.status == LibraryView.Status.SCANNING) onOpen(r) else onListen(r) },
+                    onClick = { if (listen) onListen(r) else onOpen(r) },
                     modifier = modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
                     shape = RoundedCornerShape(20.dp),
@@ -426,9 +434,9 @@ private fun RowSupport(r: LibRow, ink: Color) {
 }
 
 @Composable
-private fun FirstBook(busy: Boolean, onPick: () -> Unit, showImportProgress: Boolean) {
+private fun FirstBook(busy: Boolean, onPick: () -> Unit, showImportProgress: Boolean, canRequestAudio: Boolean) {
     Column(
-        Modifier.fillMaxSize().padding(24.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -446,6 +454,8 @@ private fun FirstBook(busy: Boolean, onPick: () -> Unit, showImportProgress: Boo
         }
         Text(stringResource(R.string.lib_scan_hint), fontSize = 15.sp, textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(if (canRequestAudio) R.string.lib_audio_experimental else R.string.lib_audio_unavailable),
+            fontSize = 15.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (busy && showImportProgress) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(stringResource(R.string.importing), fontSize = 15.sp)

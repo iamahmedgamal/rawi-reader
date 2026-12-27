@@ -412,8 +412,10 @@ class Store(private val ctx: Context) {
      * voice is the one he rejected, so the app never reaches for it on its own.
      */
     var phoneVoiceChosen: Boolean
-        get() = prefs.getBoolean("phone_voice_chosen", false)
-        set(v) { prefs.edit().putBoolean("phone_voice_chosen", v).apply() }
+        get() = com.iamahmedgamal.reader.player.VoiceChoice.phoneFallbackAllowed(
+            com.iamahmedgamal.reader.BuildConfig.DEVICE_TTS, prefs.getBoolean("phone_voice_chosen", false))
+        set(v) { prefs.edit().putBoolean("phone_voice_chosen",
+            com.iamahmedgamal.reader.player.VoiceChoice.phoneFallbackAllowed(com.iamahmedgamal.reader.BuildConfig.DEVICE_TTS, v)).apply() }
 
     var favVoices: Set<String>
         get() = prefs.getStringSet("fav_voices", emptySet()) ?: emptySet()

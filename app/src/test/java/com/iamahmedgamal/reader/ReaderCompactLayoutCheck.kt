@@ -77,7 +77,9 @@ class ReaderCompactLayoutCheck {
             compose.onNodeWithText(sentence).assertIsDisplayed()
             compose.onNodeWithText(a.getString(R.string.no_voice)).assertDoesNotExist()
             compose.onNodeWithContentDescription(a.getString(R.string.reader_details)).performClick()
-            compose.onNodeWithText(a.getString(R.string.no_voice)).performScrollTo().assertIsDisplayed()
+            // A disabled device fallback must not suggest Android TTS settings, even under stale error state.
+            compose.onNodeWithText(a.getString(R.string.no_voice)).assertDoesNotExist()
+            compose.onNodeWithText(a.getString(R.string.voice_local_unavailable_body)).performScrollTo().assertIsDisplayed()
         } finally {
             compose.runOnIdle { Reader.state.value = original }
         }

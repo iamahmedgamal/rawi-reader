@@ -87,10 +87,10 @@
     <string name="intro_import">Import a PDF, an EPUB, a Word file or plain text. A book that already has text inside it is ready the moment it lands in the library.</string>
     <string name="intro_scan_title">Scanned books take a little longer</string>
     <string name="intro_scan">A scanned book has no text layer, so ReadVoxa prepares its pages one by one. The page counter shows real progress, for example page 12 of 645. You can begin a prepared section while the remaining pages are still being processed.</string>
-    <string name="intro_voice_title">The voice is built in</string>
-    <string name="intro_voice">Choose a reading voice when available. An installed offline device voice is optional; your book stays on your device.</string>
-    <string name="intro_battery_title">Reading with the screen off</string>
-    <string name="intro_battery">Allow ReadVoxa to run without battery limits, so the reading does not stop when the screen goes dark.</string>
+    <string name="intro_voice_title">Read without audio</string>
+    <string name="intro_voice">You can open and read your documents without audio. The optional local narrator is experimental; its expressive reading quality is still being tested.</string>
+    <string name="intro_battery_title">Preparing scanned pages in the background</string>
+    <string name="intro_battery">If scan preparation stops when the screen goes dark, check the battery limits for ReadVoxa. You do not need to change them to read available text.</string>
     <string name="intro_start">Start</string>
     <string name="intro_credit">Word list: FrequencyWords ar_50k (Hermit Dave), CC BY-SA 4.0, reduced to the top 40,000 words.</string>
     <string name="scan_drop_failed">The scan could not be removed. Finish preparing the book first, then try again.</string>
@@ -113,7 +113,7 @@
     <string name="voice_arabic">Arabic</string>
     <string name="voice_english">English</string>
     <string name="voice_all">All</string>
-    <string name="voice_loading">Reading the voice list…</string>
+    <string name="voice_loading">Preparing narration…</string>
     <string name="voice_none">No voices match</string>
     <string name="voice_note">Only installed offline device voices are shown. They are an optional fallback, not ReadVoxa narration.</string>
     <string name="voice_neural_shakir">Shakir (Egyptian)</string>
@@ -319,6 +319,9 @@
     <string name="reader_text_not_ready">Text is not ready to show.</string>
     <string name="reader_details">Reading details</string>
     <string name="lib_open_document">Open document</string>
+    <string name="lib_resume_reading">Continue reading</string>
+    <string name="lib_audio_unavailable">Narration is not ready. You can still open your documents without audio.</string>
+    <string name="lib_audio_experimental">An experimental narrator is installed. Listening quality is still being tested.</string>
     <string name="reader_chapter_position">At %1$d%%</string>
     <string name="reader_narrator_setup">Narration unavailable</string>
     <string name="reader_setup_audio">Set up audio</string>

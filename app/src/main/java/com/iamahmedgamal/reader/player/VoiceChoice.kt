@@ -11,6 +11,17 @@ package com.iamahmedgamal.reader.player
  * without dragging the whole provider graph into the harness.
  */
 object VoiceChoice {
+    /** A stale preference must never unlock the rejected platform fallback in a disabled build. */
+    fun phoneFallbackAllowed(deviceVoiceEnabled: Boolean, wasExplicitlyChosen: Boolean): Boolean =
+        deviceVoiceEnabled && wasExplicitlyChosen
+
+    /**
+     * An installed local candidate permits an explicit test request, not a claim of quality or runtime
+     * readiness. A missing candidate leaves document reading available with no listening action.
+     */
+    fun canRequestListening(localCandidateInstalled: Boolean, deviceVoiceEnabled: Boolean, phoneVoiceChosen: Boolean): Boolean =
+        localCandidateInstalled || phoneFallbackAllowed(deviceVoiceEnabled, phoneVoiceChosen)
+
 
     /**
      * [onDeviceChosen] is true when the provider policy picked the bundled engine for this sentence,
