@@ -42,3 +42,7 @@ Build with existing `-PisolatedLab -Pnominify :app:assembleDebug :app:assembleDe
 ## Rights/release status
 
 Unchanged experimental HOLD: author weights/code Apache-2.0, custom espeak GPL-3.0, linked training dataset currently HTTP401; teacher/synthetic-reuse and provenance unverified. We have not accessed gated data, cloned a real voice, used paid compute or published models/audio. Private technical research can continue; redistribution or a commercial app release needs source-chain verification. No production toggle or claim of voice readiness.
+
+## Full Android instrumentation APK build follow-up
+
+Exact source `788585daf3b2848425013e670ef2e317a4ea46a2`, tree `5d440ba95c4213bf0639a578232dce673ae2bb01` fetched independently. Official SDK36, Gradle8.11.1, JDK17, existing `-PisolatedLab -Pnominify :app:assembleDebugAndroidTest`: BUILD SUCCESSFUL in 29s, 51 tasks (30 executed). Java/Kotlin test compile, DEX and package all completed. Test APK package `com.iamahmedgamal.reader.lab.test`, 1,771,351 bytes, debug signature verified, SHA256 `2b9ea19b201dfd474a19bc9e1197ab5f1e34b9e16085c84e03f8f301b4e226fc`. ZIP inspection confirmed golden token TSV 4,150 bytes and no ONNX/espeak/model weights. APK not published, installed, or shared; no emulator or physical-device execution. Real Android graph instrumentation still pending; Java CPU graph parity 10/10 and desktop official G2P proof remain verified. Existing app code, voice policy and build workflow unchanged.
