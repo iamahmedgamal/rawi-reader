@@ -69,6 +69,15 @@ object TextSize {
     /** True when the cap is what is holding the size down, so the screen can say so instead of lying. */
     fun capped(appPct: Int, systemScale: Float): Boolean = size(appPct) * systemScale > CAP
 
+    /** Compose already applies system font scale to sp; cap the product, not the app knob alone. */
+    fun composeScale(scale: Float, systemScale: Float): Float =
+        (scale * systemScale).coerceAtMost(CAP / 100f) / systemScale
+
+    /** A page may have no room for even one line after the margins and footer. Never invent rows. */
+    fun pageLines(height: Float, margin: Float, lineHeight: Float, footerHeight: Float): Int =
+        if (lineHeight <= 0f) 0 else ((height - 2f * margin - footerHeight) / lineHeight)
+            .toInt().coerceAtLeast(0)
+
     internal fun clamp(v: Int, min: Int, max: Int): Int = when {
         v < min -> min
         v > max -> max

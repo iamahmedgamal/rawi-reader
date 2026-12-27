@@ -902,6 +902,7 @@ class MainActivity : ComponentActivity() {
                         text = if (hasScan) extracted else chapterText,
                         sourcePage = if (hasScan && sourcePage > 0) sourcePage else null,
                         scale = com.iamahmedgamal.reader.ui.TextSize.scale(textPct),
+                        leading = com.iamahmedgamal.reader.ui.TextSize.leading(leadPct),
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
                 } else if (hasScan && st.page > 0) {

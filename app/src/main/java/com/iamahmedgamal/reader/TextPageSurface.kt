@@ -87,10 +87,18 @@ fun TextPageSurface(
         val fontScale = (density.fontScale * scale)
             .coerceAtMost(com.iamahmedgamal.reader.ui.TextSize.CAP / 100f)
         val margin = with(density) { TextPageView.MARGIN_DP.dp.toPx() }
-        val column = (with(density) { maxWidth.toPx() } - margin * 2).coerceAtLeast(120f)
+        val column = with(density) { maxWidth.toPx() } - margin * 2
         val lineHeight = with(density) { TextPageView.LINE_DP.dp.toPx() } * fontScale * leading
-        val lines = (with(density) { maxHeight.toPx() } / lineHeight).toInt() - 2
-        val spec = PageLayout.Spec(column, lineHeight, lines.coerceAtLeast(4), PageLayout.isRtl(shown))
+        val footerHeight = 13f * density.density * fontScale
+        val lines = com.iamahmedgamal.reader.ui.TextSize.pageLines(
+            with(density) { maxHeight.toPx() }, margin, lineHeight, footerHeight)
+        if (lines == 0 || column <= 0f) {
+            // Extreme font scale / landscape: do not draw a clipped page with a false page number.
+            AccessibleReadingText(text = text, sourcePage = null, scale = scale,
+                modifier = Modifier.fillMaxSize(), leading = leading)
+            return@BoxWithConstraints
+        }
+        val spec = PageLayout.Spec(column, lineHeight, lines, PageLayout.isRtl(shown))
         val paint = remember(density.density, fontScale) {
             TextPaint().apply {
                 textSize = TextPageView.BODY_SP * density.density * fontScale
