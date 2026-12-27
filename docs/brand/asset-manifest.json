@@ -1,0 +1,306 @@
+{
+  "format": 1,
+  "source_checkpoint": "e3d895a9323a0399aa1224f33a11b59c35546988",
+  "source_delivery": "ReadVoxa-Brand-Kit-v2.zip",
+  "source_delivery_sha256": "6bcbfa80a7e4b4481f84be5b8b3845363853a8f23534fb12e5f3293a478ef2c7",
+  "files": [
+    {
+      "path": "ReadVoxa-brand-board.png",
+      "bytes": 222670,
+      "sha256": "90a5ac708aa0ff6d411c2ca5de4e366bed1545d6d445802483a2d10a2f627a10",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/ReadVoxa-brand-board.png"
+      },
+      "width_px": 1600,
+      "height_px": 1100
+    },
+    {
+      "path": "ReadVoxa-brand-board.svg",
+      "bytes": 11996,
+      "sha256": "e16bb9bd9b3bde64d76b455240c9c72b732194b2a2f252086b73d35835817356",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/ReadVoxa-brand-board.svg"
+      }
+    },
+    {
+      "path": "assets/adaptive-background.svg",
+      "bytes": 159,
+      "sha256": "951958717deda0ec4dc2297420f4038e7f803db65d9c0eb556672d757ea01440",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/adaptive-background.svg"
+      }
+    },
+    {
+      "path": "assets/adaptive-foreground.svg",
+      "bytes": 394,
+      "sha256": "418f2901c3c4fd444102ea5bea7043b2cf50a4c05677b22b6548eae1e9aa8ed0",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/adaptive-foreground.svg"
+      }
+    },
+    {
+      "path": "assets/app-icon-1024.png",
+      "bytes": 33326,
+      "sha256": "349f0d314b6eef7453b7246fffd1665e7c8d6122569a8090c63aa93e4ce93695",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/app-icon-1024.png"
+      },
+      "width_px": 1024,
+      "height_px": 1024
+    },
+    {
+      "path": "assets/app-icon-512.png",
+      "bytes": 15067,
+      "sha256": "34375322eb51742301b0f1af7fa9aa4bb66806abeaec20bcf84d5489ab98c983",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/app-icon-512.png"
+      },
+      "width_px": 512,
+      "height_px": 512
+    },
+    {
+      "path": "assets/app-icon.svg",
+      "bytes": 450,
+      "sha256": "460590f2ae9874a3f25d07089426a933725eedffba240a72c257741ecf8d88ad",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/app-icon.svg"
+      }
+    },
+    {
+      "path": "assets/favicon-16.png",
+      "bytes": 545,
+      "sha256": "9972e5d7a614198eaa6f6ee85cf0ff98ebe2e39f38cab3f042648694bdb8ebe2",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/favicon-16.png"
+      },
+      "width_px": 16,
+      "height_px": 16
+    },
+    {
+      "path": "assets/favicon-32.png",
+      "bytes": 1014,
+      "sha256": "0e0bae168c53b3411e523a6db9f31f6164631997b1e4690308667a1bdbef6239",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/favicon-32.png"
+      },
+      "width_px": 32,
+      "height_px": 32
+    },
+    {
+      "path": "assets/mark-copper.svg",
+      "bytes": 347,
+      "sha256": "d26d6f0cacd656607bb5bee2ad5f16bb62ad7b219de2872bcee9a587c721a0d3",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/mark-copper.svg"
+      }
+    },
+    {
+      "path": "assets/mark-ink.svg",
+      "bytes": 347,
+      "sha256": "8ec9355f037f23dba881383e20624ac144a7bc73894fbe7b9990d3429842ec55",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/mark-ink.svg"
+      }
+    },
+    {
+      "path": "assets/mark-reverse.svg",
+      "bytes": 347,
+      "sha256": "7f88c2d88ed17575bd7d5f9f965ee742f75d62f67c8220ff1ab3b126d0267d34",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/mark-reverse.svg"
+      }
+    },
+    {
+      "path": "assets/store-icon-512.png",
+      "bytes": 10287,
+      "sha256": "7cdc9b7d95228041dfc29bd3daf3af425b0bc50f44c8b14c6132628c2feabba9",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/store-icon-512.png"
+      },
+      "width_px": 512,
+      "height_px": 512
+    },
+    {
+      "path": "assets/store-icon.svg",
+      "bytes": 448,
+      "sha256": "bcbd173c3945f5b44b5cbfbc1af0114716ca190b8b106aafa134a7754f1fb2bf",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/store-icon.svg"
+      }
+    },
+    {
+      "path": "assets/wordmark-ar-dark-outlined.svg",
+      "bytes": 19059,
+      "sha256": "6c99d9392835af37550378071fff2f689eaa01060dac20bebe447062a15e74fd",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/wordmark-ar-dark-outlined.svg"
+      }
+    },
+    {
+      "path": "assets/wordmark-ar-dark.png",
+      "bytes": 29763,
+      "sha256": "b6a88afce731b2c72ac6b79521e65b5f88715d05287347e1abce0b8ad02a73ce",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/wordmark-ar-dark.png"
+      },
+      "width_px": 1200,
+      "height_px": 280
+    },
+    {
+      "path": "assets/wordmark-ar-dark.svg",
+      "bytes": 767,
+      "sha256": "cf56c0caa648c0e1ca8ae00645eab65cb68785715a738f5b44cb57901189f629",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/wordmark-ar-dark.svg"
+      }
+    },
+    {
+      "path": "assets/wordmark-ar-light-outlined.svg",
+      "bytes": 19060,
+      "sha256": "529dc9fbae1e2436b6a3b7cc352a65e9b324ff31534069e789377a5de8163226",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/wordmark-ar-light-outlined.svg"
+      }
+    },
+    {
+      "path": "assets/wordmark-ar-light.png",
+      "bytes": 30054,
+      "sha256": "1c263862bd24a60d1c0454e3de442ba5fc84df8c77af2159adc92171d9464c5d",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/wordmark-ar-light.png"
+      },
+      "width_px": 1200,
+      "height_px": 280
+    },
+    {
+      "path": "assets/wordmark-ar-light.svg",
+      "bytes": 767,
+      "sha256": "e0e6b134465a65d87196a7b083fd2ecc4a3e44c72795cea1325935c31bb1b1f4",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/wordmark-ar-light.svg"
+      }
+    },
+    {
+      "path": "assets/wordmark-en-dark-outlined.svg",
+      "bytes": 9888,
+      "sha256": "95f038bbb9e5cd13930cae209ab86f5ad49846a871fd8069d9fbbb6c6fa09cd8",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/wordmark-en-dark-outlined.svg"
+      }
+    },
+    {
+      "path": "assets/wordmark-en-dark.png",
+      "bytes": 26790,
+      "sha256": "4b3076fe7332485f9332420277b1afad1934cf849455b992b71c58f8d89ee70e",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/wordmark-en-dark.png"
+      },
+      "width_px": 1200,
+      "height_px": 280
+    },
+    {
+      "path": "assets/wordmark-en-dark.svg",
+      "bytes": 679,
+      "sha256": "557abfc0ee7f40b6d5b448fa6905db731efa67dd7db239dae301bb2d66731135",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/wordmark-en-dark.svg"
+      }
+    },
+    {
+      "path": "assets/wordmark-en-light-outlined.svg",
+      "bytes": 9888,
+      "sha256": "eae2c7e4ba1acaac3f80f217c70146b583fdd7b2525579a7b5555b29c3ab8826",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/wordmark-en-light-outlined.svg"
+      }
+    },
+    {
+      "path": "assets/wordmark-en-light.png",
+      "bytes": 27066,
+      "sha256": "61350203ea7682fdf2244460ce1000e1354c2e83d2ccff914d51d1c0bcc7586e",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/wordmark-en-light.png"
+      },
+      "width_px": 1200,
+      "height_px": 280
+    },
+    {
+      "path": "assets/wordmark-en-light.svg",
+      "bytes": 679,
+      "sha256": "ce8e9316efefc678ebcd04b4153c1853f6536031c3810455f75dbc52ab7ad936",
+      "source": {
+        "kind": "original brand delivery",
+        "archive_member": "ReadVoxa-Brand-Kit/assets/wordmark-en-light.svg"
+      }
+    },
+    {
+      "path": "screenshots/library-rtl-fixtures.png",
+      "bytes": 167695,
+      "sha256": "c34b7ae2b53749402160bcf10952f62525c10660d1934ccd31adc85feac92e5f",
+      "source": {
+        "kind": "prior synthetic Compose QA capture",
+        "filename": "ReadVoxa-library-books.png"
+      },
+      "width_px": 1233,
+      "height_px": 2673
+    },
+    {
+      "path": "screenshots/reader-rtl-320-200-prior-qa.png",
+      "bytes": 57379,
+      "sha256": "1444c181a404d5ae9d130b8afde7152c6f56016fa9a35e08a1df75c3849fcc68",
+      "source": {
+        "kind": "prior synthetic Compose QA capture",
+        "filename": "ReadVoxa-reader-RTL-320-200-verified.png"
+      },
+      "width_px": 640,
+      "height_px": 1400
+    }
+  ],
+  "canonical_aliases": [
+    {
+      "original": "assets/store-icon.svg",
+      "runtime_or_existing_source": "docs/brand/store-icon.svg",
+      "sha256": "bcbd173c3945f5b44b5cbfbc1af0114716ca190b8b106aafa134a7754f1fb2bf"
+    },
+    {
+      "original": "assets/app-icon.svg",
+      "runtime_or_existing_source": "web/assets/readvoxa-icon.svg",
+      "sha256": "460590f2ae9874a3f25d07089426a933725eedffba240a72c257741ecf8d88ad"
+    },
+    {
+      "original": "assets/mark-copper.svg",
+      "runtime_or_existing_source": "web/assets/readvoxa-mark-light.svg",
+      "sha256": "d26d6f0cacd656607bb5bee2ad5f16bb62ad7b219de2872bcee9a587c721a0d3"
+    },
+    {
+      "original": "assets/mark-reverse.svg",
+      "runtime_or_existing_source": "web/assets/readvoxa-mark-dark.svg",
+      "sha256": "7f88c2d88ed17575bd7d5f9f965ee742f75d62f67c8220ff1ab3b126d0267d34"
+    }
+  ]
+}

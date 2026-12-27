@@ -12,3 +12,5 @@ The full editable kit and PNG assets are kept in the owner's design deliverable;
 subset is text/vector source for reproducible builds: `readvoxa-tokens.json`, `store-icon.svg`,
 `web/assets/readvoxa-*.svg`, and Android drawable/adaptive-icon XML. The 512px store PNG is an owner
 asset for future Play use, not published or registered from this repository.
+
+**Archived original asset pack:** [BRAND.md](BRAND.md) now indexes the byte-identical Brand Kit v2 SVG/PNG originals and prior synthetic UI captures, with [SHA-256 provenance](asset-manifest.json). The prior paragraph describes the earlier source-only checkpoint; the separate archive branch contains the complete graphics handoff without changing runtime resources.
