@@ -138,9 +138,7 @@ class Importer(private val ctx: Context, private val store: Store) {
                     val from = c * Ocr.PAGES_PER_CHAPTER + 1
                     Chapter(ctx.getString(com.iamahmedgamal.reader.R.string.pages_range, from, minOf(from + Ocr.PAGES_PER_CHAPTER - 1, pages)), "")
                 }
-                val doc = store.add(title, chapters, id)
-                store.setKind(id, "pdf")
-                store.setOcrNext(id, 0)
+                val doc = store.addOcr(title, chapters, id, pages)
                 if (!OcrService.start(ctx)) store.setOcrNote(id, 1)
                 return doc
             }

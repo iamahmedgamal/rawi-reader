@@ -117,8 +117,9 @@ class MainActivity : ComponentActivity() {
         store = Store(this)
         importer = Importer(this, store)
         themeMode = store.theme
+        val pendingOcr = store.pendingOcr()
         docs = store.list()
-        if (store.pendingOcr().isNotEmpty()) com.iamahmedgamal.reader.extract.OcrService.start(this)
+        if (pendingOcr.isNotEmpty()) com.iamahmedgamal.reader.extract.OcrService.start(this)
         if (Build.VERSION.SDK_INT >= 33) {
             val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
             notifBlocked = !granted

@@ -29,6 +29,19 @@ class Store(private val ctx: Context) {
         return doc
     }
 
+    /** A visible scanned book already carries its durable OCR cursor/queue index. */
+    fun addOcr(title: String, chapters: List<Chapter>, id: String, pages: Int): Doc = synchronized(writeLock) {
+        val doc = Doc(id, title, chapters)
+        val book = OcrCheckpoint.initial(title, chapters, pages)
+        BookFiles.write(File(dir, "$id.json"), book.toString())
+        val meta = OcrCheckpoint.metadata(JSONObject().put("k", "pdf"), book, System.currentTimeMillis())
+        // Publishing metadata exposes the book. It must already have the durable pending marker.
+        BookFiles.write(File(dir, "$id.meta"), meta.toString())
+        saveProgress(id, 0, 0)
+        setOcrNext(id, 0) // cache/legacy mirror; startup recovery no longer depends on this write
+        doc
+    }
+
     /** Scanned books: chapters start empty and are filled by OCR in the background. */
     /** Replace every chapter's text, keeping the chapter list's titles and page starts as they are. */
     fun replaceChapterTexts(id: String, texts: List<String>) = synchronized(writeLock) {
@@ -111,7 +124,36 @@ class Store(private val ctx: Context) {
     }
     fun ocrPaused(id: String): Boolean = prefs.getBoolean("op_$id", false)
     fun setOcrPaused(id: String, paused: Boolean) { prefs.edit().apply { if (paused) putBoolean("op_$id", true) else remove("op_$id") }.apply() }
-    fun pendingOcr(): List<String> = prefs.all.keys.filter { it.startsWith("ocr_") }.map { it.removePrefix("ocr_") }.filter { File(dir, "$it.json").exists() && !ocrPaused(it) }
+    fun pendingOcr(): List<String> = synchronized(writeLock) {
+        val legacy = prefs.all.keys.filter { it.startsWith("ocr_") }.map { it.removePrefix("ocr_") }
+        // Read only small metadata files to find durable queue entries; open full JSON only for
+        // marked books. A process death may lose the asynchronous preference mirror.
+        val marked = (dir.listFiles { f -> f.extension == "meta" } ?: emptyArray()).mapNotNull { f ->
+            runCatching { f.nameWithoutExtension.takeIf { OcrCheckpoint.hasPendingMarker(JSONObject(f.readText())) } }.getOrNull()
+        }
+        for (id in marked) {
+            val book = runCatching { JSONObject(File(dir, "$id.json").readText()) }.getOrNull()
+            val recovery = book?.let { OcrCheckpoint.recover(it, sourcePdf(id).isFile) }
+                ?: OcrCheckpoint.QueueRecovery(OcrCheckpoint.QueueState.INVALID, ocrNext(id) ?: 0)
+            when (recovery.state) {
+                OcrCheckpoint.QueueState.PENDING -> {
+                    if (ocrNext(id) != recovery.next) setOcrNext(id, recovery.next)
+                }
+                OcrCheckpoint.QueueState.COMPLETE -> {
+                    // Last batch was committed before a crash; do not restart OCR or require a PDF.
+                    runCatching { syncOcrMetadata(id, checkNotNull(book)) }
+                    setOcrNext(id, null)
+                    clearOcrNote(id)
+                }
+                OcrCheckpoint.QueueState.SOURCE_MISSING, OcrCheckpoint.QueueState.INVALID -> {
+                    // Keep readable text and record exactly where import stopped, never spin on a missing source.
+                    setOcrNote(id, recovery.next + 1)
+                    setOcrNext(id, null)
+                }
+            }
+        }
+        (legacy + marked).distinct().filter { File(dir, "$it.json").exists() && ocrNext(it) != null && !ocrPaused(it) }
+    }
 
     fun sourcePdf(id: String) = File(ctx.filesDir, "src").also { it.mkdirs() }.let { File(it, "$id.pdf") }
 
