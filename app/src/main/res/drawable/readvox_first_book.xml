@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="116dp" android:height="116dp"
+    android:viewportWidth="116" android:viewportHeight="116">
+    <!-- Original line illustration: open paper, binding, bookmark, and page lines; no stock art. -->
+    <path android:fillColor="#00000000" android:strokeColor="#FF963D24"
+        android:strokeWidth="2.8" android:strokeLineJoin="round" android:strokeLineCap="round"
+        android:pathData="M12,25 L34,25 Q48,25 58,34 Q68,25 82,25 L104,25 L104,88 L82,88 Q68,88 58,98 Q48,88 34,88 L12,88 Z M58,34 L58,98 M20,19 L34,19 Q47,19 58,29 Q69,19 82,19 L96,19"/>
+    <path android:fillColor="#00000000" android:strokeColor="#FF963D24"
+        android:strokeWidth="2.2" android:strokeLineJoin="round" android:strokeLineCap="round"
+        android:pathData="M25,43 L36,43 Q43,43 49,47 M25,54 L36,54 Q43,54 49,58 M25,65 L36,65 Q43,65 49,69 M25,76 L36,76 Q43,76 49,80 M67,57 Q74,53 81,53 L91,53 M67,68 Q74,64 81,64 L91,64 M67,79 Q74,75 81,75 L91,75"/>
+    <path android:fillColor="#FF963D24" android:pathData="M77,19 L89,19 L89,44 L83,39 L77,44 Z"/>
+</vector>

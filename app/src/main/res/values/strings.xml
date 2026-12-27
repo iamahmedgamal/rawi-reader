@@ -183,6 +183,7 @@
     <string name="lib_empty_title">Start with your first book</string>
     <string name="lib_empty_body">The library is empty. Pick a file from the phone, or paste a link or text.</string>
     <string name="lib_scan_hint">If the book is photos, ReadVoxa prepares the text first.</string>
+    <string name="lib_clear_search">Clear search</string>
     <string name="lib_add">Add a book</string>
     <string name="lib_continue">Continue where you left off</string>
     <string name="lib_start">Start listening</string>

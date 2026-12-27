@@ -183,6 +183,7 @@
     <string name="lib_empty_title">ابدأ بأول كتاب</string>
     <string name="lib_empty_body">المكتبة فاضية. اختار ملف من الموبايل، أو الصق لينك أو نص.</string>
     <string name="lib_scan_hint">لو الكتاب صور، \u2066ReadVoxa\u2069 هيجهز النص الأول.</string>
+    <string name="lib_clear_search">امسح البحث</string>
     <string name="lib_add">أضف كتاب</string>
     <string name="lib_continue">كمل من مكانك</string>
     <string name="lib_start">ابدأ الاستماع</string>

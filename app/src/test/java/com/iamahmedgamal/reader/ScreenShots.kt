@@ -18,6 +18,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -88,6 +90,31 @@ class ScreenShots {
     @Test fun libraryEmpty() {
         compose.setContent { Frame(light) { LibraryScreen(emptyList(), false, {}, {}, {}, {}, {}, {}, { 0L }, onListen = {}) } }
         compose.onRoot().captureRoboImage("build/screenshots/library-empty.png")
+    }
+
+    @Test
+    @Config(sdk = [31], qualifiers = "en-rUS-w320dp-h700dp-xhdpi")
+    fun libraryClearSearch() {
+        compose.setContent { Frame(light) { ShelfFrame(englishRows()) } }
+        compose.onNode(hasSetTextAction()).performTextInput("Harbour")
+        compose.onNodeWithContentDescription("Clear search").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Clear search").assertDoesNotExist()
+        compose.onRoot().captureRoboImage("build/screenshots/library-clear-search.png")
+    }
+
+    @Test
+    @Config(sdk = [31], qualifiers = "ar-rEG-w320dp-h700dp-xhdpi")
+    fun firstBookCompactArtworkAndAction() {
+        var picked = false
+        compose.setContent {
+            Frame(com.iamahmedgamal.reader.ui.Palette.dark(amoled = true)) {
+                LibraryScreen(emptyList(), false, { picked = true }, {}, {}, {}, {}, {}, { 0L }, onListen = {})
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/library-empty-320-rtl-amoled.png")
+        compose.onNodeWithText("أضف كتاب").assertIsDisplayed().performClick()
+        compose.onNodeWithText("من ملف").assertIsDisplayed().performClick()
+        compose.runOnIdle { org.junit.Assert.assertTrue(picked) }
     }
 
     @Test fun libraryWithBooks() {
