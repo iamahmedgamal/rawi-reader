@@ -1,0 +1,37 @@
+{
+  "format": "RVCTX001",
+  "index_records": 580206,
+  "index_size_bytes": 31223646,
+  "index_sha256": "6468658be4eb22560253e09a86c2281dccac3a12059f17945b32727f5b012861",
+  "source_runtime_sha256": "733fadaac7aae1d219e34f30166f22554f24f1a41a5c38a644f4c8657f3286eb",
+  "source_cache_sha256": "512ccf03dd2504aa09a287560ee5855b520f86cf46e408435d43bed1cf3cddc7",
+  "raw_tag_keys": 444182,
+  "reading_keys": 163246,
+  "flags": {
+    "adjectives": 1149,
+    "verbs": 2433,
+    "ambiguous": 167947,
+    "shadda_only": 64,
+    "k_stem": 319,
+    "t_noun": 533,
+    "t_verb": 243
+  },
+  "max_key_bytes": 28,
+  "max_reading_bytes": 367,
+  "sample_count": 1999,
+  "sample_prefix_fallbacks": 158,
+  "generation_ms": 6506.479,
+  "host_test": {
+    "java_source_target": "8",
+    "compiler_runtime": "OpenJDK 21 compiler module",
+    "actual_source_queries": 1999,
+    "exact_prefix_fallbacks": 158,
+    "checks": 12006,
+    "checks_passed": 12006,
+    "open_with_sha_ms": 92.861,
+    "queries_ms": 221.262,
+    "private_sample_file_sha256": "db9586dcaefed97be65dda9b6877f5b787824d1ad546b784c044081db7904ad7",
+    "private_sample_file_bytes": 121915
+  },
+  "limitations": "Desktop context-index proof only; generated private third-party resource and sample data not published. No Android SDK/NDK, native G2P or ARM execution."
+}
