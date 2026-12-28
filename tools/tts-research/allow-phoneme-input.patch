@@ -1,0 +1,29 @@
+--- a/src/libespeak-ng/speech.c
++++ b/src/libespeak-ng/speech.c
+@@ -59,6 +59,8 @@
+ #include "readclause.h"           // for PARAM_STACK, param_stack
+ #include "synthdata.h"            // for FreePhData, LoadPhData
+ #include "synthesize.h"           // for SpeakNextClause, Generate, Synthesi...
++#include "intonation.h"
++#include "setlengths.h"
+ #include "translate.h"            // for p_decoder, InitText, translator
+ #include "voice.h"                // for FreeVoiceList, VoiceReset, current_...
+ #include "wavegen.h"              // for WavegenFill, WavegenInit, WcmdqUsed
+@@ -911,7 +913,16 @@
+ 	if (text_decoder_decode_string_multibyte(p_decoder, *textptr, translator->encoding, textmode) != ENS_OK)
+ 		return NULL;
+ 
+-	TranslateClauseWithTerminator(translator, NULL, NULL, terminator);
++	// Explicit direct-C-API phoneme input, matching the CLI synth flag.
++	const int saved_phoneme_input = option_phoneme_input;
++	if (textmode & espeakPHONEMES) option_phoneme_input = espeakPHONEMES;
++	int clause_tone = 0;
++	TranslateClauseWithTerminator(translator, &clause_tone, NULL, terminator);
++	if (textmode & espeakPHONEMES) {
++		CalcPitches(translator, clause_tone);
++		CalcLengths(translator);
++	}
++	option_phoneme_input = saved_phoneme_input;
+ 	*textptr = text_decoder_get_buffer(p_decoder);
+ 
+ 	return GetTranslatedPhonemeString(phonememode);
