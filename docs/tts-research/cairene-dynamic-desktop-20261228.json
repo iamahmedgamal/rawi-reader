@@ -1,0 +1,111 @@
+{
+  "model_revision": "608ae27657690b44f18559a44f68b743e7c5604e",
+  "frontend_identity": "a42511df9eea08a664074c885db6a21f5db7319504b23d96e82bf79697749cf7",
+  "exact_runtime": {
+    "phonemizer": "733fadaac7aae1d219e34f30166f22554f24f1a41a5c38a644f4c8657f3286eb",
+    "espeak_fork": "unknown",
+    "arz_frontend": "unknown",
+    "dizione": {
+      "version": 4,
+      "built": {
+        "lexicon.tsv": "3fc930345c6b3cabc533981c4b212fa309eec83913fcdbd42919338270d64b06",
+        "align.json": "864763dbd558a864950266b2c30627f1cad203e75062ee842ee63c653e823b75",
+        "g2p.json": "c518fd839ea0109c0b2b4f778c17506bf0d7653557b8b8c97a4c8dd9883d4432",
+        "g2p.npz": "eb3fd519ff00e72d850928d2fccb968adc36134bca2f3bda09de7e794c2ed01b",
+        "homographs.json": "9c3a96fcdf79fa27d1b3686dc6a507c37e4f754966928608ee9ddb617ba39192"
+      },
+      "tables": "fc40bd3e65ad2c5af834409c4c7f377fe04be144f4bc61737471324ff73c7d29",
+      "code": "6de5c7330a0ce2f44bc46037772c33e48eaf30867c0cf62c00ff0283d4e39ec6",
+      "fingerprint": "49b96cbcb697ffc1820ae498161d6539fc8a893f236a66bd97a0fee2024c80f3"
+    }
+  },
+  "native_build": {
+    "source_files": 50,
+    "dictionary_sha256": "eb56dfe1f29e96f9f0db7b93beb9e3d5d0b8b757b697e50e6065b86de1f39eb8",
+    "dictionary_bytes": 40952486,
+    "binary_sha256": "aab4b3028b74dfe173f24f2c72ffa95132f9ccb213f3046a7888a58f3d0794f5",
+    "binary_bytes": 633344,
+    "lexicon_source": "tree"
+  },
+  "build_toolchain": {
+    "host": "x86_64",
+    "gcc": "Debian 14.2.0-19",
+    "cmake": "3.31.6",
+    "python": "3.12.16",
+    "numpy": "2.3.5"
+  },
+  "original_results": [
+    {
+      "id": "egy-neutral",
+      "tokens": 82,
+      "g2p_ms": 93357.972,
+      "unknown": 0,
+      "exact_token_stress_parity": true,
+      "repeated_equal": true
+    },
+    {
+      "id": "egy-question",
+      "tokens": 89,
+      "g2p_ms": 101.876,
+      "unknown": 0,
+      "exact_token_stress_parity": true,
+      "repeated_equal": true
+    },
+    {
+      "id": "mixed",
+      "tokens": 85,
+      "g2p_ms": 139.337,
+      "unknown": 0,
+      "exact_token_stress_parity": true,
+      "repeated_equal": true
+    },
+    {
+      "id": "msa-challenge",
+      "tokens": 85,
+      "g2p_ms": 56.26,
+      "unknown": 0,
+      "exact_token_stress_parity": true,
+      "repeated_equal": true
+    },
+    {
+      "id": "english-challenge",
+      "tokens": 62,
+      "g2p_ms": 0.974,
+      "unknown": 0,
+      "exact_token_stress_parity": true,
+      "repeated_equal": true
+    }
+  ],
+  "synthetic_corpus": {
+    "count": 100,
+    "prepared_token_contract": 100,
+    "repeated_equal": 100,
+    "token_count_min": 26,
+    "token_count_max": 72,
+    "unknown_count": 0,
+    "g2p_ms_min": 0.159,
+    "g2p_ms_p50": 30.362499999999997,
+    "g2p_ms_p95_nearest_rank": 85.064,
+    "g2p_ms_max": 203.299,
+    "known_source_coverage_challenges": [
+      "challenge-05",
+      "challenge-06",
+      "challenge-07",
+      "challenge-10"
+    ]
+  },
+  "private_context_cache": {
+    "name": "tags-9-9e33178ba7db0eee.tsv.gz",
+    "bytes": 1274710,
+    "sha256": "512ccf03dd2504aa09a287560ee5855b520f86cf46e408435d43bed1cf3cddc7",
+    "fresh_source": "tree"
+  },
+  "fresh_process_prebuilt_first_sentence": {
+    "exact_repeat": true,
+    "source_verification_and_import_ms": 292.065,
+    "g2p_ms": 1970.37,
+    "total_ms": 2262.601
+  },
+  "private_full_results_sha256": "509ca41ca997660f9ae3e14de4714c4a305c863b83745cbb9fa8933346bb2e23",
+  "limits": "Pure text frontend only. No speech model or audio. Prepared means token/stress contract, not complete language or audio quality; upstream may silently omit unsupported symbols/scripts. Android ARM, native ABI integration, source coverage and audio quality not certified."
+}
