@@ -1126,7 +1126,11 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.padding(top = 8.dp).fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(stringResource(R.string.voice_local_unavailable_title), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                            Text(stringResource(if (BuildConfig.DEVICE_TTS && st.voiceNeedsNetworkReason == "offline-voice-missing") R.string.voice_offline_missing else R.string.voice_local_unavailable_body),
+                            Text(stringResource(when {
+                                st.voiceNeedsNetworkReason == "local-timeout" -> R.string.voice_local_timeout_body
+                                BuildConfig.DEVICE_TTS && st.voiceNeedsNetworkReason == "offline-voice-missing" -> R.string.voice_offline_missing
+                                else -> R.string.voice_local_unavailable_body
+                            }),
                                 style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
                             if (!showNarratorSetup) {
                                 if (BuildConfig.DEVICE_TTS) TextButton({ details = false; voice = true }) { Text(stringResource(R.string.voice_use_phone)) }

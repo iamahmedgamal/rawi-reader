@@ -192,6 +192,9 @@ run GeneratedAudioFilesCheckKt generatedaudio \
 run ClipResumeCheckKt clipresume \
   "$SRC/player/ClipResume.kt" "$SRC/player/WordTimings.kt" "$SRC/extract/Json.kt" "$SRC/voice/ArabicG2P.kt" tests/ClipResumeCheck.kt
 
+run LocalNarrationWatchCheckKt localnarrationwatch \
+  "$SRC/player/LocalNarrationWatch.kt" tests/LocalNarrationWatchCheck.kt
+
 run SpeakRulesCheckKt speakrules \
   "$SRC/player/SpeakRules.kt" "$SRC/player/Resume.kt" "$SRC/player/VoicePrivacy.kt" tests/SpeakRulesCheck.kt
 

@@ -289,6 +289,7 @@
     <string name="voice_back_to_local">Try the local narrator again</string>
     <string name="voice_local_unavailable_title">Narration is unavailable</string>
     <string name="voice_local_unavailable_body">No local narrator can read this part. Your text is still available and has not been sent anywhere.</string>
+    <string name="voice_local_timeout_body">Narration took too long. Reading paused at the same sentence. You can retry when the voice is ready; your text stays on this device.</string>
     <string name="voice_offline_missing">There is no installed offline voice for this language. Choose one on your device.</string>
     <string name="play_store">View ReadVoxa in Google Play</string>
     <string name="play_store_unavailable">Could not open Google Play.</string>

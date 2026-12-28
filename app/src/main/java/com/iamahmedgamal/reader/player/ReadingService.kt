@@ -111,7 +111,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         store.phoneVoiceChosen = false
         onDeviceSkip = -1
         Reader.state.value = Reader.state.value.copy(voiceNeedsNetwork = false, voiceNeedsNetworkReason = "")
-        if (playing) speakCurrent() else playNow()
+        if (speechEngine == null && engineInitDone && !playing) {
+            pendingPlay = true
+            loadLocalEngine()
+        } else if (playing) speakCurrent() else playNow()
     }
 
     /** One place that puts the "needs a connection" state on screen, with the reason that caused it. */
@@ -166,6 +169,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private var speechEngine: LocalRenderEngine? = null
     private var engineInitDone = false
     private var engineGeneration = 0
+    private val localLoadWatch = LocalNarrationWatch()
+    private val localRenderWatch = LocalNarrationWatch()
     @Volatile private var destroyed = false
     /** Renders run here: a sentence takes a second or two, and the reading path must not wait for it. */
     private val renderThread = java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -235,16 +240,36 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun loadLocalEngine() {
+        // A native session that never returns must not hold the reader in "loading" forever, nor
+        // allow repeated presses to pile up copies of a potentially hung loader.
+        val ticket = localLoadWatch.begin() ?: run {
+            engineInitDone = true
+            if (pendingPlay) markNeedsNetwork("local-timeout") else publish()
+            return
+        }
         val version = ++engineGeneration
         engineInitDone = false
         val old = speechEngine
         speechEngine = null
+        val deadline = Runnable {
+            if (!destroyed && version == engineGeneration && localLoadWatch.timeout(ticket)) {
+                engineInitDone = true
+                if (pendingPlay) markNeedsNetwork("local-timeout") else publish()
+            }
+        }
+        main.postDelayed(deadline, LocalNarrationWatch.LOAD_TIMEOUT_MS)
         renderThread.execute {
             runCatching { old?.close() }
-            val loaded = if (store.phoneVoiceChosen) null else runCatching { VoiceCatalog.engine(applicationContext) }.getOrNull()
+            val loaded = if (!localLoadWatch.shouldStart(ticket) || store.phoneVoiceChosen) null
+                else runCatching { VoiceCatalog.engine(applicationContext) }.getOrNull()
             if (destroyed) { runCatching { loaded?.close() }; return@execute }
             main.post {
-                if (destroyed || version != engineGeneration) { runCatching { renderThread.execute { loaded?.close() } }.onFailure { loaded?.close() }; return@post }
+                main.removeCallbacks(deadline)
+                val accepted = localLoadWatch.finish(ticket)
+                if (destroyed || version != engineGeneration || !accepted) {
+                    runCatching { renderThread.execute { loaded?.close() } }.onFailure { loaded?.close() }
+                    return@post
+                }
                 speechEngine = loaded
                 engineInitDone = true
                 if (pendingPlay) { pendingPlay = false; playNow() } else publish()
@@ -409,7 +434,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                 pauseNow()
                 onDeviceSkip = -1
                 store.phoneVoiceChosen = false
-                Reader.state.value = Reader.state.value.copy(voiceMissing = false, voiceWrongLocale = false, voiceFallback = false)
+                Reader.state.value = Reader.state.value.copy(voiceMissing = false, voiceWrongLocale = false, voiceFallback = false,
+                    voiceNeedsNetwork = false, voiceNeedsNetworkReason = "")
                 loadLocalEngine()
                 publish()
             }
@@ -444,6 +470,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             d = store.load(id) ?: d
         }
         doc = d
+        Reader.state.value = Reader.state.value.copy(voiceNeedsNetwork = false, voiceNeedsNetworkReason = "")
         store.lastDocId = id
         // a book still being read from a scan can hold a saved position that points into the placeholder
         // blocks the OCR has since replaced. The blocks are 8 pages each, so the page he was on is known,
@@ -545,7 +572,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     private fun playNow() {
         val opened = doc ?: run { openLast(); return }
-        if (!engineInitDone || (speechEngine == null && !ttsInitDone)) { pendingPlay = true; publish(); return }
+        if (!engineInitDone || (speechEngine == null && store.phoneVoiceChosen && !ttsInitDone)) { pendingPlay = true; publish(); return }
         // A stale media-session Play action must not reset a completed book, request audio focus,
         // or start a rejected engine merely because the user opened the text reader.
         if (!canPlayAudioNow()) { markNeedsNetwork("local-unavailable"); return }
@@ -555,6 +582,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         }
         pendingPlay = false
         if (!requestFocus()) return
+        Reader.state.value = Reader.state.value.copy(voiceNeedsNetwork = false, voiceNeedsNetworkReason = "")
         playing = true
         store.wasPlaying = true
         holdAwake()
@@ -1053,6 +1081,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             voiceMissing = Reader.state.value.voiceMissing,
             voiceWrongLocale = Reader.state.value.voiceWrongLocale,
             voiceFallback = Reader.state.value.voiceFallback,
+            // markNeedsNetwork pauses and publishes; do not discard that error in the new snapshot.
+            voiceNeedsNetwork = Reader.state.value.voiceNeedsNetwork,
+            voiceNeedsNetworkReason = Reader.state.value.voiceNeedsNetworkReason,
             machineRead = d != null && store.machineRead(d.id),
             voiceName = readableVoiceName(),
             // a chapter that is still being read from the scan has nothing to speak yet: say so instead of
@@ -1349,36 +1380,57 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         val generation = gen
         val docId = doc?.id ?: run { pauseNow(); return }
         val chapter = chIdx
+        val ticket = localRenderWatch.begin() ?: run {
+            // The previous native operation is still returning. Do not enqueue another one behind it.
+            markNeedsNetwork("local-timeout")
+            return
+        }
+        fun isCurrent() = !destroyed && SpeakRules.acceptsClip(generation, gen, sentence, sIdx, playing) &&
+            doc?.id == docId && chIdx == chapter
+        val deadline = Runnable {
+            if (isCurrent() && localRenderWatch.timeout(ticket)) {
+                // Preserve the sentence and pause instead of skipping unheard text or changing voice.
+                markNeedsNetwork("local-timeout")
+            }
+        }
+        main.postDelayed(deadline, LocalNarrationWatch.RENDER_TIMEOUT_MS)
         val out = File(File(GeneratedAudioFiles.book(cacheDir, docId), eng.id),
             AudioCache.key(eng.id, settingsFor(sentence), text) + ".wav")
         val timingsFile = File(out.parentFile, out.name + ".timings.json")
         renderThread.execute {
-            if (!store.exists(docId)) return@execute
-            // One render, two artefacts: the wav to play, and the word timings that move the mark. The model
-            // hands over no alignments (its ONNX graph has a single audio output), so the timings are
-            // estimated from the waveform: each word takes a share of the duration in proportion to its
-            // phoneme count, then each boundary snaps to the nearest real silence. A mark a little early or
-            // late is invisible; a whole sentence lighting up at once is not.
-            val cached = out.isFile && AudioFiles.usable(out.length()) && timingsFile.isFile
-            val ok = cached || runCatching {
-                val pcm = eng.render(text)
-                if (pcm.isEmpty() || !store.exists(docId)) false
-                else eng.wavOf(pcm, out).also { wrote ->
-                    if (wrote) writeTimings(timingsFile, WordTimings.estimate(text, pcm, eng.sampleRate))
+            val ok = runCatching {
+                // Superseded queued work has no reason to render at all.
+                if (!localRenderWatch.shouldStart(ticket) || !store.exists(docId)) false
+                else {
+                    // The model provides no alignments. Estimate timings from PCM and save them only
+                    // with usable output, so the word mark can follow playback.
+                    val cached = out.isFile && AudioFiles.usable(out.length()) && timingsFile.isFile
+                    val rendered = cached || runCatching {
+                        val pcm = eng.render(text)
+                        if (pcm.isEmpty() || !store.exists(docId)) false
+                        else eng.wavOf(pcm, out).also { wrote ->
+                            if (wrote) writeTimings(timingsFile, WordTimings.estimate(text, pcm, eng.sampleRate))
+                        }
+                    }.getOrDefault(false)
+                    // A delete while rendering must not recreate the deleted book's derived audio.
+                    if (!store.exists(docId)) { store.deleteGeneratedAudio(docId); false }
+                    else {
+                        if (rendered) {
+                            out.setLastModified(System.currentTimeMillis())
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            if (lastGeneratedPrune == 0L || now - lastGeneratedPrune >= 60000L) {
+                                lastGeneratedPrune = now
+                                runCatching { GeneratedAudioFiles.prune(cacheDir, out) }
+                            }
+                        }
+                        rendered
+                    }
                 }
             }.getOrDefault(false)
-            // A delete while generation was running must not recreate the deleted book's derived audio.
-            if (!store.exists(docId)) { store.deleteGeneratedAudio(docId); return@execute }
-            if (ok) {
-                out.setLastModified(System.currentTimeMillis())
-                val now = android.os.SystemClock.elapsedRealtime()
-                if (lastGeneratedPrune == 0L || now - lastGeneratedPrune >= 60000L) {
-                    lastGeneratedPrune = now
-                    runCatching { GeneratedAudioFiles.prune(cacheDir, out) }
-                }
-            }
             main.post {
-                if (!SpeakRules.acceptsClip(generation, gen, sentence, sIdx, playing) || doc?.id != docId || chIdx != chapter) return@post
+                main.removeCallbacks(deadline)
+                val accepted = localRenderWatch.finish(ticket)
+                if (!accepted || !isCurrent()) return@post
                 if (ok && playLocalWav(out, sentence, text)) return@post
                 onDeviceSkip = sentence
                 if (playing) speakCurrent() else publish()
