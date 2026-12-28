@@ -11,7 +11,7 @@ printf '%s  %s\n' d6d1c6444acd0263b2aebcebf87fe516e3a8708fed012af8607ecb8044e903
 mkdir -p "$OUT/source"
 unzip -q "$NDK_ZIP" -d "$OUT"
 # Archive is the pinned official upstream source; validate extraction layout before use.
-tar -xzf "$ARCHIVE" -C "$OUT/source" --strip-components=1
+tar -xzf "$ARCHIVE" -C "$OUT/source"
 SRC="$OUT/source"; test -f "$SRC/CMakeLists.txt"; test -f "$SRC/src/libespeak-ng/speech.c"
 patch -d "$SRC" -p1 --batch < "$HERE/allow-phoneme-input.patch"
 NDK="$OUT/android-ndk-r27d"; BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
