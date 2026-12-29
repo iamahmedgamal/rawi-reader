@@ -15,6 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,12 +50,14 @@ fun SentenceColumn(
     // sp already carries the phone's text size, so the cap has to be applied to the product and then
     // divided back out: a size set here is never the only thing deciding how large the words are drawn
     val sys = androidx.compose.ui.platform.LocalDensity.current.fontScale
-    val s = (scale * sys).coerceAtMost(com.iamahmedgamal.reader.ui.TextSize.CAP / 100f) / sys
+    val s = com.iamahmedgamal.reader.ui.TextSize.composeScale(scale, sys)
 
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp)) {
         for (line in above) {
             Text(line, fontSize = 16.sp * s, lineHeight = 30.sp * s * leading,
-                color = scheme.onSurfaceVariant.copy(alpha = 0.55f))
+                fontFamily = FontFamily.Serif, textAlign = TextAlign.Start,
+                style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+                color = scheme.onSurfaceVariant)
             Spacer(Modifier.height(14.dp * s))
         }
         Text(
@@ -65,6 +70,8 @@ fun SentenceColumn(
                 }
             },
             fontSize = 22.sp * s, lineHeight = 40.sp * s * leading, color = scheme.onSurface,
+            fontFamily = FontFamily.Serif, textAlign = TextAlign.Start,
+            style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
         )
     }
 }

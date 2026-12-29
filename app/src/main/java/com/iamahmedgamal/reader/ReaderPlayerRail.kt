@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,6 +40,7 @@ internal fun ReaderPlayerRail(
     playing: Boolean,
     rateLabel: String,
     timerLabel: String? = null,
+    onNarratorSetup: (() -> Unit)? = null,
     onPrevious: () -> Unit,
     onToggle: () -> Unit,
     onNext: () -> Unit,
@@ -54,13 +56,20 @@ internal fun ReaderPlayerRail(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly) {
-                TextButton(onSpeed, Modifier.heightIn(min = 48.dp).semantics { contentDescription = speedLabel }) {
-                    Text(rateLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                IconButton(onTimer, Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Timer,
-                        listOfNotNull(stringResource(R.string.before_sleep), timerLabel).joinToString(" · "),
-                        tint = if (timerLabel == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+                if (onNarratorSetup != null) {
+                    Text(stringResource(R.string.reader_narrator_setup),
+                        modifier = Modifier.weight(1f).padding(end = 4.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    TextButton(onSpeed, Modifier.heightIn(min = 48.dp).semantics { contentDescription = speedLabel }) {
+                        Text(rateLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    IconButton(onTimer, Modifier.size(48.dp)) {
+                        Icon(Icons.Default.Timer,
+                            listOfNotNull(stringResource(R.string.before_sleep), timerLabel).joinToString(" · "),
+                            tint = if (timerLabel == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+                    }
                 }
                 IconButton(onDisplay, Modifier.size(48.dp)) { Icon(Icons.Default.Settings, stringResource(R.string.reader_display)) }
                 IconButton(onDetails, Modifier.size(48.dp)) { Icon(Icons.Default.Info, stringResource(R.string.reader_details)) }
@@ -68,9 +77,16 @@ internal fun ReaderPlayerRail(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onPrevious, Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, stringResource(R.string.previous), Modifier.size(36.dp)) }
-                FilledIconButton(onToggle, Modifier.size(72.dp)) {
-                    Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        stringResource(if (playing) R.string.pause else R.string.play), Modifier.size(44.dp))
+                if (onNarratorSetup != null) {
+                    OutlinedButton(onNarratorSetup, Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.reader_setup_audio),
+                            style = MaterialTheme.typography.labelLarge)
+                    }
+                } else {
+                    FilledIconButton(onToggle, Modifier.size(72.dp)) {
+                        Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            stringResource(if (playing) R.string.pause else R.string.play), Modifier.size(44.dp))
+                    }
                 }
                 IconButton(onNext, Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, stringResource(R.string.next), Modifier.size(36.dp)) }
             }

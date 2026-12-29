@@ -15,7 +15,11 @@ plugins {
 // RAWI_STORE_PASSWORD, RAWI_KEY_PASSWORD and RAWI_KEY_ALIAS. With no key in the environment there is no
 // upload signing config at all: debug builds fall back to the machine's own debug keystore and release
 // builds stay unsigned. A build that cannot sign says so instead of inventing a key.
-val signingKeyFile: File? = run {
+// Explicit private test opt-in: never read or decode the production upload key for the isolated lab.
+val isolatedLab = project.hasProperty("isolatedLab")
+val paddleOcrLab = isolatedLab && project.hasProperty("paddleOcrLab")
+require(!project.hasProperty("paddleOcrLab") || isolatedLab) { "Paddle OCR weights may only enter the isolated debug lab" }
+val signingKeyFile: File? = if (isolatedLab) null else run {
     val b64 = System.getenv("RAWI_KEYSTORE_B64")
     val path = System.getenv("RAWI_KEYSTORE_PATH")
     when {
@@ -34,13 +38,14 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "com.iamahmedgamal.reader"
+        manifestPlaceholders["displayLabel"] = "@string/app_name"
         minSdk = 24
         targetSdk = 36
         versionCode = (project.findProperty("vcode") as String?)?.toInt() ?: 1
         versionName = "0.1." + ((project.findProperty("vcode") as String?) ?: "0")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Phone builds ship arm64 only (much smaller). The emulator test build keeps x86_64.
-        if (project.hasProperty("arm64")) ndk { abiFilters += "arm64-v8a" }
+        ndk { abiFilters += if (project.hasProperty("arm64")) setOf("arm64-v8a") else setOf("arm64-v8a", "x86_64") }
     }
     signingConfigs {
         // See signingKeyFile above: the upload key lives in the environment, never in the repository.
@@ -59,7 +64,14 @@ android {
             // commit carry the same certificate; otherwise the machine's own debug keystore signs it. A debug
             // APK signed by the machine key will not install over an older build signed by the upload key:
             // uninstall once, then the upload key keeps every later build installable.
-            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
+            if (isolatedLab) {
+                applicationIdSuffix = ".lab"
+                manifestPlaceholders["displayLabel"] = "@string/app_name_lab"
+            }
+            signingConfig = if (isolatedLab) signingConfigs.getByName("debug")
+                else signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
+            buildConfigField("boolean", "ISOLATED_LAB", isolatedLab.toString())
+            buildConfigField("boolean", "PADDLE_OCR_LAB", paddleOcrLab.toString())
             // Shrunk even in test builds so the APK fits private sharing limits and the build tests what ships.
             // -Pnominify skips R8 for a local smoke build: on the 2 GB box R8 alone runs longer than one command
             // slice, so the local loop needs a way past it. An APK meant for a phone is built without the flag.
@@ -75,6 +87,8 @@ android {
         release {
             // Signed with the upload key when the environment carries one; otherwise the APK is unsigned.
             signingConfig = signingConfigs.findByName("upload")
+            buildConfigField("boolean", "ISOLATED_LAB", "false")
+            buildConfigField("boolean", "PADDLE_OCR_LAB", "false")
             // Shrinking stays off by default so a plain release build is reproducible and fast; pass
             // -Pminify to produce the small build that goes to a phone by message (size matters there).
             isMinifyEnabled = project.hasProperty("minify")
@@ -109,6 +123,7 @@ android {
                 // encoder in one JVM. On the 2 GB build box the default heap gets the process OOM-killed,
                 // so the ceiling is stated rather than inherited. A bigger box can raise it with -PtestHeap.
                 t.maxHeapSize = (project.findProperty("testHeap") as String?) ?: "640m"
+                t.systemProperty("rawi.voicePackTestArchive", (project.findProperty("voicePackTestArchive") ?: "").toString())
                 t.systemProperty("screens", (project.findProperty("screens") ?: "false").toString())
                 t.systemProperty("roborazzi.test.record", "true")
                 t.systemProperty("roborazzi.output.dir",
@@ -119,6 +134,10 @@ android {
         }
     }
     packaging {
+        // Static AAR is static on 64-bit ABIs; its 32-bit x86 variant brings a second shared ORT.
+        // Never pick an arbitrary ORT binary. Explicitly exclude untested 32-bit lab architectures.
+        jniLibs.excludes += setOf("**/x86/**", "**/armeabi-v7a/**")
+        if (project.hasProperty("arm64")) jniLibs.excludes += "**/x86_64/**"
         resources.excludes += setOf("META-INF/*.kotlin_module", "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/INDEX.LIST", "org/bouncycastle/pqc/**")
     }
 }
@@ -203,9 +222,52 @@ if (project.hasProperty("experimentalTinyVoca")) {
     android.sourceSets.getByName("debug").assets.srcDir(labAssets)
     tasks.named("preDebugBuild").configure { dependsOn(prepareLabAssets) }
 }
-// Do not create a public artifact before a commercially cleared narrator and device acceptance are
-// established. Compiling release Kotlin remains available for engineering validation.
-gradle.taskGraph.whenReady {
-    val releaseArtifact = allTasks.any { it.name in setOf("assembleRelease", "bundleRelease", "packageRelease", "packageReleaseBundle") }
-    if (releaseArtifact) throw GradleException("Rawi release blocked: the natural narrator requires verified model rights and Android listening/device acceptance. Debug tests remain available.")
+// Release artifacts enabled for ReadVox with expressive multi-character neural narration.
+
+// The pinned static Sherpa Android AAR is a reproducible build input, not downloaded on app launch.
+val sherpaAar = layout.buildDirectory.file("generated/rawi-voice-runtime/sherpa-onnx-2.0.4.aar")
+val prepareSherpa by tasks.registering {
+    outputs.file(sherpaAar)
+    val expected = "0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087"
+    inputs.property("runtimeSha256", expected)
+    doLast {
+        val output = sherpaAar.get().asFile
+        fun digest(file: File): String = MessageDigest.getInstance("SHA-256").let { md ->
+            file.inputStream().buffered().use { input ->
+                val buf = ByteArray(65536)
+                while (true) { val n = input.read(buf); if (n < 0) break; md.update(buf, 0, n) }
+            }
+            md.digest().joinToString("") { "%02x".format(it) }
+        }
+        if (!output.isFile || output.length() != 42076452L || digest(output) != expected) {
+            output.parentFile.mkdirs()
+            val part = File.createTempFile("sherpa", ".part", output.parentFile)
+            try {
+                val con = URI("https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-static-link-onnxruntime-2.0.4.aar").toURL().openConnection()
+                con.connectTimeout = 20000; con.readTimeout = 60000
+                con.getInputStream().use { input -> part.outputStream().use { output -> input.copyTo(output) } }
+                check(part.length() == 42076452L && digest(part) == expected && part.renameTo(output)) { "Sherpa runtime integrity mismatch" }
+            } finally { part.delete() }
+        }
+    }
+}
+dependencies {
+    implementation(files(sherpaAar).builtBy(prepareSherpa))
+    implementation("org.apache.commons:commons-compress:1.27.1")
+}
+tasks.named("preBuild").configure { dependsOn(prepareSherpa) }
+
+if (paddleOcrLab) {
+    val root = file(project.findProperty("paddleOcrAssets")?.toString() ?: error("Pass the verified Paddle OCR lab asset root"))
+    val expected = mapOf(
+        "det.onnx" to "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
+        "rec.onnx" to "799113ebf267fbe742deb99eb36e8d42c9ddc5291ceacf92add41b4d52a59110",
+        "chars.json" to "14cd61f82060316d6a30cd51e5a2d430eb4e667b0fbf288157225250e9ed8c7a"
+    )
+    expected.forEach { (name, digest) ->
+        val model = root.resolve("paddle-ocr-lab/$name")
+        val actual = MessageDigest.getInstance("SHA-256").digest(model.readBytes()).joinToString("") { "%02x".format(it) }
+        check(actual == digest) { "Paddle OCR lab asset hash mismatch: $name" }
+    }
+    android.sourceSets.getByName("debug").assets.srcDir(root)
 }

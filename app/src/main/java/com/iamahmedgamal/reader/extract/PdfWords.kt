@@ -18,9 +18,12 @@ import com.tom_roush.pdfbox.text.TextPosition
 object PdfWords {
 
     private class Collector : PDFTextStripper() {
-        val glyphs = ArrayList<TextPosition>()
+        val segments = ArrayList<List<TextPosition>>()
         override fun writeString(text: String, textPositions: List<TextPosition>) {
-            glyphs.addAll(textPositions)
+            // PDFTextStripper's default writes the actual text. Overriding without
+            // calling it made getText() whitespace-only, discarding every collected box.
+            if (textPositions.isNotEmpty()) segments.add(textPositions.toList())
+            super.writeString(text, textPositions)
         }
     }
 
@@ -32,7 +35,7 @@ object PdfWords {
             endPage = page
         }
         val text = runCatching { c.getText(doc) }.getOrNull() ?: return emptyList()
-        if (text.isBlank()) return emptyList()
+        if (text.isBlank() || c.segments.isEmpty()) return emptyList()
         val out = ArrayList<PageAlign.Word>()
         val sb = StringBuilder()
         var left = 0f; var right = 0f; var top = 0f; var bottom = 0f
@@ -44,7 +47,8 @@ object PdfWords {
             }
             lastRight = Float.NaN
         }
-        for (g in c.glyphs) {
+        for (segment in c.segments) {
+        for (g in segment) {
             val u = g.unicode ?: ""
             if (u.isBlank()) { flush(); continue }
             val x = g.xDirAdj
@@ -60,7 +64,9 @@ object PdfWords {
             sb.append(u)
             lastRight = x + w
         }
+        // PDFBox emits word/line-separated runs. Never fuse across segments.
         flush()
+        }
         return out
     }
 }

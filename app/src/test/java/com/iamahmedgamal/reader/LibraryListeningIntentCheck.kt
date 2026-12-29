@@ -37,7 +37,7 @@ class LibraryListeningIntentCheck {
             MaterialTheme(colorScheme = Palette.light()) {
                 Surface {
                     LibraryScreen(rows, false, {}, {}, {}, { opened.add(it.id) }, {}, {}, { 0L },
-                        onListen = { listened.add(it.id) })
+                        onListen = { listened.add(it.id) }, canRequestAudio = true)
                 }
             }
         }
@@ -57,7 +57,7 @@ class LibraryListeningIntentCheck {
                 MaterialTheme(colorScheme = Palette.dark()) {
                     Surface {
                         LibraryScreen(listOf(row), false, {}, {}, {}, { opened.add(it.id) }, {}, {}, { 0L },
-                            onListen = { listened.add(it.id) })
+                            onListen = { listened.add(it.id) }, canRequestAudio = true)
                     }
                 }
             }
@@ -65,4 +65,41 @@ class LibraryListeningIntentCheck {
         compose.onNodeWithText("Open document").performScrollTo().assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(listOf("scan"), opened); assertEquals(emptyList<String>(), listened) }
     }
+
+    @Test fun missingNarratorHeroOpensTextAndHidesListeningEstimate() {
+        val opened = mutableListOf<String>()
+        val listened = mutableListOf<String>()
+        val row = row("one", "Harbour", LibraryView.Status.READING).copy(timeLeft = "About 12 minutes left")
+        compose.setContent {
+            MaterialTheme(colorScheme = Palette.light()) {
+                Surface {
+                    LibraryScreen(listOf(row), false, {}, {}, {}, { opened.add(it.id) }, {}, {}, { 0L },
+                        onListen = { listened.add(it.id) }, canRequestAudio = false)
+                }
+            }
+        }
+        compose.onNodeWithText("Narration is not ready. You can still open your documents without audio.").assertIsDisplayed()
+        compose.onNodeWithText("Resume listening").assertDoesNotExist()
+        compose.onNodeWithText("About 12 minutes left").assertDoesNotExist()
+        compose.onNodeWithText("Continue reading").performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(listOf("one"), opened); assertEquals(emptyList<String>(), listened) }
+    }
+
+    @Test fun finishedBookWithoutNarratorOpensDocumentInsteadOfResettingItForAudio() {
+        val opened = mutableListOf<String>()
+        val listened = mutableListOf<String>()
+        val row = row("finished", "A finished book", LibraryView.Status.READING).copy(finished = true)
+        compose.setContent {
+            MaterialTheme(colorScheme = Palette.light()) {
+                Surface {
+                    LibraryScreen(listOf(row), false, {}, {}, {}, { opened.add(it.id) }, {}, {}, { 0L },
+                        onListen = { listened.add(it.id) })
+                }
+            }
+        }
+        compose.onNodeWithText("Listen from the start").assertDoesNotExist()
+        compose.onNodeWithText("Open document").performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(listOf("finished"), opened); assertEquals(emptyList<String>(), listened) }
+    }
+
 }

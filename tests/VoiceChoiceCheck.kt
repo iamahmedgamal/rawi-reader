@@ -35,6 +35,14 @@ fun main() {
     check("the system voice stays the system voice when chosen",
         !VoiceChoice.useBundled(false, false, true))
 
+    // Missing/installed candidate, build flag and persisted explicit selection are independent.
+    for (installed in listOf(false, true)) for (enabled in listOf(false, true)) for (chosen in listOf(false, true)) {
+        check("request gate $installed/$enabled/$chosen",
+            VoiceChoice.canRequestListening(installed, enabled, chosen) == (installed || (enabled && chosen)))
+        check("device gate $enabled/$chosen",
+            VoiceChoice.phoneFallbackAllowed(enabled, chosen) == (enabled && chosen))
+    }
+
     println(if (fail == 0) "ALL PASS ($pass checks)" else "FAILED ($fail of ${pass + fail})")
     if (fail != 0) kotlin.system.exitProcess(1)
 }

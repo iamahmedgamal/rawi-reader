@@ -11,6 +11,24 @@ object PageText {
     fun looksScanned(extractedSample: String, pagesSampled: Int) =
         extractedSample.count { !it.isWhitespace() } < 40 * pagesSampled.coerceAtLeast(1)
 
+    /** A content-bearing weak layer may conceal scanned text; preserve it for per-page OCR. */
+    fun needsOcr(text: String, hasContents: Boolean): Boolean =
+        hasContents && (looksScanned(text, 1) || ArabicFix.looksUnreadable(text))
+
+    /**
+     * Never let OCR watermark/cover heuristics erase a trusted text layer or the
+     * experimental line detector's recovered text. Preserve each physical slot.
+     * If a legacy cleaning pass empties a nonempty page, keep the source text.
+     */
+    fun preparePhysicalPages(raw: List<String>, preserve: List<Boolean>, knownWords: Set<String> = emptySet()): List<String> {
+        require(raw.size == preserve.size)
+        val legacy = raw.mapIndexed { index, body -> if (preserve[index]) "" else body }
+        val cleaned = PageFlow.dropWatermarks(legacy, knownWords)
+        return raw.mapIndexed { index, body ->
+            if (preserve[index] || (cleaned[index].isBlank() && body.isNotBlank())) body else cleaned[index]
+        }
+    }
+
     /**
      * How much of a page is real Arabic: the share of its words that are three or more Arabic letters, no
      * digits, and present in the app's own word list.
@@ -98,6 +116,11 @@ object PageText {
         val trustedTextLayer: Boolean = false,
         /** Confidence band from the dedicated English OCR engine, not the Arabic dictionary. */
         val englishOcrQuality: Quality? = null,
+        val confirmedBlank: Boolean = false,
+        /** Arabic dictionary matches alone cannot certify OCR with low word evidence. */
+        val arabicOcrQuality: Quality? = null,
+        /** Separate uncalibrated experimental OCR engine; never imply normal reading quality. */
+        val externalOcrQuality: Quality? = null,
     )
 
     private fun quality(page: Page, dict: Set<String>): Quality {
@@ -105,13 +128,18 @@ object PageText {
         // A text-layer PDF containing English or Latin-heavy bilingual prose is not an Arabic OCR
         // sample. The Arabic dictionary would give every such page a zero and delete its words.
         // Only bypass the Arabic score for an actual text layer, never for raw OCR guesses.
+        if (page.externalOcrQuality != null) return page.externalOcrQuality
         if (page.englishOcrQuality != null) return page.englishOcrQuality
         if (page.trustedTextLayer) {
             val latin = page.text.count { it.isLetter() && Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN }
             val letters = page.text.count { it.isLetter() }
             if (latin * 2 >= letters) return Quality.NORMAL
         }
-        return quality(readableScore(page.text, dict))
+        val lexical = quality(readableScore(page.text, dict))
+        // A legible trusted text layer is not a dictionary OCR sample; preserve even
+        // uncommon dialect or names as approximate rather than discarding its prose.
+        if (page.trustedTextLayer && lexical == Quality.NOT_TEXT) return Quality.APPROXIMATE
+        return page.arabicOcrQuality?.let { minOf(lexical, it) } ?: lexical
     }
 
     /**
@@ -130,6 +158,7 @@ object PageText {
         var unreadable = 0
         var approximate = 0
         val out = pages.mapIndexed { i, p ->
+            if (p.confirmedBlank && p.text.isBlank()) return@mapIndexed ""
             val n = firstPage + i
             when (val q = quality(p, dict)) {
                 Quality.NORMAL -> p.text

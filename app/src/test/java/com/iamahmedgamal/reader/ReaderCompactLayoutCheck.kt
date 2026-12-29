@@ -53,12 +53,17 @@ class ReaderCompactLayoutCheck {
             }
             compose.waitForIdle()
             val a = compose.activity
-            for (res in listOf(R.string.play, R.string.previous, R.string.next,
-                R.string.before_sleep, R.string.reader_display, R.string.reader_details,
-                R.string.back, R.string.chapters, R.string.search_book, R.string.voice_title)) {
+            for (res in listOf(R.string.previous, R.string.next,
+                R.string.reader_display, R.string.reader_details,
+                R.string.back, R.string.chapters, R.string.search_book)) {
                 compose.onNodeWithContentDescription(a.getString(res))
                     .assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             }
+            compose.onNodeWithContentDescription(a.getString(R.string.play)).assertDoesNotExist()
+            compose.onNodeWithContentDescription(a.getString(R.string.before_sleep)).assertDoesNotExist()
+            compose.onNodeWithContentDescription(a.getString(R.string.voice_title)).assertDoesNotExist()
+            compose.onNodeWithText(a.getString(R.string.reader_setup_audio))
+                .assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             if (System.getProperty("screens") == "true")
                 compose.onRoot().captureRoboImage("build/screenshots/reader-320-rtl-200-errors.png")
             // Titles.show intentionally wraps the file name in FSI/PDI. The exact user-facing
@@ -67,12 +72,14 @@ class ReaderCompactLayoutCheck {
             println("Adaptive title bounds: " + compose.onNodeWithText(displayedTitle).getUnclippedBoundsInRoot())
             compose.onNodeWithText(displayedTitle).assertIsDisplayed()
             val location = java.lang.String.format(java.util.Locale.US, a.getString(R.string.chapter_of), 1, 1) +
-                " · " + java.lang.String.format(java.util.Locale.US, a.getString(R.string.pct), 33)
+                " · " + java.lang.String.format(java.util.Locale.US, a.getString(R.string.reader_chapter_position), 0)
             compose.onNodeWithText(location).assertIsDisplayed()
             compose.onNodeWithText(sentence).assertIsDisplayed()
             compose.onNodeWithText(a.getString(R.string.no_voice)).assertDoesNotExist()
             compose.onNodeWithContentDescription(a.getString(R.string.reader_details)).performClick()
-            compose.onNodeWithText(a.getString(R.string.no_voice)).performScrollTo().assertIsDisplayed()
+            // A disabled device fallback must not suggest Android TTS settings, even under stale error state.
+            compose.onNodeWithText(a.getString(R.string.no_voice)).assertDoesNotExist()
+            compose.onNodeWithText(a.getString(R.string.voice_local_unavailable_body)).performScrollTo().assertIsDisplayed()
         } finally {
             compose.runOnIdle { Reader.state.value = original }
         }

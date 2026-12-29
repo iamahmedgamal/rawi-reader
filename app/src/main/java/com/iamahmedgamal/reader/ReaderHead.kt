@@ -34,7 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 // The reader's bar, from the approved concept: the book's name with the chapter he is in under it, and
-// how far through the book he is at the far end. Chapters and voice stay in the bar - they are features
+// the cursor position within that chapter. Chapters and voice stay in the bar - they are features
 // with no other home, and the concept is a picture, and pictures drop things. The timer left the bar for
 // the ghost chip in the chip row, which is where the concept puts it. Extracted from
 // MainActivity.ReaderScreen so a frame can render it without a running service.
@@ -44,7 +44,7 @@ internal fun ReaderBar(
     bookTitle: String,
     chapterIdx: Int,
     chapterCount: Int,
-    /** 0..100, or -1 while the book has no sentences and a number would be a guess. */
+    /** Cursor position within this chapter, not time listened; -1 while no sentence exists. */
     pct: Int,
     onBack: () -> Unit,
     onChapters: () -> Unit,
@@ -59,7 +59,7 @@ internal fun ReaderBar(
     val sub = listOfNotNull(
         if (chapterCount > 0) java.lang.String.format(java.util.Locale.US,
             stringResource(R.string.chapter_of), chapterIdx + 1, chapterCount) else null,
-        if (pct >= 0) java.lang.String.format(java.util.Locale.US, stringResource(R.string.pct), pct) else null,
+        if (pct >= 0) java.lang.String.format(java.util.Locale.US, stringResource(R.string.reader_chapter_position), pct) else null,
     ).joinToString(" · ")
     if (LocalDensity.current.fontScale >= 1.5f) {
         // The fixed 64dp TopAppBar cannot fit a 200%-scaled title AND metadata. Give actions their

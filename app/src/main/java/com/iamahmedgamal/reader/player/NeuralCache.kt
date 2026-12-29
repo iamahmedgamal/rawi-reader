@@ -4,7 +4,10 @@ import java.io.File
 
 /** What a neural render produced, in the only shape the cache cares about. */
 sealed class NeuralSynth {
-    class Ok(val mp3: ByteArray) : NeuralSynth()
+    class Ok(
+        val mp3: ByteArray,
+        val timings: List<WordTimings.Word> = emptyList(),
+    ) : NeuralSynth()
 
     /**
      * [blocked] means stop asking for now. [kind] says what to do about it: "rate" backs off and tries
@@ -26,7 +29,8 @@ sealed class NeuralSynth {
  * sequence is exercised by a JVM test with no phone and no network.
  *
  * A render is written under ".part" and renamed only when it is complete, so a killed render can never
- * leave a half file that playback would treat as audio.
+ * leave a half file that playback would treat as audio. When word timings are returned by the neural
+ * engine, they are stored beside the mp3 for live word-by-word highlighting.
  */
 class NeuralCache(
     private val root: File,
@@ -73,6 +77,13 @@ class NeuralCache(
                     partial.parentFile?.mkdirs()
                     partial.writeBytes(r.mp3)
                     val renamed = partial.renameTo(target)
+                    if (renamed && r.timings.isNotEmpty()) {
+                        runCatching {
+                            val tf = File(root, AudioFiles.timingsPath(key))
+                            tf.parentFile?.mkdirs()
+                            tf.writeText(WordTimings.toJson(r.timings))
+                        }
+                    }
                     items.add(
                         if (renamed) Item(id, key, true, "generated")
                         else Item(id, key, false, "could not store")

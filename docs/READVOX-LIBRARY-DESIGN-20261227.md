@@ -1,0 +1,10 @@
+# Library visual polish (review-only)
+Base: 4d593231cfb5757e36d6d153c3083566f8c117b4. This patch only changes the library, English/Arabic clear-search label, vector asset and authored screenshot cases. Current approved warm palette, actual imported cover images, app identity, OCR, playback and storage remain unchanged.
+
+- First import: original open-paper line art (theme tint, no stock/raster imagery), 116dp at normal font and 72dp at 130%+. Header owns the existing logo, so no duplicate name in the first-run body. Existing document import sheet and honest narration-unavailable message unchanged.
+- Library header: stack the add action below heading for width under 330dp or font scale 1.3+; full wrapping instead of a fixed single line; 48dp minimum. Clear search has its own accessible localized 48dp Material icon button.
+- Import sheet detail: 15sp rather than 12.5sp.
+- Scan progress: only real recorded progress interpolates for 180ms; no pulse, loop, idle animation or altered OCR counter. Compose uses the platform animator duration scale.
+- Previous actual Android runtime proof inspected: Arabic 320dp/200% AMOLED reader screenshot from earlier 0b90ba33 build shows readable reader and audio-unavailable controls; it is NOT a screenshot of this library change. Current typography branch records actual 12/12 runtime pass at 405629b. This patch has no new Android runtime proof yet.
+
+Actual verification this session: source/XML gates verified exact previous translations preserved, EN/AR new-key parity, valid vector XML, bounded progress and no repeating animation, responsive stack, clear button action, 48dp add action, unchanged explicit narration branch. git diff --check passed. Added two opt-in Robolectric screenshot/interaction cases (clear search EN 320dp; first import AR 320dp AMOLED). Current cloud has Java but no Gradle/SDK/ADB cache, so these new cases and APK are NOT executed; rerun on a provisioned Android environment before claiming render quality. No release, account, package/signing, dependencies, or main changes.

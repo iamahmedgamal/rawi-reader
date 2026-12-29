@@ -111,7 +111,10 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         store.phoneVoiceChosen = false
         onDeviceSkip = -1
         Reader.state.value = Reader.state.value.copy(voiceNeedsNetwork = false, voiceNeedsNetworkReason = "")
-        if (playing) speakCurrent() else playNow()
+        if (speechEngine == null && engineInitDone && !playing) {
+            pendingPlay = true
+            loadLocalEngine()
+        } else if (playing) speakCurrent() else playNow()
     }
 
     /** One place that puts the "needs a connection" state on screen, with the reason that caused it. */
@@ -165,11 +168,15 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     /** The bundled voice, when one is installed. Null means it falls through to whatever else may speak. */
     private var speechEngine: LocalRenderEngine? = null
     private var engineInitDone = false
-    private var destroyed = false
+    private var engineGeneration = 0
+    private val localLoadWatch = LocalNarrationWatch()
+    private val localRenderWatch = LocalNarrationWatch()
+    @Volatile private var destroyed = false
     /** Renders run here: a sentence takes a second or two, and the reading path must not wait for it. */
     private val renderThread = java.util.concurrent.Executors.newSingleThreadExecutor()
     /** A sentence the bundled voice could not say, so the next attempt falls back instead of looping. */
     private var onDeviceSkip = -1
+    private var lastGeneratedPrune = 0L
     private val clientId: String by lazy {
         val p = getSharedPreferences("voice", MODE_PRIVATE)
         p.getString("cid", null) ?: java.util.UUID.randomUUID().toString().replace("-", "").also { p.edit().putString("cid", it).apply() }
@@ -224,18 +231,45 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "reader:tts").apply { setReferenceCounted(false) }
         channel()
         startFg()
-        // The phone's own voice is never the default and is never offered as a choice: it speaks only when
-        // the bundled voice cannot (VoiceFallback), and the screen says so in one sentence when it does.
-        // It is built in every variant anyway, because a phone whose TTS never initialises must not stop
-        // the bundled voice from playing at all.
-        // read with Google's engine when the phone has it: its Arabic voice is the one worth having, and
-        // the system default on One UI is Samsung's
-        tts = TextToSpeech(this, this, if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else null)
-        // Loading the ONNX session and copying a model cannot delay the first reader frame.
+        // The build rejects the phone voice. Do not even bind a system TTS engine unless that
+        // option is explicitly enabled, and do not leave its initialization gate waiting forever.
+        if (com.iamahmedgamal.reader.BuildConfig.DEVICE_TTS) {
+            tts = TextToSpeech(this, this, if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else null)
+        } else ttsInitDone = true
+        loadLocalEngine()
+    }
+
+    private fun loadLocalEngine() {
+        // A native session that never returns must not hold the reader in "loading" forever, nor
+        // allow repeated presses to pile up copies of a potentially hung loader.
+        val ticket = localLoadWatch.begin() ?: run {
+            engineInitDone = true
+            if (pendingPlay) markNeedsNetwork("local-timeout") else publish()
+            return
+        }
+        val version = ++engineGeneration
+        engineInitDone = false
+        val old = speechEngine
+        speechEngine = null
+        val deadline = Runnable {
+            if (!destroyed && version == engineGeneration && localLoadWatch.timeout(ticket)) {
+                engineInitDone = true
+                if (pendingPlay) markNeedsNetwork("local-timeout") else publish()
+            }
+        }
+        main.postDelayed(deadline, LocalNarrationWatch.LOAD_TIMEOUT_MS)
         renderThread.execute {
-            val loaded = runCatching { VoiceCatalog.engine(applicationContext) }.getOrNull()
+            runCatching { old?.close() }
+            val loaded = if (!localLoadWatch.shouldStart(ticket) || store.phoneVoiceChosen) null
+                else runCatching { VoiceCatalog.engine(applicationContext) }.getOrNull()
+            if (destroyed) { runCatching { loaded?.close() }; return@execute }
             main.post {
-                if (destroyed) return@post
+                main.removeCallbacks(deadline)
+                val accepted = localLoadWatch.finish(ticket)
+                if (destroyed || version != engineGeneration || !accepted) {
+                    runCatching { renderThread.execute { loaded?.close() } }.onFailure { loaded?.close() }
+                    return@post
+                }
                 speechEngine = loaded
                 engineInitDone = true
                 if (pendingPlay) { pendingPlay = false; playNow() } else publish()
@@ -396,7 +430,21 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             Reader.ACTION_RATE -> setRate(intent.getFloatExtra("rate", 1f))
             Reader.ACTION_TIMER -> setTimer(intent.getIntExtra("min", 0))
             Reader.ACTION_RETRY_VOICE -> retryNeural()
+            Reader.ACTION_MODEL_REFRESH -> {
+                pauseNow()
+                onDeviceSkip = -1
+                store.phoneVoiceChosen = false
+                Reader.state.value = Reader.state.value.copy(voiceMissing = false, voiceWrongLocale = false, voiceFallback = false,
+                    voiceNeedsNetwork = false, voiceNeedsNetworkReason = "")
+                loadLocalEngine()
+                publish()
+            }
             Reader.ACTION_VOICE -> {
+                if (store.phoneVoiceChosen) {
+                    val old = speechEngine
+                    speechEngine = null; engineGeneration++; engineInitDone = true
+                    runCatching { renderThread.execute { old?.close() } }
+                }
                 val resume = doc != null && (playing || Reader.state.value.voiceNeedsNetwork)
                 applyVoice()
                 Reader.state.value = Reader.state.value.copy(voiceMissing = false, voiceWrongLocale = false, voiceFallback = false,
@@ -422,17 +470,23 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             d = store.load(id) ?: d
         }
         doc = d
+        Reader.state.value = Reader.state.value.copy(voiceNeedsNetwork = false, voiceNeedsNetworkReason = "")
         store.lastDocId = id
         // a book still being read from a scan can hold a saved position that points into the placeholder
         // blocks the OCR has since replaced. The blocks are 8 pages each, so the page he was on is known,
         // and the position is mapped to the part that really exists now instead of being clamped to
         // whatever happens to be last and resuming him in a paragraph he never reached
         val raw = store.progress(id)
+        val priorChapterPage = d.chapters.getOrNull(raw.chapter)?.pageStart ?: 0
         // loadChapter writes its new position. Read the previous offset before that write, not after.
         val savedChar = store.savedChar(id)
         val saved = if (store.ocrNext(id) != null && raw.chapter > d.chapters.lastIndex && d.chapters.isNotEmpty())
             com.iamahmedgamal.reader.data.Progress(
-                Reload.chapterAfterOcr(raw.chapter, List(raw.chapter + 1) { it * com.iamahmedgamal.reader.extract.Ocr.PAGES_PER_CHAPTER }, d.chapters.map { it.pageStart }),
+                Reload.chapterAtPage(
+                    store.savedPage(id).takeIf { it > 0 }?.toLong()
+                        ?: Reload.placeholderPage(raw.chapter, com.iamahmedgamal.reader.extract.Ocr.PAGES_PER_CHAPTER),
+                    d.chapters.map { it.pageStart }
+                ),
                 0
             )
         else raw
@@ -440,21 +494,26 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             Text.sentences(d.chapters[c].text).size
         }
         val p = clamped.progress
-        // the move is said once, in the library row, instead of happening silently: a person whose place
-        // changed should be able to see why without being told every time they open the app
-        store.setClampNote(id, when (clamped.moved) {
+        chIdx = p.chapter
+        loadChapter(chIdx, p.sentence)
+        // Compare with the original cursor, not the already remapped one; loadChapter can also
+        // remap against OCR that commits between the initial load and the second read.
+        val moved = com.iamahmedgamal.reader.data.Library.movement(
+            raw, com.iamahmedgamal.reader.data.Progress(chIdx, sIdx),
+            priorChapterPage, doc?.chapters?.getOrNull(chIdx)?.pageStart ?: 0
+        )
+        // the move is said once, in the library row, instead of happening silently
+        store.setClampNote(id, when (moved) {
             com.iamahmedgamal.reader.data.Library.Moved.CHAPTER -> getString(R.string.clamp_moved_chapter)
             com.iamahmedgamal.reader.data.Library.Moved.SENTENCE -> getString(R.string.clamp_moved_sentence)
             com.iamahmedgamal.reader.data.Library.Moved.NO -> null
         })
-        chIdx = p.chapter
-        loadChapter(chIdx, p.sentence)
         // the offset is only meaningful for the sentence it was saved in, so it is restored together with
         // the sentence index and nothing else: a resume after a kill continues from the word he heard, not
         // from the first word of the sentence
         // only when the place did not move: an offset into a sentence that is no longer the same sentence
         // would skip words he has never heard
-        lastChar = com.iamahmedgamal.reader.data.Library.resumeChar(savedChar, clamped.moved)
+        lastChar = com.iamahmedgamal.reader.data.Library.resumeChar(savedChar, moved)
         curSentence = sIdx
         save()
         if (play) playNow()
@@ -463,6 +522,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun loadChapter(idx: Int, sentence: Int) {
         var d = doc ?: return
         var i = if (d.chapters.isEmpty()) 0 else idx.coerceIn(0, d.chapters.lastIndex)
+        var wantedSentence = sentence
         var text = d.chapters.getOrNull(i)?.text.orEmpty()
         if (text.isBlank()) { // scanned book: this part may have been OCR'd since we loaded the document
             store.load(d.id)?.let { fresh ->
@@ -470,7 +530,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                     // the real chapters replace the import's placeholder blocks as the OCR lands, so the
                     // list can get shorter under a chapter he picked ahead: follow the page, never the
                     // raw index, or the next reload indexes past the end of the list
-                    i = Reload.chapterAfterOcr(i, d.chapters.map { it.pageStart }, fresh.chapters.map { it.pageStart })
+                    val mapped = Reload.chapterAfterOcr(i, d.chapters.map { it.pageStart }, fresh.chapters.map { it.pageStart })
+                    val beforePage = d.chapters.getOrNull(i)?.pageStart ?: 0
+                    val afterPage = fresh.chapters.getOrNull(mapped)?.pageStart ?: 0
+                    if (mapped != i || (beforePage > 0 && afterPage > 0 && beforePage != afterPage)) wantedSentence = 0
+                    i = mapped
                     d = fresh
                     doc = fresh
                     text = fresh.chapters.getOrNull(i)?.text.orEmpty()
@@ -482,7 +546,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         awaitingNextChapter = false
         sentences = Text.sentences(text)
         paras = Paragraphs.split(i, text)
-        sIdx = Reload.sentenceAfterOcr(sentence, sentences.size)
+        sIdx = Reload.sentenceAfterOcr(wantedSentence, sentences.size)
         curSentence = sIdx
         lastChar = 0; spokenAt = 0L; spokenMs = 0L; spokenFrom = 0; wordIdx = -1
         onDeviceSkip = -1; clipFailedFor = -1
@@ -504,15 +568,21 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     // ---- playback ------------------------------------------------------------
 
+    private fun canPlayAudioNow(): Boolean = speechEngine != null || (store.phoneVoiceChosen && ttsReady)
+
     private fun playNow() {
         val opened = doc ?: run { openLast(); return }
+        if (!engineInitDone || (speechEngine == null && store.phoneVoiceChosen && !ttsInitDone)) { pendingPlay = true; publish(); return }
+        // A stale media-session Play action must not reset a completed book, request audio focus,
+        // or start a rejected engine merely because the user opened the text reader.
+        if (!canPlayAudioNow()) { markNeedsNetwork("local-unavailable"); return }
         if (store.finished(opened.id)) {
             store.setFinished(opened.id, false)
             loadChapter(0, 0) // explicit play on a completed book means read it again
         }
-        if (!engineInitDone || (speechEngine == null && !ttsInitDone)) { pendingPlay = true; publish(); return }
         pendingPlay = false
         if (!requestFocus()) return
+        Reader.state.value = Reader.state.value.copy(voiceNeedsNetwork = false, voiceNeedsNetworkReason = "")
         playing = true
         store.wasPlaying = true
         holdAwake()
@@ -1011,6 +1081,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             voiceMissing = Reader.state.value.voiceMissing,
             voiceWrongLocale = Reader.state.value.voiceWrongLocale,
             voiceFallback = Reader.state.value.voiceFallback,
+            // markNeedsNetwork pauses and publishes; do not discard that error in the new snapshot.
+            voiceNeedsNetwork = Reader.state.value.voiceNeedsNetwork,
+            voiceNeedsNetworkReason = Reader.state.value.voiceNeedsNetworkReason,
             machineRead = d != null && store.machineRead(d.id),
             voiceName = readableVoiceName(),
             // a chapter that is still being read from the scan has nothing to speak yet: say so instead of
@@ -1036,11 +1109,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, d?.chapters?.getOrNull(chIdx)?.title.orEmpty())
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, d?.title.orEmpty()).build()
         )
+        val audioActions = if (playing || canPlayAudioNow()) PlaybackStateCompat.ACTION_PLAY or
+            PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_PLAY_PAUSE else 0L
         session.setPlaybackState(
             PlaybackStateCompat.Builder()
                 .setActions(
-                    PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_PLAY_PAUSE or
-                        PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or PlaybackStateCompat.ACTION_STOP
+                    audioActions or PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or PlaybackStateCompat.ACTION_STOP
                 )
                 .setState(
                     if (playing) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
@@ -1060,10 +1134,42 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
      * key, or a paragraph rendered by one would be replayed as the other.
      */
     private val model: String
-        get() = if (neuralReady()) "edge-" + store.neuralVoice else "inworld-tts-2"
+        get() = if (neuralReady()) {
+            "edge-${store.neuralVoice}-c${if (store.multiCharacterCast) 1 else 0}-e${if (store.expressiveMode) 1 else 0}"
+        } else "inworld-tts-2"
 
     /** Reads a paragraph through the Edge endpoint, on the device, with no server in between. */
     private val neural: EdgeTts by lazy { EdgeTts() }
+
+    private var bookCast: CharacterCast.BookCast? = null
+    private var bookCastKey: String = ""
+
+    /** Stable book-wide character voice registry, refreshed only when book or casting settings change. */
+    private fun activeBookCast(): CharacterCast.BookCast {
+        val d = doc
+        val key = "${d?.id.orEmpty()}|${store.neuralVoice}|${store.multiCharacterCast}|${store.expressiveMode}"
+        val existing = bookCast
+        if (existing != null && bookCastKey == key) return existing
+        val cast = CharacterCast.BookCast(
+            narratorVoice = store.neuralVoice,
+            multiCharacter = store.multiCharacterCast,
+            expressive = store.expressiveMode,
+        )
+        if (d != null && store.multiCharacterCast) {
+            val sample = ArrayList<String>(512)
+            for (ch in d.chapters) {
+                for (s in Text.sentences(ch.text)) {
+                    sample.add(s)
+                    if (sample.size >= 2000) break
+                }
+                if (sample.size >= 2000) break
+            }
+            cast.scan(sample)
+        }
+        bookCast = cast
+        bookCastKey = key
+        return cast
+    }
 
     private fun neuralReady(): Boolean = VoicePrivacy.ONLINE_BOOK_SPEECH && store.neuralOn && store.neuralVoice.isNotBlank()
 
@@ -1131,9 +1237,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     /**
-     * Renders the current paragraph and the next two with the neural voice and stores each one before it
-     * is ever needed. One request at a time with a short gap, and the run stops at the first refusal, so a
-     * rate limit or a rejected token costs one request instead of one per paragraph.
+     * Renders the current paragraph and the next two with ReadVox's expressive multi-character neural
+     * narrator and caches both MP3 audio and word-by-word timings locally.
      */
     private fun prefetchNeural(sentence: Int) {
         if (!VoicePrivacy.ONLINE_BOOK_SPEECH) return
@@ -1144,6 +1249,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (batch.isEmpty()) return
         val settings = settingsFor(sentence)
         val voice = store.neuralVoice
+        val cast = activeBookCast()
         val root = cacheRoot()
         fetching = true
         Thread {
@@ -1156,7 +1262,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                         NeuralSynth.Failed("gave up after two tries", false, "given-up")
                     } else {
                         paraAttempts[key] = tries + 1
-                        neural.synthesize(text, voice)
+                        val segments = cast.plan(text)
+                        if (segments.isEmpty()) neural.synthesize(text, EdgeTts.VOICE_SHAKIR)
+                        else neural.synthesizeCast(segments)
                     }
                 }).fill(batch.map { it.id to it.text }, voice, settings)
             }.getOrNull()
@@ -1255,6 +1363,14 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             val at = runCatching { mp.currentPosition }.getOrDefault(0)
             val w = WordHighlight.indexAtMs(clipTimings, at)
             if (w != clipWord) { clipWord = w; wordIdx = w; publishState() }
+            if (playing && curSentence == sIdx) {
+                val offset = ClipResume.charAt(sentences.getOrNull(sIdx).orEmpty(), clipTimings, at)
+                if (offset != null) {
+                    lastChar = offset
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - lastProgressWrite >= 1500L) { lastProgressWrite = now; save() }
+                }
+            }
             main.postDelayed(this, 150)
         }
     }
@@ -1275,7 +1391,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         stopClip()
         if (!playing) return
         sIdx++
-        if (sIdx >= sentences.size) advanceChapter() else speakCurrent()
+        lastChar = 0; curSentence = -1
+        if (sIdx >= sentences.size) advanceChapter() else { save(); speakCurrent() }
     }
 
     /** The player failed mid-clip: fall back to the system voice for this sentence, once. */
@@ -1295,28 +1412,60 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (eng == null) { onDeviceSkip = sentence; speakCurrent(); return }
         val text = spokenFor(s)
         val generation = gen
-        val docId = doc?.id
+        val docId = doc?.id ?: run { pauseNow(); return }
         val chapter = chIdx
-        val out = File(File(cacheRoot(), "ondevice/" + eng.id),
+        val ticket = localRenderWatch.begin() ?: run {
+            // The previous native operation is still returning. Do not enqueue another one behind it.
+            markNeedsNetwork("local-timeout")
+            return
+        }
+        fun isCurrent() = !destroyed && SpeakRules.acceptsClip(generation, gen, sentence, sIdx, playing) &&
+            doc?.id == docId && chIdx == chapter
+        val deadline = Runnable {
+            if (isCurrent() && localRenderWatch.timeout(ticket)) {
+                // Preserve the sentence and pause instead of skipping unheard text or changing voice.
+                markNeedsNetwork("local-timeout")
+            }
+        }
+        main.postDelayed(deadline, LocalNarrationWatch.RENDER_TIMEOUT_MS)
+        val out = File(File(GeneratedAudioFiles.book(cacheDir, docId), eng.id),
             AudioCache.key(eng.id, settingsFor(sentence), text) + ".wav")
         val timingsFile = File(out.parentFile, out.name + ".timings.json")
         renderThread.execute {
-            // One render, two artefacts: the wav to play, and the word timings that move the mark. The model
-            // hands over no alignments (its ONNX graph has a single audio output), so the timings are
-            // estimated from the waveform: each word takes a share of the duration in proportion to its
-            // phoneme count, then each boundary snaps to the nearest real silence. A mark a little early or
-            // late is invisible; a whole sentence lighting up at once is not.
-            val cached = out.isFile && AudioFiles.usable(out.length()) && timingsFile.isFile
-            val ok = cached || runCatching {
-                val pcm = eng.render(text)
-                if (pcm.isEmpty()) false
-                else eng.wavOf(pcm, out).also { wrote ->
-                    if (wrote) writeTimings(timingsFile, WordTimings.estimate(text, pcm, eng.sampleRate))
+            val ok = runCatching {
+                // Superseded queued work has no reason to render at all.
+                if (!localRenderWatch.shouldStart(ticket) || !store.exists(docId)) false
+                else {
+                    // The model provides no alignments. Estimate timings from PCM and save them only
+                    // with usable output, so the word mark can follow playback.
+                    val cached = out.isFile && AudioFiles.usable(out.length()) && timingsFile.isFile
+                    val rendered = cached || runCatching {
+                        val pcm = eng.render(text)
+                        if (pcm.isEmpty() || !store.exists(docId)) false
+                        else eng.wavOf(pcm, out).also { wrote ->
+                            if (wrote) writeTimings(timingsFile, WordTimings.estimate(text, pcm, eng.sampleRate))
+                        }
+                    }.getOrDefault(false)
+                    // A delete while rendering must not recreate the deleted book's derived audio.
+                    if (!store.exists(docId)) { store.deleteGeneratedAudio(docId); false }
+                    else {
+                        if (rendered) {
+                            out.setLastModified(System.currentTimeMillis())
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            if (lastGeneratedPrune == 0L || now - lastGeneratedPrune >= 60000L) {
+                                lastGeneratedPrune = now
+                                runCatching { GeneratedAudioFiles.prune(cacheDir, out) }
+                            }
+                        }
+                        rendered
+                    }
                 }
             }.getOrDefault(false)
             main.post {
-                if (!SpeakRules.acceptsClip(generation, gen, sentence, sIdx, playing) || doc?.id != docId || chIdx != chapter) return@post
-                if (ok && playLocalWav(out, sentence)) return@post
+                main.removeCallbacks(deadline)
+                val accepted = localRenderWatch.finish(ticket)
+                if (!accepted || !isCurrent()) return@post
+                if (ok && playLocalWav(out, sentence, text)) return@post
                 onDeviceSkip = sentence
                 if (playing) speakCurrent() else publish()
             }
@@ -1330,7 +1479,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     /** The cached-clip player, with the word marks the render produced. */
-    private fun playLocalWav(file: File, sentence: Int): Boolean {
+    private fun playLocalWav(file: File, sentence: Int, renderedText: String): Boolean {
         val mp = MediaPlayer()
         val generation = gen
         val playingSentence = sIdx
@@ -1341,7 +1490,6 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             )
             mp.setDataSource(file.absolutePath)
             mp.prepare()
-            runCatching { mp.playbackParams = mp.playbackParams.setSpeed(rate) }
             mp.setOnCompletionListener { main.post {
                 if (clipPlayer === mp && SpeakRules.acceptsClip(generation, gen, playingSentence, sIdx, playing)) onClipDone()
             } }
@@ -1350,19 +1498,45 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                     onDeviceSkip = sentence; onClipFailed(sentence)
                 }
             }; true }
-            mp.start()
             clipPlayer = mp
             clipTimings = runCatching {
                 val tf = File(file.parentFile, file.name + ".timings.json")
                 if (tf.isFile) WordTimings.parse(tf.readText()) else null
             }.getOrNull()
             clipWord = -1
-            spokenText = sentences.getOrNull(sentence).orEmpty()
+            val original = sentences.getOrNull(sentence).orEmpty()
+            // The timings refer to exactly the text synthesized (including spoken numbers/replacements),
+            // while persisted word offsets belong to the original book text.
+            spokenText = renderedText
             spokenFrom = 0
-            lastChar = 0
+            val seek = if (curSentence == sentence) ClipResume.seekMs(original, clipTimings, lastChar) else 0
+            if (seek <= 0) lastChar = 0
             curSentence = sentence
-            startClipTicker()
-            publish()
+            fun begin() {
+                runCatching { mp.playbackParams = mp.playbackParams.setSpeed(rate) }
+                mp.start()
+                startClipTicker()
+                publish()
+            }
+            if (seek > 0) {
+                // Wait for the actual seek completion rather than risk briefly playing the first word.
+                var seekPending = true
+                fun failSeek() { onDeviceSkip = sentence; onClipFailed(sentence) }
+                mp.setOnSeekCompleteListener { player -> main.post {
+                    if (seekPending && clipPlayer === player && SpeakRules.acceptsClip(generation, gen, playingSentence, sIdx, playing)) {
+                        seekPending = false
+                        player.setOnSeekCompleteListener(null)
+                        runCatching { begin() }.onFailure { failSeek() }
+                    }
+                } }
+                mp.seekTo(seek.coerceAtMost((mp.duration - 1).coerceAtLeast(0)))
+                main.postDelayed({
+                    if (seekPending && clipPlayer === mp && SpeakRules.acceptsClip(generation, gen, playingSentence, sIdx, playing)) {
+                        seekPending = false
+                        failSeek()
+                    }
+                }, 3000)
+            } else begin()
             true
         } catch (e: Throwable) {
             runCatching { mp.release() }
@@ -1399,10 +1573,12 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun notification(): Notification {
         val d = doc
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        return NotificationCompat.Builder(this, CHANNEL)
+        val audioAvailable = playing || canPlayAudioNow()
+        val builder = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_readvoxa_notification)
-            .setContentTitle(d?.chapters?.getOrNull(chIdx)?.title ?: getString(R.string.app_name))
-            .setContentText(d?.title.orEmpty())
+            .setContentTitle(d?.chapters?.getOrNull(chIdx)?.title ?: getString(com.iamahmedgamal.reader.AppIdentity.labelResource))
+            .setContentText(if (audioAvailable) d?.title.orEmpty() else
+                listOfNotNull(d?.title, getString(if (engineInitDone) R.string.reader_narrator_setup else R.string.voice_loading)).joinToString(" · "))
             // where he is, readable from the shade: chapter 3 of 12, sentence 45 of 120
             // in words, not "3/12": two slashed fractions in a right-to-left shade can be drawn backwards
             .setSubText(if (d == null) null else com.iamahmedgamal.reader.player.NotificationText.where(
@@ -1413,11 +1589,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .addAction(act(Reader.ACTION_PREV, android.R.drawable.ic_media_previous, getString(R.string.previous)))
-            .addAction(
-                if (playing) act(Reader.ACTION_PAUSE, android.R.drawable.ic_media_pause, getString(R.string.pause))
-                else act(Reader.ACTION_PLAY, android.R.drawable.ic_media_play, getString(R.string.play))
-            )
-            .addAction(act(Reader.ACTION_NEXT, android.R.drawable.ic_media_next, getString(R.string.next)))
+        if (audioAvailable) builder.addAction(
+            if (playing) act(Reader.ACTION_PAUSE, android.R.drawable.ic_media_pause, getString(R.string.pause))
+            else act(Reader.ACTION_PLAY, android.R.drawable.ic_media_play, getString(R.string.play))
+        )
+        return builder.addAction(act(Reader.ACTION_NEXT, android.R.drawable.ic_media_next, getString(R.string.next)))
             .addAction(act(Reader.ACTION_STOP, android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.stop)))
             .setStyle(MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2))
             .build()
@@ -1426,7 +1602,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     private fun channel() {
         if (android.os.Build.VERSION.SDK_INT < 26) return
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(com.iamahmedgamal.reader.AppIdentity.labelResource), NotificationManager.IMPORTANCE_LOW))
     }
 
     private fun startFg() {
@@ -1442,7 +1618,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         try { unregisterReceiver(noisy) } catch (ignored: IllegalArgumentException) { }
         playing = false; gen++; destroyed = true
         main.removeCallbacksAndMessages(null)
-        stopClip(); abandonFocus(); renderThread.shutdownNow()
+        stopClip(); abandonFocus()
+        val closing = speechEngine
+        speechEngine = null
+        runCatching { renderThread.execute { closing?.close() } }
+        renderThread.shutdown()
         tts?.shutdown(); session.release()
         if (wake?.isHeld == true) wake?.release()
         super.onDestroy()

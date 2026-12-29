@@ -1,6 +1,10 @@
 package com.iamahmedgamal.reader
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -9,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileOpen
@@ -40,10 +45,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
 import com.iamahmedgamal.reader.ui.LibraryView
 
 /** One row of the library, already worked out: the screen has no rules of its own to get wrong. */
@@ -91,6 +96,8 @@ fun LibraryScreen(
     onListen: (LibRow) -> Unit,
     /** Password retry has its own protected-file gate, not a second animated progress indicator underneath. */
     showImportProgress: Boolean = true,
+    /** Presence permits explicit testing only. Fail closed to document reading if no candidate is installed. */
+    canRequestAudio: Boolean = false,
 ) {
     // one primary action, and the three ways to add a book live behind it in one sheet: three buttons
     // side by side made adding a book look like a decision he had to make every time he opened the library
@@ -99,7 +106,7 @@ fun LibraryScreen(
         if (addOpen) AddSheet(onDismiss = { addOpen = false }, onPick = { addOpen = false; onPick() },
             onLink = { addOpen = false; onLink() }, onText = { addOpen = false; onText() })
     }
-    if (rows.isEmpty()) { sheet(); FirstBook(busy, { addOpen = true }, showImportProgress); return }
+    if (rows.isEmpty()) { sheet(); FirstBook(busy, { addOpen = true }, showImportProgress, canRequestAudio); return }
     val last = rows.firstOrNull()
     var query by rememberSaveable { mutableStateOf("") }
     val filtered = rows.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
@@ -122,17 +129,35 @@ fun LibraryScreen(
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.lib_your_books), style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Button({ addOpen = true }, Modifier.heightIn(min = 48.dp), enabled = !busy) {
-                        Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.lib_add), maxLines = 1)
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val stack = maxWidth < 330.dp || LocalDensity.current.fontScale >= 1.3f
+                    val add: @Composable (Modifier) -> Unit = { placement ->
+                        Button({ addOpen = true }, placement.heightIn(min = 48.dp), enabled = !busy,
+                            shape = RoundedCornerShape(12.dp)) {
+                            Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.lib_add))
+                        }
+                    }
+                    if (stack) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.lib_your_books), style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold)
+                        add(Modifier.fillMaxWidth())
+                    } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.lib_your_books), style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        add(Modifier.widthIn(max = 180.dp))
                     }
                 }
                 OutlinedTextField(query, { query = it }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(), leadingIcon = { Icon(Icons.Default.Search, null) },
-                    label = { Text(stringResource(R.string.lib_search)) })
+                    label = { Text(stringResource(R.string.lib_search)) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Default.Close, stringResource(R.string.lib_clear_search))
+                        }
+                    })
+                Text(stringResource(if (canRequestAudio) R.string.lib_audio_experimental else R.string.lib_audio_unavailable),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
             }
         }
         last?.takeIf { query.isBlank() }?.let { r -> item(span = { GridItemSpan(maxLineSpan) }) {
@@ -142,7 +167,7 @@ fun LibraryScreen(
                 Text(stringResource(if (r.status == LibraryView.Status.READING && !r.finished) R.string.lib_reading_now else R.string.lib_last_read),
                     Modifier.padding(top = 12.dp, bottom = 10.dp),
                     fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                ContinueCard(r, onOpen, onListen)
+                ContinueCard(r, onOpen, onListen, canRequestAudio)
             }
         } }
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -183,8 +208,7 @@ private fun BookRow(r: LibRow, onOpen: () -> Unit, onDelete: () -> Unit, onDropS
                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (r.status == LibraryView.Status.SCANNING && r.scanTotal > 0) {
-                    LinearProgressIndicator(progress = { (r.scanDone.toFloat() / r.scanTotal).coerceIn(0f, 1f) },
-                        Modifier.fillMaxWidth())
+                    ScanProgress(r.scanDone, r.scanTotal, Modifier.fillMaxWidth())
                     Text(numberLabel(R.string.lib_scanning_progress, r.scanDone, r.scanTotal),
                         fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
                 }
@@ -330,10 +354,12 @@ private fun Cover(r: LibRow, modifier: Modifier, compact: Boolean = false) {
 
 /** One explicit listening action; ordinary shelf rows only open the document. */
 @Composable
-private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit, onListen: (LibRow) -> Unit) {
+private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit, onListen: (LibRow) -> Unit, canRequestAudio: Boolean) {
     val scheme = MaterialTheme.colorScheme
-    val label = if (r.status == LibraryView.Status.SCANNING) R.string.lib_open_document else
-        when (com.iamahmedgamal.reader.data.Library.action(
+    val listen = canRequestAudio && r.status != LibraryView.Status.SCANNING
+    val label = if (!listen) {
+        if (r.status == LibraryView.Status.READING && !r.finished) R.string.lib_resume_reading else R.string.lib_open_document
+    } else when (com.iamahmedgamal.reader.data.Library.action(
             finished = r.finished, started = r.status == LibraryView.Status.READING)) {
             com.iamahmedgamal.reader.data.Library.Action.START_OVER -> R.string.lib_start_over
             com.iamahmedgamal.reader.data.Library.Action.START -> R.string.lib_start
@@ -349,13 +375,13 @@ private fun ContinueCard(r: LibRow, onOpen: (LibRow) -> Unit, onListen: (LibRow)
                 Text(r.title, style = MaterialTheme.typography.titleMedium, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 RowSupport(r, scheme.onPrimaryContainer)
-                r.timeLeft?.let {
+                if (listen) r.timeLeft?.let {
                     Text(com.iamahmedgamal.reader.tools.TextTools.digitsToWestern(it), fontSize = 15.sp, color = scheme.onPrimaryContainer)
                 }
             }
             val action: @Composable (Modifier) -> Unit = { modifier ->
                 Button(
-                    onClick = { if (r.status == LibraryView.Status.SCANNING) onOpen(r) else onListen(r) },
+                    onClick = { if (listen) onListen(r) else onOpen(r) },
                     modifier = modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
                     shape = RoundedCornerShape(20.dp),
@@ -417,35 +443,47 @@ private fun RowSupport(r: LibRow, ink: Color) {
             Text(com.iamahmedgamal.reader.tools.TextTools.digitsToWestern(it), fontSize = 15.sp, color = ink)
         }
         if (r.status == LibraryView.Status.SCANNING && r.scanTotal > 0) {
-            LinearProgressIndicator(progress = { (r.scanDone.toFloat() / r.scanTotal).coerceIn(0f, 1f) },
-                Modifier.fillMaxWidth().padding(top = 6.dp))
+            ScanProgress(r.scanDone, r.scanTotal, Modifier.fillMaxWidth().padding(top = 6.dp))
             Text(numberLabel(R.string.lib_scanning_progress, r.scanDone, r.scanTotal),
                 fontSize = 15.sp, color = ink)
         }
     }
 }
 
+/** Animate only changes in measured scan progress. Compose's duration scale honours the
+ * system animation setting; there is no repeating decoration. First render starts at the known value. */
 @Composable
-private fun FirstBook(busy: Boolean, onPick: () -> Unit, showImportProgress: Boolean) {
+private fun ScanProgress(done: Int, total: Int, modifier: Modifier) {
+    val target = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
+    val progress by animateFloatAsState(target, animationSpec = tween(180), label = "scanProgress")
+    LinearProgressIndicator(progress = { progress }, modifier = modifier)
+}
+
+@Composable
+private fun FirstBook(busy: Boolean, onPick: () -> Unit, showImportProgress: Boolean, canRequestAudio: Boolean) {
     Column(
-        Modifier.fillMaxSize().padding(24.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // the app's own name, quietly, above the one thing there is to do: on a first run this screen is
-        // the whole product, and it should say whose it is without a logo or a splash
-        Text(stringResource(R.string.app_name), fontSize = 14.sp,
-            style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
-            color = MaterialTheme.colorScheme.primary, letterSpacing = 2.sp)
+        // Original, theme-tinted book illustration; the existing toolbar owns the approved brand mark.
+        // Small type screens keep the artwork; accessibility type leaves more space for the action.
+        Icon(painterResource(R.drawable.readvox_first_book), contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(if (LocalDensity.current.fontScale >= 1.3f) 72.dp else 116.dp))
         Text(stringResource(R.string.lib_empty_title), style = MaterialTheme.typography.headlineSmall,
-            fontSize = 22.sp, textAlign = TextAlign.Center)
-        Text(stringResource(R.string.lib_empty_body), fontSize = 16.sp, textAlign = TextAlign.Center)
-        Button(onPick, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy) {
+            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.lib_empty_body), style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onPick, Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(min = 48.dp),
+            enabled = !busy, shape = RoundedCornerShape(12.dp)) {
             Icon(Icons.Default.FileOpen, null); Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.lib_add), maxLines = 1)
+            Text(stringResource(R.string.lib_add))
         }
         Text(stringResource(R.string.lib_scan_hint), fontSize = 15.sp, textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(if (canRequestAudio) R.string.lib_audio_experimental else R.string.lib_audio_unavailable),
+            fontSize = 15.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (busy && showImportProgress) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(stringResource(R.string.importing), fontSize = 15.sp)
@@ -510,7 +548,7 @@ private fun AddRow(icon: androidx.compose.ui.graphics.vector.ImageVector, name: 
         Spacer(Modifier.width(14.dp))
         Column {
             Text(name, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            Text(detail, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(detail, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 3.dp))
         }
     }

@@ -12,13 +12,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.iamahmedgamal.reader.extract.PageText
 
 /** Actual selectable screen-reader text, never fabricated from a page that has no saved OCR text. */
 @Composable
-internal fun AccessibleReadingText(text: String?, sourcePage: Int?, scale: Float, modifier: Modifier = Modifier) {
+internal fun AccessibleReadingText(text: String?, sourcePage: Int?, scale: Float, modifier: Modifier = Modifier, leading: Float = 1f) {
     val approximate = stringResource(R.string.page_text_approximate)
     val missing = stringResource(R.string.page_text_missing)
     val visible = text?.let {
@@ -28,7 +31,7 @@ internal fun AccessibleReadingText(text: String?, sourcePage: Int?, scale: Float
         }
     }.orEmpty()
     val fontScale = LocalDensity.current.fontScale
-    val size = (scale * fontScale).coerceAtMost(com.iamahmedgamal.reader.ui.TextSize.CAP / 100f) / fontScale
+    val size = com.iamahmedgamal.reader.ui.TextSize.composeScale(scale, fontScale)
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
         if (sourcePage != null) Text(
             stringResource(R.string.reader_extracted_page, sourcePage),
@@ -39,7 +42,9 @@ internal fun AccessibleReadingText(text: String?, sourcePage: Int?, scale: Float
             Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium
         )
         else SelectionContainer {
-            Text(visible, fontSize = 19.sp * size, lineHeight = 32.sp * size,
+            Text(visible, fontSize = 19.sp * size, lineHeight = 32.sp * size * leading,
+                fontFamily = FontFamily.Serif, textAlign = TextAlign.Start,
+                style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
                 color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 8.dp))
         }
     }

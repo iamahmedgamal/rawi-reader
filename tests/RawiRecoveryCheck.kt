@@ -19,6 +19,53 @@ fun main() {
         val placeholder = Chapter("placeholder", "", 1)
         val book = JSONObject().put("title", "Test book").put("chapters", OcrCheckpoint.chapters(listOf(placeholder)))
         BookFiles.write(f, book.toString())
+        // Exact initial-import crash state: visible metadata, durable blank chapters,
+        // a private source, but no persisted preference flag.
+        val oldMeta = OcrCheckpoint.metadata(JSONObject().put("k", "pdf"), book, 123)
+        ck("old visible placeholder had no durable queue index before the first OCR batch", !OcrCheckpoint.hasPendingMarker(oldMeta))
+        val scan = File(temp, "initial.pdf").apply { writeText("synthetic private source marker") }
+        val initFile = File(temp, "initial.json")
+        val metaFile = File(temp, "initial.meta")
+        val initial = OcrCheckpoint.initial("Initial scan", listOf(placeholder), 20)
+        BookFiles.write(initFile, initial.toString())
+        BookFiles.write(metaFile, OcrCheckpoint.metadata(JSONObject().put("k", "pdf"), initial, 123).toString())
+        val initialRecovered = JSONObject(initFile.readText())
+        ck("first visible OCR metadata alone identifies the queue without preferences",
+            OcrCheckpoint.hasPendingMarker(JSONObject(metaFile.readText())))
+        ck("initial durable recovery resumes page zero without changing chapters",
+            OcrCheckpoint.recover(initialRecovered, scan.isFile) == OcrCheckpoint.QueueRecovery(OcrCheckpoint.QueueState.PENDING, 0) &&
+                initialRecovered.getJSONArray("chapters").length() == 1)
+        OcrCheckpoint.append(initialRecovered, 0, 8, 20, listOf(Chapter("Read part", "Preserved words.", 1)), 0, 0)
+        BookFiles.write(initFile, initialRecovered.toString())
+        val afterCrash = JSONObject(initFile.readText())
+        ck("stale queue index never restarts the already committed batch",
+            OcrCheckpoint.recover(afterCrash, scan.isFile) == OcrCheckpoint.QueueRecovery(OcrCheckpoint.QueueState.PENDING, 8))
+        scan.delete()
+        ck("missing private PDF is stopped at durable cursor; text remains",
+            OcrCheckpoint.recover(afterCrash, scan.isFile) == OcrCheckpoint.QueueRecovery(OcrCheckpoint.QueueState.SOURCE_MISSING, 8) &&
+                afterCrash.getJSONArray("chapters").getJSONObject(0).getString("x") == "Preserved words.")
+        OcrCheckpoint.append(afterCrash, 8, 20, 20, listOf(Chapter("End", "Final words.", 9)), 0, 0)
+        BookFiles.write(initFile, afterCrash.toString())
+        ck("completed durable book never restarts OCR even if original PDF is gone",
+            OcrCheckpoint.recover(JSONObject(initFile.readText()), false) == OcrCheckpoint.QueueRecovery(OcrCheckpoint.QueueState.COMPLETE, 20))
+        ck("reconciled completed metadata removes pending marker, preserves timestamp",
+            OcrCheckpoint.metadata(JSONObject(metaFile.readText()), JSONObject(initFile.readText()), 999).let {
+                !OcrCheckpoint.hasPendingMarker(it) && it.getLong("at") == 123L && it.getInt("n") == 2
+            })
+        val corruptBase = OcrCheckpoint.initial("Synthetic damaged data", listOf(placeholder), 20)
+        val damaged = listOf(
+            "chapters object" to JSONObject(corruptBase.toString()).put("chapters", JSONObject()),
+            "chapters null" to JSONObject(corruptBase.toString()).put("chapters", JSONObject.NULL),
+            "chapter entry" to JSONObject(corruptBase.toString()).put("chapters", org.json.JSONArray().put("not an object")),
+            "missing chapter text" to JSONObject(corruptBase.toString()).put("chapters", org.json.JSONArray().put(JSONObject().put("t", "ok"))),
+            "fractional cursor" to JSONObject(corruptBase.toString()).put("ocr_done", 0.5),
+            "invalid unreadable" to JSONObject(corruptBase.toString()).put("ocr_bad", -1),
+            "invalid total" to JSONObject(corruptBase.toString()).put("ocr_total", 0),
+        )
+        for ((name, candidate) in damaged) {
+            val raw = candidate.toString()
+            ck("malformed $name stays stopped and unchanged", OcrCheckpoint.recover(candidate, true).state == OcrCheckpoint.QueueState.INVALID && candidate.toString() == raw)
+        }
         val first = Chapter("First", "A first paragraph.", 3)
         OcrCheckpoint.append(book, 0, 8, 20, listOf(first), 1, 0)
         BookFiles.write(f, book.toString())

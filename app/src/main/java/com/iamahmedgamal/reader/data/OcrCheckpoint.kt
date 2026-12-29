@@ -16,6 +16,42 @@ internal object OcrCheckpoint {
         values.forEach { c -> a.put(JSONObject().put("t", c.title).put("x", c.text).put("p", c.pageStart)) }
     }
 
+    /** The initial pending state must be committed before a PDF is exposed in the library. */
+    fun initial(title: String, placeholders: List<Chapter>, total: Int): JSONObject {
+        require(total > 0)
+        return JSONObject().put("title", title).put("chapters", chapters(placeholders))
+            .put("ocr_done", 0).put("ocr_bad", 0).put("ocr_total", total)
+    }
+
+    /** The small metadata marker is a durable queue index, not the durable cursor. */
+    fun hasPendingMarker(meta: JSONObject): Boolean = meta.optInt("ocr_pending", -1) >= 0
+
+    enum class QueueState { PENDING, COMPLETE, SOURCE_MISSING, INVALID }
+    data class QueueRecovery(val state: QueueState, val next: Int)
+
+    fun recover(book: JSONObject, sourcePresent: Boolean): QueueRecovery {
+        // A marker is only an index. Reject damaged document shapes rather than letting optInt
+        // round a fractional cursor or queuing a document the renderer cannot actually read.
+        fun integer(key: String): Int? = when (val value = book.opt(key)) {
+            is Int -> value
+            is Long -> value.takeIf { it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() }?.toInt()
+            else -> null
+        }
+        val total = integer("ocr_total") ?: -1
+        val next = integer("ocr_done") ?: -1
+        val bad = integer("ocr_bad") ?: -1
+        val values = book.optJSONArray("chapters")
+        if (total <= 0 || next !in 0..total || bad !in 0..next || values == null || book.opt("title") !is String ||
+            (0 until values.length()).any { i -> values.optJSONObject(i)?.let { c ->
+                c.opt("t") !is String || c.opt("x") !is String
+            } != false }) return QueueRecovery(QueueState.INVALID, 0)
+        return QueueRecovery(when {
+            next == total -> QueueState.COMPLETE
+            !sourcePresent -> QueueState.SOURCE_MISSING
+            else -> QueueState.PENDING
+        }, next)
+    }
+
     /** Only a complete batch advances the cursor. Retrying after a crash cannot append it twice. */
     fun append(book: JSONObject, start: Int, end: Int, total: Int, more: List<Chapter>, bad: Int, legacyUnreadable: Int): Cursor {
         require(start >= 0 && end > start && end <= total)
@@ -37,6 +73,11 @@ internal object OcrCheckpoint {
         .put("at", previous.optLong("at", now))
         .also { m ->
             if (book.has("ocr_bad")) m.put("u", book.getInt("ocr_bad"))
-            if (book.has("ocr_total")) m.put("pg", book.getInt("ocr_total"))
+            if (book.has("ocr_total")) {
+                m.put("pg", book.getInt("ocr_total"))
+                val recovery = recover(book, true)
+                if (recovery.state == QueueState.PENDING) m.put("ocr_pending", recovery.next)
+                else m.remove("ocr_pending")
+            }
         }
 }

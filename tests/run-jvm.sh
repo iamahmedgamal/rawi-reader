@@ -65,6 +65,9 @@ run() { # run <suite class> <label> <files...>
 run UiCheckKt ui \
   "$SRC/PagePane.kt" "$SRC/PageRender.kt" "$SRC/ui/ReadingWindow.kt" tests/UiCheck.kt
 
+run ReaderChapterPositionCheckKt readerposition \
+  "$SRC/ui/ReaderChapterPosition.kt" tests/ReaderChapterPositionCheck.kt
+
 run LibraryViewCheckKt libview \
   "$SRC/ui/LibraryView.kt" "$SRC/data/Library.kt" "$SRC/data/Doc.kt" tests/LibraryViewCheck.kt
 
@@ -183,6 +186,15 @@ run WordHighlightCheckKt wordhighlight \
   "$SRC/player/WordHighlight.kt" "$SRC/player/WordTimings.kt" "$SRC/extract/PageAlign.kt" \
   "$SRC/extract/Json.kt" "$SRC/voice/ArabicG2P.kt" tests/WordHighlightCheck.kt
 
+run GeneratedAudioFilesCheckKt generatedaudio \
+  "$SRC/player/GeneratedAudioFiles.kt" "$SRC/player/AudioFiles.kt" tests/GeneratedAudioFilesCheck.kt
+
+run ClipResumeCheckKt clipresume \
+  "$SRC/player/ClipResume.kt" "$SRC/player/WordTimings.kt" "$SRC/extract/Json.kt" "$SRC/voice/ArabicG2P.kt" tests/ClipResumeCheck.kt
+
+run LocalNarrationWatchCheckKt localnarrationwatch \
+  "$SRC/player/LocalNarrationWatch.kt" tests/LocalNarrationWatchCheck.kt
+
 run SpeakRulesCheckKt speakrules \
   "$SRC/player/SpeakRules.kt" "$SRC/player/Resume.kt" "$SRC/player/VoicePrivacy.kt" tests/SpeakRulesCheck.kt
 
@@ -265,6 +277,11 @@ run ChapterFlowCheckKt chapterflow \
   "$SRC/data/Doc.kt" "$SRC/extract/PageFlow.kt" "$SRC/extract/Paragraphs.kt" \
   "$SRC/extract/Text.kt" "$SRC/extract/Chaptering.kt" "$SRC/extract/ArabicFix.kt" \
   tests/Known.kt tests/ChapterFlowCheck.kt
+
+run PaddlePhysicalLayoutCheckKt paddlephysical \
+  "$SRC/extract/PageText.kt" "$SRC/extract/PageFlow.kt" "$SRC/extract/Text.kt" \
+  "$SRC/extract/ArabicFix.kt" "$SRC/extract/LineOrder.kt" "$SRC/extract/PaddleLayout.kt" \
+  "$SRC/extract/OcrLanguage.kt" "$SRC/extract/PageAlign.kt" tests/PaddlePhysicalLayoutCheck.kt
 
 echo
 if [ "$fails" -eq 0 ]; then echo "ALL SUITES PASS"; else echo "$fails SUITE(S) FAILED"; fi

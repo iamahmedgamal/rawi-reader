@@ -77,6 +77,16 @@ object TextSizeCheck {
         ok("size is idempotent", TextSize.size(TextSize.size(999)) == TextSize.size(999))
         ok("leading is idempotent", TextSize.lead(TextSize.lead(999)) == TextSize.lead(999))
 
+        // Zero or one usable line is a real result, not a minimum of four clipped lines.
+        ok("320px pane normal reading reserves margins and footer", TextSize.pageLines(320f, 26f, 32f, 13f) == 7)
+        ok("large text fits only one line", TextSize.pageLines(300f, 26f, 128f, 32.5f) == 1)
+        ok("very short pane cannot fit a page", TextSize.pageLines(150f, 26f, 128f, 32.5f) == 0)
+        ok("invalid line measurement is not a page", TextSize.pageLines(320f, 26f, 0f, 13f) == 0)
+        ok("Compose cap is applied without duplicating system scale",
+            kotlin.math.abs(TextSize.composeScale(2f, 2f) - 1.25f) < 1e-6f)
+        ok("normal Compose scale remains unchanged",
+            kotlin.math.abs(TextSize.composeScale(1.15f, 1.3f) - 1.15f) < 1e-6f)
+
         if (bad > 0) {
             println("$bad FAILED")
             kotlin.system.exitProcess(1)

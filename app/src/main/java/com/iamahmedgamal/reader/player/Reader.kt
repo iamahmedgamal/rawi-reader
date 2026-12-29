@@ -80,6 +80,7 @@ object Reader {
 
     /** The person asked for the good voice again, so the wait the app set for itself is dropped. */
     const val ACTION_RETRY_VOICE = "reader.RETRY_VOICE"
+    const val ACTION_MODEL_REFRESH = "reader.MODEL_REFRESH"
 
     fun send(ctx: Context, action: String, build: Intent.() -> Unit = {}) {
         val i = Intent(ctx, ReadingService::class.java).setAction(action).apply(build)

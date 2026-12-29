@@ -2,6 +2,8 @@ package com.iamahmedgamal.reader.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -25,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,6 +50,7 @@ fun SettingsSheet(
     diacritizer: com.iamahmedgamal.reader.player.Diacritizer.Status? = null,
     onDiacritizer: () -> Unit = {},
     onPlayStore: (() -> Unit)? = null,
+    onNarratorPack: (() -> Unit)? = null,
     onLanguage: (() -> Unit)? = null,
 ) {
     ModalBottomSheet(
@@ -54,7 +59,7 @@ fun SettingsSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 0.dp,
         dragHandle = null,
-    ) { SettingsSheetBody(mode, onPick, diacritizer, onDiacritizer, onPlayStore, onLanguage) }
+    ) { SettingsSheetBody(mode, onPick, diacritizer, onDiacritizer, onPlayStore, onNarratorPack, onLanguage) }
 }
 
 /** The sheet's content, apart from the sheet that shows it, so a test frame renders what he sees. */
@@ -65,6 +70,7 @@ internal fun SettingsSheetBody(
     diacritizer: com.iamahmedgamal.reader.player.Diacritizer.Status? = null,
     onDiacritizer: () -> Unit = {},
     onPlayStore: (() -> Unit)? = null,
+    onNarratorPack: (() -> Unit)? = null,
     onLanguage: (() -> Unit)? = null,
 ) {
     // the gesture bar is not in the harness, so the note is kept off the sheet's edge by the system inset
@@ -81,17 +87,20 @@ internal fun SettingsSheetBody(
             Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
             fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
         )
+        Column(Modifier.selectableGroup()) {
         themes.forEach { (value, label) ->
             Row(
-                Modifier.fillMaxWidth().clickable { onPick(value) }
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .selectable(selected = mode == value, role = Role.RadioButton, onClick = { onPick(value) })
                     .padding(start = 12.dp, end = 20.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // the radio is the state, the whole row is the target: a 48 dp row is what a thumb expects
-                RadioButton(selected = mode == value, onClick = { onPick(value) })
+                RadioButton(selected = mode == value, onClick = null)
                 Spacer(Modifier.width(10.dp))
                 Text(stringResource(label), fontSize = 15.sp)
             }
+        }
         }
         HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
         Text(
@@ -99,6 +108,11 @@ internal fun SettingsSheetBody(
             Modifier.padding(start = 20.dp, end = 20.dp),
             fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (onNarratorPack != null) {
+            androidx.compose.material3.TextButton(onNarratorPack, Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Text(stringResource(R.string.pack_open), fontSize = 15.sp)
+            }
+        }
         if (onLanguage != null) {
             HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
             androidx.compose.material3.TextButton(onLanguage, Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {

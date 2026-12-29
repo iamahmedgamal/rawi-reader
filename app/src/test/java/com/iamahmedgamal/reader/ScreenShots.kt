@@ -11,12 +11,15 @@ import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -89,6 +92,31 @@ class ScreenShots {
         compose.onRoot().captureRoboImage("build/screenshots/library-empty.png")
     }
 
+    @Test
+    @Config(sdk = [31], qualifiers = "en-rUS-w320dp-h700dp-xhdpi")
+    fun libraryClearSearch() {
+        compose.setContent { Frame(light) { ShelfFrame(englishRows()) } }
+        compose.onNode(hasSetTextAction()).performTextInput("Harbour")
+        compose.onNodeWithContentDescription("Clear search").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Clear search").assertDoesNotExist()
+        compose.onRoot().captureRoboImage("build/screenshots/library-clear-search.png")
+    }
+
+    @Test
+    @Config(sdk = [31], qualifiers = "ar-rEG-w320dp-h700dp-xhdpi")
+    fun firstBookCompactArtworkAndAction() {
+        var picked = false
+        compose.setContent {
+            Frame(com.iamahmedgamal.reader.ui.Palette.dark(amoled = true)) {
+                LibraryScreen(emptyList(), false, { picked = true }, {}, {}, {}, {}, {}, { 0L }, onListen = {})
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/library-empty-320-rtl-amoled.png")
+        compose.onNodeWithText("أضف كتاب").assertIsDisplayed().performClick()
+        compose.onNodeWithText("من ملف").assertIsDisplayed().performClick()
+        compose.runOnIdle { org.junit.Assert.assertTrue(picked) }
+    }
+
     @Test fun libraryWithBooks() {
         compose.setContent { Frame(light) { ShelfFrame(rows()) } }
         compose.onRoot().captureRoboImage("build/screenshots/library-books.png")
@@ -122,6 +150,18 @@ class ScreenShots {
     fun libraryEnglishDark() {
         compose.setContent { Frame(dark) { ShelfFrame(englishRows()) } }
         compose.onRoot().captureRoboImage("build/screenshots/library-english-dark.png")
+    }
+
+    @Test
+    @Config(sdk = [31], qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
+    fun narratorPackConsent() {
+        compose.setContent { Frame(light) {
+            com.iamahmedgamal.reader.ui.NarratorPackDialog(onDismiss = {}, onReady = {})
+        } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Download 129 MB").assertIsNotEnabled()
+        // This test never presses Download. Consent is a deliberate UI action, not a launch side effect.
+        captureScreenRoboImage("build/screenshots/narrator-pack-consent.png")
     }
 
     @Test

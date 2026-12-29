@@ -22,7 +22,7 @@ object OcrLanguage {
         return Evidence(letters, if (letters == 0) 0.0 else weighted / letters, score)
     }
 
-    /** The first uncertain page checks both engines; later clear pages need only one pass. */
+    /** High-quality evidence helper; per-page engine comparison still needed for mixed-language books. */
     fun confident(e: Evidence): Boolean = e.letters >= 20 && e.confidence >= 80 && e.score >= 16
 
     /** Preserve the established Arabic OCR route on a close decision; switch only with real evidence. */
@@ -33,7 +33,10 @@ object OcrLanguage {
         else -> Language.ARABIC
     }
 
-    fun englishQuality(e: Evidence): PageText.Quality = when {
+    fun englishQuality(e: Evidence): PageText.Quality = confidenceQuality(e)
+
+    /** Same existing word-evidence bands apply to either dedicated script engine. */
+    fun confidenceQuality(e: Evidence): PageText.Quality = when {
         e.letters < 4 || e.confidence < 50 || e.score < 2 -> PageText.Quality.NOT_TEXT
         e.confidence < 75 -> PageText.Quality.APPROXIMATE
         else -> PageText.Quality.NORMAL

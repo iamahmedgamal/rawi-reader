@@ -29,6 +29,19 @@ class Store(private val ctx: Context) {
         return doc
     }
 
+    /** A visible scanned book already carries its durable OCR cursor/queue index. */
+    fun addOcr(title: String, chapters: List<Chapter>, id: String, pages: Int): Doc = synchronized(writeLock) {
+        val doc = Doc(id, title, chapters)
+        val book = OcrCheckpoint.initial(title, chapters, pages)
+        BookFiles.write(File(dir, "$id.json"), book.toString())
+        val meta = OcrCheckpoint.metadata(JSONObject().put("k", "pdf"), book, System.currentTimeMillis())
+        // Publishing metadata exposes the book. It must already have the durable pending marker.
+        BookFiles.write(File(dir, "$id.meta"), meta.toString())
+        saveProgress(id, 0, 0)
+        setOcrNext(id, 0) // cache/legacy mirror; startup recovery no longer depends on this write
+        doc
+    }
+
     /** Scanned books: chapters start empty and are filled by OCR in the background. */
     /** Replace every chapter's text, keeping the chapter list's titles and page starts as they are. */
     fun replaceChapterTexts(id: String, texts: List<String>) = synchronized(writeLock) {
@@ -107,9 +120,40 @@ class Store(private val ctx: Context) {
 
     fun ocrNext(id: String): Int? = prefs.getInt("ocr_$id", -1).takeIf { it >= 0 }
     fun setOcrNext(id: String, page: Int?) {
-        prefs.edit().apply { if (page == null) remove("ocr_$id") else putInt("ocr_$id", page) }.apply()
+        prefs.edit().apply { if (page == null) { remove("ocr_$id"); remove("op_$id") } else putInt("ocr_$id", page) }.apply()
     }
-    fun pendingOcr(): List<String> = prefs.all.keys.filter { it.startsWith("ocr_") }.map { it.removePrefix("ocr_") }.filter { File(dir, "$it.json").exists() }
+    fun ocrPaused(id: String): Boolean = prefs.getBoolean("op_$id", false)
+    fun setOcrPaused(id: String, paused: Boolean) { prefs.edit().apply { if (paused) putBoolean("op_$id", true) else remove("op_$id") }.apply() }
+    fun pendingOcr(): List<String> = synchronized(writeLock) {
+        val legacy = prefs.all.keys.filter { it.startsWith("ocr_") }.map { it.removePrefix("ocr_") }
+        // Read only small metadata files to find durable queue entries; open full JSON only for
+        // marked books. A process death may lose the asynchronous preference mirror.
+        val marked = (dir.listFiles { f -> f.extension == "meta" } ?: emptyArray()).mapNotNull { f ->
+            runCatching { f.nameWithoutExtension.takeIf { OcrCheckpoint.hasPendingMarker(JSONObject(f.readText())) } }.getOrNull()
+        }
+        for (id in marked) {
+            val book = runCatching { JSONObject(File(dir, "$id.json").readText()) }.getOrNull()
+            val recovery = book?.let { OcrCheckpoint.recover(it, sourcePdf(id).isFile) }
+                ?: OcrCheckpoint.QueueRecovery(OcrCheckpoint.QueueState.INVALID, ocrNext(id) ?: 0)
+            when (recovery.state) {
+                OcrCheckpoint.QueueState.PENDING -> {
+                    if (ocrNext(id) != recovery.next) setOcrNext(id, recovery.next)
+                }
+                OcrCheckpoint.QueueState.COMPLETE -> {
+                    // Last batch was committed before a crash; do not restart OCR or require a PDF.
+                    runCatching { syncOcrMetadata(id, checkNotNull(book)) }
+                    setOcrNext(id, null)
+                    clearOcrNote(id)
+                }
+                OcrCheckpoint.QueueState.SOURCE_MISSING, OcrCheckpoint.QueueState.INVALID -> {
+                    // Keep readable text and record exactly where import stopped, never spin on a missing source.
+                    setOcrNote(id, recovery.next + 1)
+                    setOcrNext(id, null)
+                }
+            }
+        }
+        (legacy + marked).distinct().filter { File(dir, "$it.json").exists() && ocrNext(it) != null && !ocrPaused(it) }
+    }
 
     fun sourcePdf(id: String) = File(ctx.filesDir, "src").also { it.mkdirs() }.let { File(it, "$id.pdf") }
 
@@ -180,6 +224,10 @@ class Store(private val ctx: Context) {
     fun boxes(id: String, page: Int): List<PageAlign.Word> = runCatching {
         PageBoxes.decode(File(File(File(dir, "boxes"), id), "$page.txt").readText())
     }.getOrDefault(emptyList())
+
+    /** Cheap metadata check for generated audio workers; does not reopen the full book. */
+    fun exists(id: String): Boolean = File(dir, "$id.meta").isFile && File(dir, "$id.json").isFile
+    fun deleteGeneratedAudio(id: String) = com.iamahmedgamal.reader.player.GeneratedAudioFiles.deleteBook(ctx.cacheDir, id)
 
     fun load(id: String): Doc? = runCatching {
         val j = JSONObject(File(dir, "$id.json").readText())
@@ -275,9 +323,16 @@ class Store(private val ctx: Context) {
     /** Size of the scan kept for this book, in bytes; 0 when there is none. */
     fun scanBytes(id: String): Long = sourcePdf(id).let { if (it.isFile) it.length() else 0L }
 
+    /** A source is still needed whenever page extraction was incomplete or uncertain. */
+    fun extractionUncertain(id: String): Boolean {
+        if (ocrNext(id) != null || ocrNote(id) != null || (unreadable(id)?.first ?: 0) > 0) return true
+        val doc = load(id) ?: return true
+        return doc.chapters.any { chapter -> chapter.text.lineSequence().any { com.iamahmedgamal.reader.extract.PageText.isMark(it) } }
+    }
+
     /** "Delete the scan, keep the text": drops the PDF only, the chapters and word boxes stay. */
     fun dropScan(id: String): Boolean = synchronized(writeLock) {
-        if (ocrNext(id) != null) false else runCatching { sourcePdf(id).delete() }.getOrDefault(false)
+        if (extractionUncertain(id)) false else runCatching { sourcePdf(id).delete() }.getOrDefault(false)
     }
 
     /**
@@ -294,7 +349,7 @@ class Store(private val ctx: Context) {
     }
 
     /** The page reading stopped at, kept so the screen can say which page and offer to carry on from it. */
-    fun ocrNote(id: String): Int? = prefs.getInt("on_$id", -1).takeIf { it > 0 }
+    fun ocrNote(id: String): Int? = prefs.getInt("on_$id", -1).takeIf { it > 0 } ?: if (ocrPaused(id)) ocrNext(id)?.plus(1) else null
     fun setOcrNote(id: String, page: Int) { prefs.edit().putInt("on_$id", page).apply() }
     fun clearOcrNote(id: String) { prefs.edit().remove("on_$id").apply() }
 
@@ -324,10 +379,12 @@ class Store(private val ctx: Context) {
         File(File(dir, "boxes"), id).deleteRecursively()
         coverFile(id).delete()
         prefs.edit().apply {
-            listOf("p", "ocr", "o", "f", "sw", "lw", "lm", "cf", "tk", "mr", "rv", "mrk", "pg", "cn", "on", "fin").forEach { remove("${it}_$id") }
+            listOf("p", "ocr", "o", "f", "sw", "lw", "lm", "cf", "tk", "mr", "rv", "mrk", "pg", "cn", "on", "op", "fin").forEach { remove("${it}_$id") }
             if (lastDocId == id) { remove("last"); putBoolean("was_playing", false) }
         }.apply()
-        sourcePdf(id).delete()
+        val sourceDeleted = sourcePdf(id).delete()
+        runCatching { deleteGeneratedAudio(id) }
+        sourceDeleted
     }
 
     fun progress(id: String): Progress {
@@ -382,23 +439,36 @@ class Store(private val ctx: Context) {
     var voice: String?
         get() = prefs.getString("voice", null)
         set(v) { prefs.edit().apply { if (v == null) remove("voice") else putString("voice", v) }.apply() }
-    /** The neural voice the reading uses: an Edge voice id. Empty only if someone clears it. */
+    /** The neural voice the reading uses: "auto" (MSA/EGY/EN smart narrator) or a specific Edge voice id. */
     var neuralVoice: String
-        get() = prefs.getString("neural_voice", "ar-EG-ShakirNeural") ?: "ar-EG-ShakirNeural"
+        get() = prefs.getString("neural_voice", com.iamahmedgamal.reader.player.CharacterCast.Voices.AUTO)
+            ?: com.iamahmedgamal.reader.player.CharacterCast.Voices.AUTO
         set(v) { prefs.edit().putString("neural_voice", v).apply() }
 
-    /** Whether reading goes through the neural voice. On unless it was turned off. */
+    /** Whether reading goes through ReadVox's natural neural voices. On by default. */
     var neuralOn: Boolean
-        get() = com.iamahmedgamal.reader.player.VoicePrivacy.ONLINE_BOOK_SPEECH && prefs.getBoolean("neural_on", false)
+        get() = com.iamahmedgamal.reader.player.VoicePrivacy.ONLINE_BOOK_SPEECH && prefs.getBoolean("neural_on", true)
         set(v) { prefs.edit().putBoolean("neural_on", v && com.iamahmedgamal.reader.player.VoicePrivacy.ONLINE_BOOK_SPEECH).apply() }
+
+    /** Whether novels and dialogues assign a consistent distinct neural voice to each named character. */
+    var multiCharacterCast: Boolean
+        get() = prefs.getBoolean("multi_char_cast", true)
+        set(v) { prefs.edit().putBoolean("multi_char_cast", v).apply() }
+
+    /** Whether expressive prosody (questions, exclamations, whispers, storytelling rhythm) is active. */
+    var expressiveMode: Boolean
+        get() = prefs.getBoolean("expressive_mode", true)
+        set(v) { prefs.edit().putBoolean("expressive_mode", v).apply() }
 
     /**
      * Whether the person pressed the button that reads with the phone's own voice. Off by default: that
      * voice is the one he rejected, so the app never reaches for it on its own.
      */
     var phoneVoiceChosen: Boolean
-        get() = prefs.getBoolean("phone_voice_chosen", false)
-        set(v) { prefs.edit().putBoolean("phone_voice_chosen", v).apply() }
+        get() = com.iamahmedgamal.reader.player.VoiceChoice.phoneFallbackAllowed(
+            com.iamahmedgamal.reader.BuildConfig.DEVICE_TTS, prefs.getBoolean("phone_voice_chosen", false))
+        set(v) { prefs.edit().putBoolean("phone_voice_chosen",
+            com.iamahmedgamal.reader.player.VoiceChoice.phoneFallbackAllowed(com.iamahmedgamal.reader.BuildConfig.DEVICE_TTS, v)).apply() }
 
     var favVoices: Set<String>
         get() = prefs.getStringSet("fav_voices", emptySet()) ?: emptySet()
