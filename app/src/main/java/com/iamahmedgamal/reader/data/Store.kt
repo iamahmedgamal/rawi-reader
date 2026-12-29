@@ -450,6 +450,11 @@ class Store(private val ctx: Context) {
         get() = com.iamahmedgamal.reader.player.VoicePrivacy.ONLINE_BOOK_SPEECH && prefs.getBoolean("neural_on", true)
         set(v) { prefs.edit().putBoolean("neural_on", v && com.iamahmedgamal.reader.player.VoicePrivacy.ONLINE_BOOK_SPEECH).apply() }
 
+    /** Whether the on-demand KemeTone Egyptian Arabic voice is preferred when installed. */
+    var useKemeTone: Boolean
+        get() = prefs.getBoolean("use_kemetone", true)
+        set(v) { prefs.edit().putBoolean("use_kemetone", v).apply() }
+
     /** Whether novels and dialogues assign a consistent distinct neural voice to each named character. */
     var multiCharacterCast: Boolean
         get() = prefs.getBoolean("multi_char_cast", true)

@@ -213,15 +213,6 @@ val prepareSafeAssets by tasks.registering(Sync::class) {
 }
 android.sourceSets.getByName("main").assets.srcDir(safeAssets)
 tasks.named("preBuild").configure { dependsOn(prepareSafeAssets) }
-if (project.hasProperty("experimentalTinyVoca")) {
-    val labAssets = layout.buildDirectory.dir("generated/rawi-lab-assets")
-    val prepareLabAssets by tasks.registering(Sync::class) {
-        into(labAssets)
-        from("src/main/assets") { include("voice/**") }
-    }
-    android.sourceSets.getByName("debug").assets.srcDir(labAssets)
-    tasks.named("preDebugBuild").configure { dependsOn(prepareLabAssets) }
-}
 // Release artifacts enabled for ReadVox with expressive multi-character neural narration.
 
 // The pinned static Sherpa Android AAR is a reproducible build input, not downloaded on app launch.

@@ -1050,6 +1050,8 @@ class MainActivity : ComponentActivity() {
                 // the voice that is reading, named: the neural voice when it is on, otherwise whatever the
                 // phone is set to. A voice that needs a connection says so on the same line.
                 val playingVoice = when {
+                    store.useKemeTone && com.iamahmedgamal.reader.player.KemeToneEngine.installed(this@MainActivity) ->
+                        stringResource(R.string.kemetone_active)
                     store.neuralOn -> when (store.neuralVoice) {
                         com.iamahmedgamal.reader.player.EdgeTts.VOICE_SHAKIR -> stringResource(R.string.voice_neural_shakir)
                         com.iamahmedgamal.reader.player.EdgeTts.VOICE_SALMA -> stringResource(R.string.voice_neural_salma)

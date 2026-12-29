@@ -12,7 +12,7 @@ import com.iamahmedgamal.reader.extract.LangSplit
  */
 object ProviderPolicy {
 
-    enum class Kind { ONLINE_CACHED, ON_DEVICE, SYSTEM }
+    enum class Kind { ONLINE_CACHED, ON_DEVICE, UNAVAILABLE }
 
     /** What each provider looks like right now. */
     data class State(
@@ -39,7 +39,7 @@ object ProviderPolicy {
 
     enum class Reason {
         CACHE_HIT, ONLINE_PRIMARY, ONLINE_NOT_ALLOWED, NO_NETWORK, METERED_BLOCKED,
-        ONLINE_NOT_READY, ON_DEVICE_FALLBACK, ON_DEVICE_CANNOT_READ, SYSTEM_LAST_RESORT,
+        ONLINE_NOT_READY, ON_DEVICE_FALLBACK, ON_DEVICE_CANNOT_READ, UNAVAILABLE,
         QUOTA_EXHAUSTED, ONLINE_BACKING_OFF,
     }
 
@@ -47,7 +47,7 @@ object ProviderPolicy {
 
     /**
      * Pick the provider for one sentence. [states] carries what the app knows about each provider;
-     * a provider missing from the list is treated as not ready.
+     * a provider missing from the list is treated as not ready. Never falls back to robotic phone TTS.
      */
     fun choose(lang: LangSplit.Lang, states: List<State>, c: Conditions): Decision {
         fun state(k: Kind) = states.firstOrNull { it.kind == k }
@@ -57,7 +57,7 @@ object ProviderPolicy {
             return Decision(Kind.ONLINE_CACHED, needsNetwork = false, reason = Reason.CACHE_HIT)
         }
 
-        // 2. online, if the user allows it and it can actually be reached
+        // 2. online neural voice, if the user allows it and it can actually be reached
         val online = state(Kind.ONLINE_CACHED)
         val onlineBlocker = when {
             !c.onlineAllowed -> Reason.ONLINE_NOT_ALLOWED
@@ -72,18 +72,18 @@ object ProviderPolicy {
             return Decision(Kind.ONLINE_CACHED, needsNetwork = true, reason = Reason.ONLINE_PRIMARY)
         }
 
-        // 3. on-device, when it is present and reads this language
+        // 3. on-device neural engine, when present and reads this language
         val onDevice = state(Kind.ON_DEVICE)
         if (c.onDeviceAllowed && onDevice?.ready == true) {
             return if (onDevice.covers) {
                 Decision(Kind.ON_DEVICE, needsNetwork = false, reason = Reason.ON_DEVICE_FALLBACK)
             } else {
-                Decision(Kind.SYSTEM, needsNetwork = false, reason = Reason.ON_DEVICE_CANNOT_READ)
+                Decision(Kind.UNAVAILABLE, needsNetwork = false, reason = Reason.ON_DEVICE_CANNOT_READ)
             }
         }
 
-        // 4. system TTS: always there, and the reason keeps the first blocker for the log
-        return Decision(Kind.SYSTEM, needsNetwork = false, reason = onlineBlocker)
+        // 4. no robotic phone TTS fallback: audio is reported unavailable while reading stays open
+        return Decision(Kind.UNAVAILABLE, needsNetwork = false, reason = onlineBlocker)
     }
 
     /**
@@ -111,7 +111,7 @@ object ProviderPolicy {
         return nowMs - lastFailureAtMs >= cooldownMs(failures)
     }
 
-    /** Maps the extractor's language to the engine's; OTHER is read by nobody but system TTS. */
+    /** Maps the extractor's language to the engine's. */
     fun engineCoversLang(engine: SpeechEngine?, lang: LangSplit.Lang): Boolean = when (lang) {
         LangSplit.Lang.AR -> engine?.covers(LangSplit2.AR) == true
         LangSplit.Lang.LATIN -> engine?.covers(LangSplit2.LATIN) == true
@@ -119,11 +119,7 @@ object ProviderPolicy {
     }
 
     /**
-     * The service's one question per sentence: which source reads it. Builds the provider states from
-     * what the app knows and defers to [choose]. [engine] null means no on-device engine is installed
-     * yet, so on-device is not ready and the system voice is the fallback. Network and metered state
-     * are not read here: the manifest has no network-state permission, so a dead network shows up as
-     * a failed fetch and the backoff takes over.
+     * The service's one question per sentence: which source reads it.
      */
     fun sourceFor(
         lang: LangSplit.Lang,
@@ -136,7 +132,6 @@ object ProviderPolicy {
         val states = listOf(
             State(Kind.ONLINE_CACHED, ready = onlineConfigured),
             State(Kind.ON_DEVICE, ready = engine != null, covers = engineCoversLang(engine, lang)),
-            State(Kind.SYSTEM, ready = true),
         )
         return choose(
             lang, states,

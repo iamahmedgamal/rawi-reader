@@ -357,4 +357,11 @@
     <string name="lib_ready_tagline">افتح كتب PDF أو EPUB أو ملفات نصية واسمعها بأصوات طبيعية وشخصيات متعددة.</string>
     <string name="lib_listen_row">استمع للكتاب</string>
     <string name="settings_voice_open">الأصوات والشخصيات</string>
+    <string name="kemetone_title">صوت KemeTone المصري (أوفلاين)</string>
+    <string name="kemetone_desc">صوت مصري طبيعي بيشتغل من غير نت. تحميل مرة واحدة 120 MB مع دعم الكلمات الإنجليزية.</string>
+    <string name="kemetone_download">تحميل مرة واحدة (120 MB)</string>
+    <string name="kemetone_downloading">جاري تحميل KemeTone: %1$d%%</string>
+    <string name="kemetone_ready">مثبت وجاهز أوفلاين</string>
+    <string name="kemetone_failed">التحميل ما كملش. اتأكد من النت وجرب تاني.</string>
+    <string name="kemetone_active">KemeTone (مصري أوفلاين)</string>
 </resources>

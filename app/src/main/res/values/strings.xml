@@ -346,4 +346,11 @@
     <string name="lib_ready_tagline">Open PDF, EPUB, Word, or articles and listen with natural multi-character voices.</string>
     <string name="lib_listen_row">Listen to book</string>
     <string name="settings_voice_open">Voices &amp; characters</string>
+    <string name="kemetone_title">KemeTone Egyptian Voice (Offline · 24kHz)</string>
+    <string name="kemetone_desc">Natural Egyptian Arabic offline voice. One-time 120 MB download with hybrid English support.</string>
+    <string name="kemetone_download">Download once (120 MB)</string>
+    <string name="kemetone_downloading">Downloading KemeTone: %1$d%%</string>
+    <string name="kemetone_ready">Installed and ready offline</string>
+    <string name="kemetone_failed">Download failed. Check connection and try again.</string>
+    <string name="kemetone_active">KemeTone (Egyptian Offline)</string>
 </resources>

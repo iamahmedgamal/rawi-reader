@@ -1,9 +1,6 @@
 package com.iamahmedgamal.reader
 
 import android.content.Context
-import android.content.Intent
-import android.speech.tts.TextToSpeech
-import android.speech.tts.Voice
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -19,81 +16,28 @@ import androidx.compose.ui.unit.sp
 import com.iamahmedgamal.reader.data.Store
 import com.iamahmedgamal.reader.player.CharacterCast
 import com.iamahmedgamal.reader.player.EdgeTts
+import com.iamahmedgamal.reader.player.KemeToneDownload
+import com.iamahmedgamal.reader.player.KemeToneEngine
 import com.iamahmedgamal.reader.player.Reader
-import com.iamahmedgamal.reader.ui.VoicePickerBody
-import com.iamahmedgamal.reader.ui.VoiceRow
 
 /**
- * Picks ReadVox's expressive neural narrator and multi-character novel casting settings,
- * with optional offline device voices available as a secondary fallback.
+ * Picks ReadVox's voice engine:
+ * 1. KemeTone Egyptian Arabic Offline Voice (82M, 24kHz) — downloaded ONCE on demand (~120 MB)
+ *    with hybrid Arabic+English synthesis (zero dropped words).
+ * 2. ReadVox Expressive Multi-Character Neural Voices (MSA + Egyptian + English).
+ *
+ * Never offers robotic Android system TTS fallback.
  */
 @Composable
 fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
+    var useKemeTone by remember { mutableStateOf(store.useKemeTone && KemeToneEngine.installed(ctx)) }
     var neuralOn by remember { mutableStateOf(store.neuralOn) }
     var neuralVoice by remember { mutableStateOf(store.neuralVoice) }
     var multiCast by remember { mutableStateOf(store.multiCharacterCast) }
     var expressive by remember { mutableStateOf(store.expressiveMode) }
-    var showOffline by remember { mutableStateOf(!store.neuralOn && BuildConfig.DEVICE_TTS) }
 
-    var engine by remember { mutableStateOf<TextToSpeech?>(null) }
-    var ready by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    var voices by remember { mutableStateOf<List<Voice>>(emptyList()) }
-    var query by remember { mutableStateOf("") }
-    val bookLang = remember(store.lastDocId) {
-        val sample = Reader.state.value.sentence.ifBlank {
-            store.lastDocId?.let { store.load(it) }?.chapters?.firstOrNull { it.text.isNotBlank() }?.text.orEmpty().take(1000)
-        }
-        if (sample.isBlank()) "ar" else if (com.iamahmedgamal.reader.extract.Text.arabicRatio(sample) > 0.3) "ar" else "en"
-    }
-    var lang by remember { mutableStateOf(bookLang) }
-    var favs by remember { mutableStateOf(store.favVoices) }
-    var chosen by remember { mutableStateOf(store.voice) }
-
-    DisposableEffect(showOffline) {
-        if (!showOffline) return@DisposableEffect onDispose {}
-        val tts = TextToSpeech(ctx) { status ->
-            ready = status == TextToSpeech.SUCCESS
-            failed = status != TextToSpeech.SUCCESS
-        }
-        engine = tts
-        onDispose {
-            runCatching { tts.stop() }
-            runCatching { tts.shutdown() }
-        }
-    }
-
-    LaunchedEffect(ready, showOffline) {
-        if (!ready || !showOffline) return@LaunchedEffect
-        voices = runCatching { engine?.voices?.toList().orEmpty() }
-            .getOrDefault(emptyList())
-            .filter { !it.isNetworkConnectionRequired && it.locale.language in listOf("ar", "en") }
-            .sortedWith(compareBy({ it.locale.toLanguageTag() }, { it.name }))
-    }
-
-    val shown = remember(voices, query, lang, favs) {
-        val q = query.trim().lowercase()
-        voices.filter { v ->
-            (lang == "all" || v.locale.language.equals(lang, true)) &&
-                (q.isEmpty() || v.name.lowercase().contains(q) || v.locale.displayName.lowercase().contains(q))
-        }.sortedWith(compareByDescending<Voice> { it.name in favs }.thenBy { it.locale.toLanguageTag() })
-    }
-
-    val rows = shown.map { v ->
-        VoiceRow(
-            name = v.name,
-            label = readableLabel(v.locale.toLanguageTag(), v.locale.displayName),
-            detail = com.iamahmedgamal.reader.player.VoiceLabel.detail(
-                v.features,
-                stringResource(R.string.voice_male),
-                stringResource(R.string.voice_female)),
-            foreign = com.iamahmedgamal.reader.player.VoiceLabel.kind(v.locale.toLanguageTag()) ==
-                com.iamahmedgamal.reader.player.VoiceLabel.Kind.OTHER,
-            readsBook = v.locale.language.equals(bookLang, true),
-            fav = v.name in favs,
-            chosen = !neuralOn && store.phoneVoiceChosen && chosen == v.name,
-        )
-    }
+    val kemetoneState by KemeToneDownload.progress.collectAsState()
+    LaunchedEffect(Unit) { KemeToneDownload.refresh(ctx) }
 
     val neuralOptions = listOf(
         CharacterCast.Voices.AUTO to R.string.voice_neural_auto,
@@ -104,9 +48,6 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
         EdgeTts.VOICE_ANDREW to R.string.voice_neural_andrew,
         EdgeTts.VOICE_AVA to R.string.voice_neural_ava,
     )
-
-    val arabicSample = "ده مثال على صوت القراءة."
-    val englishSample = "This is a short reading voice sample."
 
     AlertDialog(
         onDismissRequest = dismiss,
@@ -126,9 +67,79 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 540.dp)
+                    .heightIn(max = 560.dp)
                     .verticalScroll(rememberScrollState())
             ) {
+                // 1. Primary Egyptian Arabic Offline Voice: KemeTone (on-demand 120 MB download)
+                Surface(
+                    color = if (useKemeTone) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(R.string.kemetone_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.kemetone_desc), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        when (kemetoneState.phase) {
+                            KemeToneDownload.Phase.INSTALLED -> {
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .clickable {
+                                            useKemeTone = true
+                                            store.useKemeTone = true
+                                            store.phoneVoiceChosen = false
+                                            Reader.send(ctx, Reader.ACTION_MODEL_REFRESH)
+                                            dismiss()
+                                        },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RadioButton(selected = useKemeTone, onClick = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        stringResource(if (useKemeTone) R.string.voice_in_use else R.string.kemetone_ready),
+                                        fontSize = 15.sp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
+                            }
+                            KemeToneDownload.Phase.DOWNLOADING -> {
+                                LinearProgressIndicator(
+                                    progress = { kemetoneState.fraction },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Text(
+                                    java.lang.String.format(
+                                        java.util.Locale.US,
+                                        stringResource(R.string.kemetone_downloading),
+                                        (kemetoneState.fraction * 100f).toInt(),
+                                    ),
+                                    fontSize = 15.sp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            else -> {
+                                if (kemetoneState.phase == KemeToneDownload.Phase.FAILED) {
+                                    Text(stringResource(R.string.kemetone_failed), fontSize = 15.sp, color = MaterialTheme.colorScheme.error)
+                                }
+                                Button(
+                                    onClick = {
+                                        KemeToneDownload.start(ctx) {
+                                            store.useKemeTone = true
+                                            store.phoneVoiceChosen = false
+                                            Reader.send(ctx, Reader.ACTION_MODEL_REFRESH)
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                ) {
+                                    Text(stringResource(R.string.kemetone_download))
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Multi-character novel casting toggle
                 Row(
                     Modifier
@@ -185,16 +196,18 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
 
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
-                // Curated ReadVox Neural Voices
+                // Curated ReadVox Neural Voices (online multi-character)
                 neuralOptions.forEach { (id, labelRes) ->
-                    val selected = neuralOn && neuralVoice == id
+                    val selected = !useKemeTone && neuralOn && neuralVoice == id
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
                             .clickable {
+                                useKemeTone = false
                                 neuralOn = true
                                 neuralVoice = id
+                                store.useKemeTone = false
                                 store.neuralOn = true
                                 store.neuralVoice = id
                                 store.phoneVoiceChosen = false
@@ -214,75 +227,7 @@ fun VoicePicker(ctx: Context, store: Store, dismiss: () -> Unit) {
                         }
                     }
                 }
-
-                if (BuildConfig.DEVICE_TTS) {
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                    TextButton(
-                        onClick = { showOffline = !showOffline },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.voice_device_section), fontSize = 15.sp)
-                    }
-                    if (showOffline) {
-                        VoicePickerBody(
-                            rows = rows,
-                            query = query,
-                            onQuery = { query = it },
-                            lang = lang,
-                            onLang = { lang = it },
-                            ready = ready,
-                            failed = failed,
-                            defaultChosen = !neuralOn && store.phoneVoiceChosen && chosen == null,
-                            onDismiss = dismiss,
-                            onDefault = {
-                                neuralOn = false
-                                store.voice = null; store.neuralOn = false; store.phoneVoiceChosen = true; chosen = null
-                                Reader.send(ctx, Reader.ACTION_VOICE)
-                                dismiss()
-                            },
-                            onFav = { name ->
-                                favs = if (name in favs) favs - name else favs + name
-                                store.favVoices = favs
-                            },
-                            onPick = { name ->
-                                neuralOn = false
-                                store.neuralOn = false; store.phoneVoiceChosen = true; store.voice = name; chosen = name
-                                Reader.send(ctx, Reader.ACTION_VOICE)
-                                dismiss()
-                            },
-                            onPreview = { name -> rows.firstOrNull { it.name == name }?.let { row ->
-                                val v = voices.firstOrNull { it.name == name }
-                                preview(engine, row, if (v?.locale?.language == "en") englishSample else arabicSample)
-                            } },
-                            onOpenTts = { runCatching { ctx.startActivity(Intent("com.android.settings.TTS_SETTINGS")) } },
-                            modifier = Modifier.heightIn(max = 320.dp),
-                        )
-                    }
-                }
             }
         },
     )
-}
-
-@Composable
-private fun readableLabel(tag: String, localeDisplayName: String): String {
-    val fusha = stringResource(R.string.voice_fusha_name)
-    val region = com.iamahmedgamal.reader.player.VoiceLabel.regionOf(tag)
-    val regional = if (region == null) "" else stringResource(
-        R.string.voice_regional_name, java.util.Locale("", region).displayCountry.ifBlank { region })
-    return com.iamahmedgamal.reader.player.VoiceLabel.label(
-        tag = tag,
-        localeDisplayName = localeDisplayName,
-        fusha = fusha,
-        regional = { regional }
-    )
-}
-
-private fun preview(engine: android.speech.tts.TextToSpeech?, row: VoiceRow, sample: String) {
-    runCatching {
-        engine ?: return
-        val v = engine.voices?.firstOrNull { it.name == row.name && !it.isNetworkConnectionRequired } ?: return
-        if (engine.setVoice(v) != TextToSpeech.SUCCESS) return
-        engine.speak(sample, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "preview")
-    }
 }

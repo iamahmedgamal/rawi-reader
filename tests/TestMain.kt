@@ -100,7 +100,7 @@ fun main() {
     // ---- provider policy
     val online = ProviderPolicy.State(ProviderPolicy.Kind.ONLINE_CACHED, true)
     val onDev = ProviderPolicy.State(ProviderPolicy.Kind.ON_DEVICE, true)
-    val sys = ProviderPolicy.State(ProviderPolicy.Kind.SYSTEM, true)
+    val sys = ProviderPolicy.State(ProviderPolicy.Kind.UNAVAILABLE, true)
     fun cond(net: Boolean = true, hit: Boolean = false, onlineOk: Boolean = true, metered: Boolean = false, meteredOk: Boolean = false) =
         ProviderPolicy.Conditions(networkOk = net, cacheHit = hit, onlineAllowed = onlineOk, meteredNetwork = metered, onlineOnMeteredOk = meteredOk)
     val ar = LangSplit.Lang.AR
@@ -114,9 +114,9 @@ fun main() {
     ck("metered blocked", ProviderPolicy.choose(ar, listOf(online, onDev, sys), cond(metered = true)).kind == ProviderPolicy.Kind.ON_DEVICE)
     ck("metered allowed", ProviderPolicy.choose(ar, listOf(online, onDev, sys), cond(metered = true, meteredOk = true)).kind == ProviderPolicy.Kind.ONLINE_CACHED)
     ck("online not ready", ProviderPolicy.choose(ar, listOf(ProviderPolicy.State(ProviderPolicy.Kind.ONLINE_CACHED, false), onDev, sys), cond()).kind == ProviderPolicy.Kind.ON_DEVICE)
-    ck("nothing ready -> system", ProviderPolicy.choose(ar, listOf(ProviderPolicy.State(ProviderPolicy.Kind.ONLINE_CACHED, false), ProviderPolicy.State(ProviderPolicy.Kind.ON_DEVICE, false), sys), cond(net = false)).kind == ProviderPolicy.Kind.SYSTEM)
+    ck("nothing ready -> system", ProviderPolicy.choose(ar, listOf(ProviderPolicy.State(ProviderPolicy.Kind.ONLINE_CACHED, false), ProviderPolicy.State(ProviderPolicy.Kind.ON_DEVICE, false), sys), cond(net = false)).kind == ProviderPolicy.Kind.UNAVAILABLE)
     ck("on-device cannot read", ProviderPolicy.choose(ar, listOf(online, ProviderPolicy.State(ProviderPolicy.Kind.ON_DEVICE, true, covers = false), sys), cond(net = false)).let {
-        it.kind == ProviderPolicy.Kind.SYSTEM && it.reason == ProviderPolicy.Reason.ON_DEVICE_CANNOT_READ })
+        it.kind == ProviderPolicy.Kind.UNAVAILABLE && it.reason == ProviderPolicy.Reason.ON_DEVICE_CANNOT_READ })
     ck("cooldown blocks retry", !ProviderPolicy.retryOnline(1_000L, 30_000L))
     ck("cooldown passes", ProviderPolicy.retryOnline(1_000L, 70_000L))
     ck("no failure retries", ProviderPolicy.retryOnline(null, 0L))

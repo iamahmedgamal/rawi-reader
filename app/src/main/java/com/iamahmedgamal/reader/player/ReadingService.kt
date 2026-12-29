@@ -231,11 +231,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "reader:tts").apply { setReferenceCounted(false) }
         channel()
         startFg()
-        // The build rejects the phone voice. Do not even bind a system TTS engine unless that
-        // option is explicitly enabled, and do not leave its initialization gate waiting forever.
-        if (com.iamahmedgamal.reader.BuildConfig.DEVICE_TTS) {
-            tts = TextToSpeech(this, this, if (googleTtsInstalled()) VoicePick.GOOGLE_ENGINE else null)
-        } else ttsInitDone = true
+        // ReadVox never falls back to robotic Android system TTS.
+        ttsInitDone = true
         loadLocalEngine()
     }
 
@@ -568,7 +565,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     // ---- playback ------------------------------------------------------------
 
-    private fun canPlayAudioNow(): Boolean = neuralReady() || speechEngine != null || (store.phoneVoiceChosen && ttsReady)
+    private fun canPlayAudioNow(): Boolean = neuralReady() || speechEngine != null
 
     private fun playNow() {
         val opened = doc ?: run { openLast(); return }
@@ -752,6 +749,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             SpeakStep.ChapterEnd -> { advanceChapter(); return }
             is SpeakStep.Sentence -> sentences[step.index]
         }
+        // Primary on-device Egyptian Arabic + hybrid English voice: KemeTone (24kHz, zero dropped words)
+        if (store.useKemeTone && speechEngine is KemeToneEngine && sIdx != onDeviceSkip) {
+            speakOnDevice(sIdx, s)
+            return
+        }
         val clip = cachedClipFor(sIdx)
         if (clip != null && playClip(clip)) return
         // The neural voice is the voice he chose: wait for this sentence's audio rather than read it in a
@@ -805,55 +807,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             return
         }
         if (playing) holdAwake()
-        // Reaching here means the bundled voice did not speak this sentence: this build has none, or its
-        // render failed for this sentence. Latin text is not a failure, it is simply not its language.
-        // A platform voice is never automatic, not even for English, and a failed local narrator
-        // cannot trigger a hidden upload or a voice the user did not choose.
-        if (!store.phoneVoiceChosen || !ttsReady || tts == null) {
-            markNeedsNetwork("local-unavailable")
-            return
-        }
-        val engine = requireNotNull(tts)
-        val arabic = Text.arabicRatio(s) > 0.3
-        // Egyptian Arabic first, then any Arabic the phone has, then the engine's default. This is only the
-        // request; the guard below is what actually stops Arabic being read in an English voice.
-        val r = localLanguage(engine, if (arabic) "ar" else "en")
-        if (r < TextToSpeech.LANG_AVAILABLE) { markNeedsNetwork("offline-voice-missing"); return }
-        Reader.state.value = Reader.state.value.copy(voiceFallback = true, voiceNeedsNetwork = false, voiceNeedsNetworkReason = "", voiceMissing = false)
-        if (arabic) {
-            // a success code is not proof: the voice actually selected has to be Arabic, and the probe
-            // has to have produced sound. Reading Arabic with an English voice is the failure we do not ship.
-            var state = VoiceGuard.fromLanguage(r, engine.voice?.locale?.language)
-            if (state == VoiceGuard.State.OK) state = probeState
-            if (VoiceGuard.blocksReading(state)) {
-                if (!Reader.state.value.voiceMissing) Reader.state.value = Reader.state.value.copy(
-                    voiceMissing = true,
-                    voiceWrongLocale = state == VoiceGuard.State.WRONG_LOCALE
-                )
-                markNeedsNetwork("offline-voice-missing")
-                return
-            }
-        }
-        save(); publish()
-        val full = spokenFor(s)
-        // resuming a paused sentence continues from the word he stopped in, not from its first letter
-        val now = System.currentTimeMillis()
-        val elapsed = Resume.speakingMs(spokenMs, spokenAt, now)
-        val from = SpeakRules.resumeOffset(full, curSentence == sIdx, lastChar, elapsed, rate)
-        spokenAt = now
-        spokenMs = 0L
-        spokenText = full
-        spokenFrom = from
-        lastChar = from
-        curSentence = sIdx
-        wordIdx = -1
-        save()
-        if (engine.speak(if (from > 0) full.substring(from) else full, TextToSpeech.QUEUE_FLUSH, null, "$gen:$sIdx") != TextToSpeech.SUCCESS) {
-            markNeedsNetwork("local-unavailable"); return
-        }
-        armWatch("$gen:$sIdx", full.length - from, false)
-        queuedIdx = -1
-        queueAhead(sIdx)
+        // Never fall back to Android's robotic system TextToSpeech. Report audio unavailable while
+        // keeping the reading screen (text, highlighting, navigation, progress) completely open.
+        markNeedsNetwork(if (neuralReady() && !online) "offline" else "local-unavailable")
     }
 
     /**
