@@ -19,8 +19,12 @@ object VoiceChoice {
      * An installed local candidate permits an explicit test request, not a claim of quality or runtime
      * readiness. A missing candidate leaves document reading available with no listening action.
      */
-    fun canRequestListening(localCandidateInstalled: Boolean, deviceVoiceEnabled: Boolean, phoneVoiceChosen: Boolean): Boolean =
-        localCandidateInstalled || phoneFallbackAllowed(deviceVoiceEnabled, phoneVoiceChosen)
+    fun canRequestListening(
+        localCandidateInstalled: Boolean,
+        deviceVoiceEnabled: Boolean,
+        phoneVoiceChosen: Boolean,
+        neuralEnabled: Boolean = false,
+    ): Boolean = neuralEnabled || localCandidateInstalled || phoneFallbackAllowed(deviceVoiceEnabled, phoneVoiceChosen)
 
 
     /**

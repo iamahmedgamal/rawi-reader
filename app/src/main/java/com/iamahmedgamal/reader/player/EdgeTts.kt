@@ -82,7 +82,7 @@ class EdgeTts(
         var timeOffsetMs = 0
 
         for ((index, seg) in valid.withIndex()) {
-            if (index > 0) runCatching { sleep(120) }
+            if (index > 0) runCatching { sleep(250) }
             val res = synthesize(
                 text = seg.text,
                 voice = seg.voiceId,

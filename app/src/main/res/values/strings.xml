@@ -340,4 +340,10 @@
     <string name="voice_expressive_toggle">Expressive storytelling</string>
     <string name="voice_expressive_desc">Natural tone for questions, exclamations, and whispers</string>
     <string name="voice_device_section">Offline device voices (fallback)</string>
+    <string name="rail_voice">Voice</string>
+    <string name="rail_timer">Sleep</string>
+    <string name="rail_text">Text</string>
+    <string name="lib_ready_tagline">Open PDF, EPUB, Word, or articles and listen with natural multi-character voices.</string>
+    <string name="lib_listen_row">Listen to book</string>
+    <string name="settings_voice_open">Voices &amp; characters</string>
 </resources>

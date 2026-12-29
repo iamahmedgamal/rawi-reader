@@ -74,11 +74,11 @@ object CharacterCast {
         const val AR_MALE_6 = "ar-KW-FahedNeural"
         const val AR_FEMALE_6 = "ar-KW-NouraNeural"
 
-        // English & Multilingual (speak English & Arabic seamlessly in the same voice)
-        const val EN_MALE_1 = "en-US-AndrewMultilingualNeural"
-        const val EN_FEMALE_1 = "en-US-AvaMultilingualNeural"
-        const val EN_MALE_2 = "en-US-BrianMultilingualNeural"
-        const val EN_FEMALE_2 = "en-US-EmmaMultilingualNeural"
+        // English Neural Voices (universally supported by Edge readaloud endpoint)
+        const val EN_MALE_1 = "en-US-AndrewNeural"
+        const val EN_FEMALE_1 = "en-US-AvaNeural"
+        const val EN_MALE_2 = "en-US-BrianNeural"
+        const val EN_FEMALE_2 = "en-US-EmmaNeural"
         const val EN_MALE_3 = "en-GB-RyanNeural"
         const val EN_FEMALE_3 = "en-GB-SoniaNeural"
 

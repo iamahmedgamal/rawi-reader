@@ -40,14 +40,12 @@ class ReaderVoiceSetupCheck {
             val location = java.lang.String.format(java.util.Locale.US, a.getString(R.string.chapter_of), 1, 1) +
                 " · " + java.lang.String.format(java.util.Locale.US, a.getString(R.string.reader_chapter_position), 0)
             compose.onNodeWithText(location).assertIsDisplayed()
-            compose.onNodeWithText(a.getString(R.string.reader_narrator_setup)).assertIsDisplayed()
             compose.onNodeWithText(a.getString(R.string.voice_unavailable)).assertDoesNotExist()
-            compose.onNodeWithContentDescription(a.getString(R.string.play)).assertDoesNotExist()
-            compose.onNodeWithContentDescription(a.getString(R.string.voice_title)).assertDoesNotExist()
-            compose.onNodeWithText(a.getString(R.string.pack_open)).assertDoesNotExist()
-            compose.onAllNodesWithText(a.getString(R.string.reader_setup_audio)).assertCountEquals(1)
-            compose.onNodeWithText(a.getString(R.string.reader_setup_audio)).performClick()
-            compose.onNodeWithText(a.getString(R.string.pack_title)).assertIsDisplayed()
+            compose.onNodeWithContentDescription(a.getString(R.string.play)).assertIsDisplayed()
+            compose.onNodeWithContentDescription(a.getString(R.string.voice_title)).assertIsDisplayed()
+            compose.onNodeWithContentDescription(a.getString(R.string.voice_title)).performClick()
+            compose.onNodeWithText(a.getString(R.string.voice_neural_section)).assertIsDisplayed()
+            compose.onNodeWithText(a.getString(R.string.voice_cast_toggle)).assertIsDisplayed()
             compose.onNodeWithText(a.getString(R.string.cancel)).performClick()
         } finally {
             compose.runOnIdle { Reader.state.value = original }

@@ -244,7 +244,7 @@ class MainActivity : ComponentActivity() {
 
     private fun canRequestAudio(): Boolean = com.iamahmedgamal.reader.player.VoiceChoice.canRequestListening(
         com.iamahmedgamal.reader.player.VoiceCatalog.installed(this),
-        BuildConfig.DEVICE_TTS, store.phoneVoiceChosen)
+        BuildConfig.DEVICE_TTS, store.phoneVoiceChosen, neuralEnabled = store.neuralOn)
 
     // ---------------------------------------------------------------- UI
 
@@ -443,12 +443,13 @@ class MainActivity : ComponentActivity() {
                     diacritizer = dstate,
                     onDiacritizer = { dl?.let { download -> settingsScope.launch { dstate = withContext(Dispatchers.IO) { download.start(); download.status() } } } },
                     onLanguage = { dialog = "lang" },
-                    onNarratorPack = { dialog = "narrator" },
+                    onNarratorPack = { dialog = "voice" },
                     onPlayStore = if (BuildConfig.ISOLATED_LAB) null else {
                         { if (!com.iamahmedgamal.reader.data.PlayStore.open(this@MainActivity)) errorMsg = getString(R.string.play_store_unavailable) }
                     },
                 )
             }
+            "voice" -> VoicePicker(this@MainActivity, store) { dialog = null }
             "narrator" -> com.iamahmedgamal.reader.ui.NarratorPackDialog(
                 onDismiss = { dialog = null },
                 onReady = {
@@ -780,7 +781,7 @@ class MainActivity : ComponentActivity() {
         val chapterPosition = com.iamahmedgamal.reader.ui.ReaderChapterPosition.from(
             st.sentIdx, st.sentCount, st.chapterIdx, st.chapterTitles.size, st.bookFinished)
         val narratorSetupNeeded = !com.iamahmedgamal.reader.player.VoiceChoice.canRequestListening(
-            bundledVoice, BuildConfig.DEVICE_TTS, store.phoneVoiceChosen)
+            bundledVoice, BuildConfig.DEVICE_TTS, store.phoneVoiceChosen, neuralEnabled = store.neuralOn)
         val showNarratorSetup = narratorSetupNeeded && !st.playing
         androidx.activity.compose.BackHandler { screen = "library"; docs = store.list() }
         Scaffold(topBar = {
@@ -789,15 +790,16 @@ class MainActivity : ComponentActivity() {
                 onBack = { screen = "library"; docs = store.list() },
                 onChapters = { chapters = true },
                 onSearch = { search = true },
-                onVoice = if (showNarratorSetup) null else ({ pack = true }))
+                onVoice = { voice = true })
         }, bottomBar = {
             ReaderPlayerRail(
                 playing = st.playing, rateLabel = com.iamahmedgamal.reader.player.SpeedChoice.label(st.rate),
                 timerLabel = timerLabel,
-                onNarratorSetup = if (showNarratorSetup) ({ pack = true }) else null,
+                voiceLoading = st.voiceLoading,
+                onNarratorSetup = if (showNarratorSetup) ({ voice = true }) else null,
+                onVoice = { voice = true },
                 onPrevious = { Reader.send(this@MainActivity, Reader.ACTION_PREV) },
                 onToggle = {
-                    // The read-only rail exposes setup instead of this action.
                     Reader.send(this@MainActivity, Reader.ACTION_TOGGLE)
                 },
                 onNext = { Reader.send(this@MainActivity, Reader.ACTION_NEXT) },
@@ -1047,11 +1049,23 @@ class MainActivity : ComponentActivity() {
                 // What reads the book: the bundled voice states itself, a build without one keeps the picker.
                 // the voice that is reading, named: the neural voice when it is on, otherwise whatever the
                 // phone is set to. A voice that needs a connection says so on the same line.
-                val playingVoice = if (store.phoneVoiceChosen) st.voiceName ?: stringResource(R.string.voice_phone_reading)
-                    else if (com.iamahmedgamal.reader.player.SupertonicEngine.installed(this@MainActivity)) {
-                        val preset = getSharedPreferences("supertonic_pack", MODE_PRIVATE).getInt("preset", 0).coerceIn(0,9)
+                val playingVoice = when {
+                    store.neuralOn -> when (store.neuralVoice) {
+                        com.iamahmedgamal.reader.player.EdgeTts.VOICE_SHAKIR -> stringResource(R.string.voice_neural_shakir)
+                        com.iamahmedgamal.reader.player.EdgeTts.VOICE_SALMA -> stringResource(R.string.voice_neural_salma)
+                        com.iamahmedgamal.reader.player.EdgeTts.VOICE_HAMED -> stringResource(R.string.voice_neural_hamed)
+                        com.iamahmedgamal.reader.player.EdgeTts.VOICE_ZARIYAH -> stringResource(R.string.voice_neural_zariyah)
+                        com.iamahmedgamal.reader.player.EdgeTts.VOICE_ANDREW -> stringResource(R.string.voice_neural_andrew)
+                        com.iamahmedgamal.reader.player.EdgeTts.VOICE_AVA -> stringResource(R.string.voice_neural_ava)
+                        else -> stringResource(R.string.voice_neural_auto)
+                    }
+                    store.phoneVoiceChosen -> st.voiceName ?: stringResource(R.string.voice_phone_reading)
+                    com.iamahmedgamal.reader.player.SupertonicEngine.installed(this@MainActivity) -> {
+                        val preset = getSharedPreferences("supertonic_pack", MODE_PRIVATE).getInt("preset", 0).coerceIn(0, 9)
                         java.lang.String.format(java.util.Locale.US, stringResource(R.string.pack_current_preset), preset + 1)
-                    } else stringResource(if (bundledVoice) R.string.voice_experimental else R.string.voice_not_installed_label)
+                    }
+                    else -> stringResource(if (bundledVoice) R.string.voice_experimental else R.string.voice_not_installed_label)
+                }
                 // Tashkeel is a property of the book, not of the app: a vocalised book keeps its marks and
                 // prose does not. Shown only for a book that kept the text it arrived with, because only
                 // that book can be re-derived.
@@ -1103,15 +1117,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                if (!showNarratorSetup) VoiceLine(playingVoice) { details = false; pack = true }
-                // The bundled voice could not speak: one plain sentence saying what happened. No choice is
-                // offered and there is nothing to dismiss; the phone's voices are not a menu.
-                // The voice has three states and each one says what is true: the good voice reading (nothing
-                // to show), the good voice unavailable with the reason and a button that offers the phone's
-                // voice, and the phone's voice reading because someone pressed that button. The phone's voice
-                // is never reached on its own: it is the voice he rejected.
-                // The card below only says "needs internet" when the phone really has no network; a
-                // service that dropped the connection is reported as the service's problem.
+                VoiceLine(playingVoice) { details = false; voice = true }
                 if (st.voiceLoading && !showNarratorSetup) Text(stringResource(R.string.voice_loading), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                 if (st.voiceFallback && BuildConfig.DEVICE_TTS) {
                     Column(Modifier.padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1125,15 +1131,19 @@ class MainActivity : ComponentActivity() {
                     Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.padding(top = 8.dp).fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(R.string.voice_local_unavailable_title), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                            val isNet = st.voiceNeedsNetworkReason in setOf("offline", "refused", "rate", "silent", "paragraph")
+                            Text(stringResource(if (isNet) R.string.voice_needs_network_title else R.string.voice_local_unavailable_title),
+                                style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                             Text(stringResource(when {
+                                st.voiceNeedsNetworkReason == "offline" -> R.string.voice_needs_network_offline
+                                st.voiceNeedsNetworkReason == "rate" || st.voiceNeedsNetworkReason == "refused" -> R.string.voice_needs_network_busy
+                                st.voiceNeedsNetworkReason == "paragraph" -> R.string.voice_needs_network_paragraph
                                 st.voiceNeedsNetworkReason == "local-timeout" -> R.string.voice_local_timeout_body
-                                BuildConfig.DEVICE_TTS && st.voiceNeedsNetworkReason == "offline-voice-missing" -> R.string.voice_offline_missing
-                                else -> R.string.voice_local_unavailable_body
+                                st.voiceNeedsNetworkReason == "offline-voice-missing" -> R.string.voice_offline_missing
+                                else -> if (isNet) R.string.voice_service_trouble else R.string.voice_local_unavailable_body
                             }),
                                 style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
                             if (!showNarratorSetup) {
-                                if (BuildConfig.DEVICE_TTS) TextButton({ details = false; voice = true }) { Text(stringResource(R.string.voice_use_phone)) }
                                 TextButton({ Reader.send(this@MainActivity, Reader.ACTION_RETRY_VOICE) }) { Text(stringResource(R.string.voice_retry)) }
                             }
                         }

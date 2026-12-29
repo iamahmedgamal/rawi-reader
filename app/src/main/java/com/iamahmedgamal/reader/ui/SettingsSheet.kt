@@ -110,7 +110,7 @@ internal fun SettingsSheetBody(
         )
         if (onNarratorPack != null) {
             androidx.compose.material3.TextButton(onNarratorPack, Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                Text(stringResource(R.string.pack_open), fontSize = 15.sp)
+                Text(stringResource(R.string.settings_voice_open), fontSize = 15.sp)
             }
         }
         if (onLanguage != null) {

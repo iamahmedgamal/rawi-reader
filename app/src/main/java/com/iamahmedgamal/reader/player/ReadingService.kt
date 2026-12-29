@@ -568,11 +568,11 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
 
     // ---- playback ------------------------------------------------------------
 
-    private fun canPlayAudioNow(): Boolean = speechEngine != null || (store.phoneVoiceChosen && ttsReady)
+    private fun canPlayAudioNow(): Boolean = neuralReady() || speechEngine != null || (store.phoneVoiceChosen && ttsReady)
 
     private fun playNow() {
         val opened = doc ?: run { openLast(); return }
-        if (!engineInitDone || (speechEngine == null && store.phoneVoiceChosen && !ttsInitDone)) { pendingPlay = true; publish(); return }
+        if (!neuralReady() && (!engineInitDone || (speechEngine == null && store.phoneVoiceChosen && !ttsInitDone))) { pendingPlay = true; publish(); return }
         // A stale media-session Play action must not reset a completed book, request audio focus,
         // or start a rejected engine merely because the user opened the text reader.
         if (!canPlayAudioNow()) { markNeedsNetwork("local-unavailable"); return }
@@ -760,12 +760,13 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         // costs the twenty-second timeout on every sentence, which reads as a broken app. One check
         // before the first attempt sends the sentence straight to the bundled voice instead.
         val online = hasValidatedInternet()
-        if (neuralReady() && online) {
+        if (neuralReady()) {
+            if (!online) {
+                markNeedsNetwork("offline")
+                return
+            }
             val text = sentences.getOrNull(sIdx).orEmpty()
             val key = AudioCache.key(store.neuralVoice, settingsFor(sIdx), text)
-            // a paragraph that already failed twice, or a wait the endpoint asked for, means this sentence
-            // is not asked for now. It is read with the phone's voice only if the person pressed the
-            // button that names it; otherwise the screen says what happened and offers that button.
             val stopped = key in paraImpossible || !neuralAllowed()
             if (stopped && !store.phoneVoiceChosen) {
                 markNeedsNetwork(if (key in paraImpossible) "paragraph" else neuralFailReason.ifBlank { "silent" })
@@ -775,6 +776,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                 neuralWaitFor = sIdx
                 pendingPlay = true
                 prefetchAround(sIdx)
+                publish()
                 return
             }
         }
@@ -1094,7 +1096,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
             ocrStoppedPage = d?.id?.let { store.ocrNote(it) },
             ocrRetryable = d?.id?.let { store.ocrNext(it) != null && store.sourcePdf(it).isFile } == true,
             bookFinished = d?.id?.let { store.finished(it) } == true,
-            voiceLoading = !engineInitDone || (pendingPlay && !ttsInitDone),
+            voiceLoading = if (neuralReady()) (pendingPlay && fetching) else (!engineInitDone || (pendingPlay && !ttsInitDone)),
             page = pg,
             word = wordIdx,
             spoken = spokenText,

@@ -156,8 +156,10 @@ fun LibraryScreen(
                             Icon(Icons.Default.Close, stringResource(R.string.lib_clear_search))
                         }
                     })
-                Text(stringResource(if (canRequestAudio) R.string.lib_audio_experimental else R.string.lib_audio_unavailable),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+                if (!canRequestAudio) {
+                    Text(stringResource(R.string.lib_audio_unavailable),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+                }
             }
         }
         last?.takeIf { query.isBlank() }?.let { r -> item(span = { GridItemSpan(maxLineSpan) }) {
@@ -180,7 +182,9 @@ fun LibraryScreen(
         }
         items(filtered, key = { it.id }) { r ->
             val showDrop = scanBytesOf(r.id) > 80L * 1024 * 1024
-            if (compact) BookRow(r, onOpen = { onOpen(r) }, onDelete = { onDelete(r) },
+            if (compact) BookRow(r, onOpen = { onOpen(r) },
+                onListen = if (canRequestAudio && r.status != LibraryView.Status.SCANNING) ({ onListen(r) }) else null,
+                onDelete = { onDelete(r) },
                 onDropScan = { onDropScan(r) }, showDrop = showDrop)
             else BookCell(r, onOpen = { onOpen(r) }, onDelete = { onDelete(r) },
                 onDropScan = { onDropScan(r) }, showDrop = showDrop)
@@ -190,10 +194,17 @@ fun LibraryScreen(
     sheet()
 }
 
-/** A complete document row on compact screens. The entire row opens the book; its 48dp menu
- * remains a separate action. Real scan progress is shown only when the source has a page count. */
+/** A complete document row on compact screens. The entire row opens the book; its play and menu
+ * buttons remain separate 48dp actions. Real scan progress is shown only when the source has a page count. */
 @Composable
-private fun BookRow(r: LibRow, onOpen: () -> Unit, onDelete: () -> Unit, onDropScan: () -> Unit, showDrop: Boolean) {
+private fun BookRow(
+    r: LibRow,
+    onOpen: () -> Unit,
+    onListen: (() -> Unit)? = null,
+    onDelete: () -> Unit,
+    onDropScan: () -> Unit,
+    showDrop: Boolean,
+) {
     Column {
         Row(Modifier.fillMaxWidth().heightIn(min = 88.dp).clickable(onClick = onOpen).padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -211,6 +222,11 @@ private fun BookRow(r: LibRow, onOpen: () -> Unit, onDelete: () -> Unit, onDropS
                     ScanProgress(r.scanDone, r.scanTotal, Modifier.fillMaxWidth())
                     Text(numberLabel(R.string.lib_scanning_progress, r.scanDone, r.scanTotal),
                         fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            if (onListen != null) {
+                IconButton(onClick = onListen, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.PlayArrow, stringResource(R.string.lib_listen_row), tint = MaterialTheme.colorScheme.primary)
                 }
             }
             RowMenu(onDelete, if (showDrop) onDropScan else null)
@@ -482,7 +498,7 @@ private fun FirstBook(busy: Boolean, onPick: () -> Unit, showImportProgress: Boo
         }
         Text(stringResource(R.string.lib_scan_hint), fontSize = 15.sp, textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(stringResource(if (canRequestAudio) R.string.lib_audio_experimental else R.string.lib_audio_unavailable),
+        Text(stringResource(if (canRequestAudio) R.string.lib_ready_tagline else R.string.lib_audio_unavailable),
             fontSize = 15.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (busy && showImportProgress) {
             LinearProgressIndicator(Modifier.fillMaxWidth())

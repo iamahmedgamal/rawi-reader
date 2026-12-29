@@ -351,4 +351,10 @@
     <string name="voice_expressive_toggle">قراءة تعبيرية تفاعلية</string>
     <string name="voice_expressive_desc">تفاعل طبيعي مع الأسئلة والتعجب والهمس والحوار</string>
     <string name="voice_device_section">أصوات الجهاز من غير نت (احتياطي)</string>
+    <string name="rail_voice">الصوت</string>
+    <string name="rail_timer">مؤقت</string>
+    <string name="rail_text">الخط</string>
+    <string name="lib_ready_tagline">افتح كتب PDF أو EPUB أو ملفات نصية واسمعها بأصوات طبيعية وشخصيات متعددة.</string>
+    <string name="lib_listen_row">استمع للكتاب</string>
+    <string name="settings_voice_open">الأصوات والشخصيات</string>
 </resources>
