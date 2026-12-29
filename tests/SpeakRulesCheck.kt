@@ -67,7 +67,7 @@ fun main() {
     ck("wrong sentence completion is ignored", !SpeakRules.acceptsClip(7, 7, 1, 2, true))
     ck("wrong generation completion is ignored", !SpeakRules.acceptsClip(6, 7, 2, 2, true))
     ck("paused clip completion ignored", !SpeakRules.acceptsClip(7, 7, 2, 2, false))
-    ck("document speech never uploads", !VoicePrivacy.ONLINE_BOOK_SPEECH)
+    ck("expressive neural narration enabled", VoicePrivacy.ONLINE_BOOK_SPEECH)
     ck("local supported platform voice accepted", VoicePrivacy.localPlatformVoice(false, true))
     ck("network platform voice rejected", !VoicePrivacy.localPlatformVoice(true, true))
     ck("wrong language platform voice rejected", !VoicePrivacy.localPlatformVoice(false, false))

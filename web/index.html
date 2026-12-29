@@ -4,86 +4,195 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="assets/readvoxa-icon.svg">
-<title id="title">أدوات ⁦ReadVoxa⁩</title>
+<title id="title">أدوات ⁦ReadVox⁩</title>
 <style>
-  :root { color-scheme: light dark; --paper:#FAF6F0; --surface:#FFFFFF; --ink:#241E1B; --muted:#645D55; --accent:#963D24; --line:#C9BAAE; }
-  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 16px; line-height: 1.7; background:var(--paper); color:var(--ink); }
-  .brand-header { display:flex; align-items:center; gap:12px; }
-  .brand-header img { width:40px; height:40px; }
-  h1 { font-size: 1.4rem; margin:0; } h2 { font-size: 1.1rem; margin-top: 2em; }
-  textarea, input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; margin-top: 4px; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; }
-  textarea { min-height: 110px; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
-  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color:var(--ink); cursor: pointer; min-height:48px; }
-  button:active, button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-  .out { white-space: pre-wrap; border: 1px dashed var(--line); border-radius: 8px; padding: 8px; min-height: 1.5em; }
-  .note { font-size: 0.875rem; color:var(--muted); }
-  .ymd { display: flex; gap: 8px; } .ymd label { flex: 1; }
-  footer { margin-top: 3em; font-size: 0.875rem; color:var(--muted); }
+  :root {
+    color-scheme: light dark;
+    --paper: #FAF6F0;
+    --surface: #FFFFFF;
+    --surface-alt: #F3ECE2;
+    --ink: #241E1B;
+    --muted: #645D55;
+    --accent: #963D24;
+    --accent-ink: #FFFFFF;
+    --line: #DCCFC1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 20px 16px 48px;
+    line-height: 1.75;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .brand-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  .brand-id { display: flex; align-items: center; gap: 12px; }
+  .brand-header img { width: 42px; height: 42px; }
+  h1 { font-size: 1.45rem; margin: 0; letter-spacing: -0.01em; }
+  .pill {
+    font-size: 0.85rem;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--surface-alt);
+    color: var(--accent);
+    text-decoration: none;
+    border: 1px solid var(--line);
+  }
+  .pill:hover { border-color: var(--accent); }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 16px;
+    margin-top: 18px;
+  }
+  .card h2 { font-size: 1.12rem; margin: 0 0 10px; color: var(--accent); }
+  textarea, input {
+    width: 100%;
+    font: inherit;
+    padding: 10px 12px;
+    margin-top: 4px;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  textarea { min-height: 112px; resize: vertical; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  button {
+    font: inherit;
+    font-size: 0.94rem;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--surface-alt);
+    color: var(--ink);
+    cursor: pointer;
+    min-height: 48px;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+  button:hover { border-color: var(--accent); }
+  button:active, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .out {
+    white-space: pre-wrap;
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    min-height: 2em;
+    background: var(--paper);
+  }
+  .note { font-size: 0.9rem; color: var(--muted); margin: 8px 0; }
+  .ymd { display: flex; gap: 8px; }
+  .ymd label { flex: 1; font-size: 0.92rem; color: var(--muted); }
+  footer {
+    margin-top: 28px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 0.875rem;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  footer a { color: var(--accent); }
   @media (prefers-color-scheme: dark) {
-    :root { --paper:#171512; --surface:#211D19; --ink:#F4EEE6; --muted:#C1B5A6; --accent:#EFAE88; --line:#766A5E; }
+    :root {
+      --paper: #171512;
+      --surface: #211D19;
+      --surface-alt: #2B2520;
+      --ink: #F4EEE6;
+      --muted: #C1B5A6;
+      --accent: #EFAE88;
+      --accent-ink: #171512;
+      --line: #3F372F;
+    }
   }
 </style>
 </head>
 <body>
   <header class="brand-header">
-    <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readvoxa-mark-dark.svg"><img src="assets/readvoxa-mark-light.svg" alt="" width="40" height="40"></picture>
-    <h1 id="brand">أدوات ⁦ReadVoxa⁩</h1>
+    <div class="brand-id">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readvoxa-mark-dark.svg"><img src="assets/readvoxa-mark-light.svg" alt="" width="42" height="42"></picture>
+      <h1 id="brand">أدوات ⁦ReadVox⁩</h1>
+    </div>
+    <a class="pill" href="privacy.html">سياسة الخصوصية / Privacy</a>
   </header>
-  <p class="note">كل شيء يعمل على جهازك. لا يُرفع أي ملف أو نص إلى أي خادم.</p>
+  <p class="note">كل شيء يعمل محلياً داخل متصفحك. لا يُرفع أي ملف أو نص إلى أي خادم.</p>
 
-  <h2>نص عربي</h2>
-  <textarea id="tin" placeholder="اكتب أو الصق النص هنا"></textarea>
-  <div class="row">
-    <button data-op="tashkeel">إزالة التشكيل</button>
-    <button data-op="tatweel">بلا تطويل</button>
-    <button data-op="normalize">توحيد الألف والياء</button>
-    <button data-op="east">أرقام إلى ٠١٢٣</button>
-    <button data-op="west">أرقام إلى 123</button>
-    <button data-op="words">الرقم كلمات</button>
-  </div>
-  <div class="out" id="tout"></div>
+  <section class="card">
+    <h2>نص عربي</h2>
+    <textarea id="tin" placeholder="اكتب أو الصق النص هنا"></textarea>
+    <div class="row">
+      <button data-op="tashkeel">إزالة التشكيل</button>
+      <button data-op="tatweel">بلا تطويل</button>
+      <button data-op="normalize">توحيد الألف والياء</button>
+      <button data-op="east">أرقام إلى ٠١٢٣</button>
+      <button data-op="west">أرقام إلى 123</button>
+      <button data-op="words">الرقم كلمات</button>
+    </div>
+    <div class="out" id="tout"></div>
+  </section>
 
-  <h2>التواريخ (هجري)</h2>
-  <div class="ymd">
-    <label>السنة<input id="dy" inputmode="numeric"></label>
-    <label>الشهر<input id="dm" inputmode="numeric"></label>
-    <label>اليوم<input id="dd" inputmode="numeric"></label>
-  </div>
-  <div class="row">
-    <button id="tohijri">إلى هجري</button>
-    <button id="togreg">إلى ميلادي</button>
-  </div>
-  <div class="out" id="dout"></div>
-  <p class="note">تقويم حسابي: قد يختلف يوما عن التقويم الرسمي (أم القرى).</p>
+  <section class="card">
+    <h2>التواريخ (هجري وميلادي)</h2>
+    <div class="ymd">
+      <label>السنة<input id="dy" inputmode="numeric"></label>
+      <label>الشهر<input id="dm" inputmode="numeric"></label>
+      <label>اليوم<input id="dd" inputmode="numeric"></label>
+    </div>
+    <div class="row">
+      <button id="tohijri">إلى هجري</button>
+      <button id="togreg">إلى ميلادي</button>
+    </div>
+    <div class="out" id="dout"></div>
+    <p class="note">تقويم حسابي: قد يختلف يوما عن التقويم الرسمي (أم القرى).</p>
+  </section>
 
-  <h2>PDF</h2>
-  <div class="row">
-    <button data-pdf="merge">دمج ملفات PDF</button>
-    <button data-pdf="split">تقسيم PDF</button>
-    <button data-pdf="unlock">فك القفل</button>
-    <button data-pdf="text">PDF إلى نص</button>
-    <button data-pdf="images">صور إلى PDF</button>
-    <button data-pdf="compress">ضغط (خفيف)</button>
-  </div>
-  <p class="note" id="pnote">للتقسيم: اكتب الصفحات أولا، مثال 1-3،5</p>
-  <input id="ranges" placeholder="1-3،5" style="max-width:200px">
-  <input type="file" id="pfile" multiple style="display:none">
-  <div class="out" id="pout"></div>
+  <section class="card">
+    <h2>أدوات PDF</h2>
+    <div class="row">
+      <button data-pdf="merge">دمج ملفات PDF</button>
+      <button data-pdf="split">تقسيم PDF</button>
+      <button data-pdf="unlock">فك القفل</button>
+      <button data-pdf="text">PDF إلى نص</button>
+      <button data-pdf="images">صور إلى PDF</button>
+      <button data-pdf="compress">ضغط (خفيف)</button>
+    </div>
+    <p class="note" id="pnote">للتقسيم: اكتب الصفحات أولا، مثال 1-3،5</p>
+    <input id="ranges" placeholder="1-3،5" style="max-width:220px">
+    <input type="file" id="pfile" multiple style="display:none">
+    <div class="out" id="pout"></div>
+  </section>
 
-  <h2>OCR عربي</h2>
-  <div class="row">
-    <button data-ocr="image">امسح صورة</button>
-    <button data-ocr="pdf">امسح PDF (أول ١٠ صفحات)</button>
-  </div>
-  <p class="note">يعمل داخل المتصفح عبر Tesseract (نموذج عربي يُحمَّل مرة واحدة).</p>
-  <div class="row" id="oactions" style="display:none">
-    <button id="ocopy">نسخ النص</button>
-    <button id="osave">حفظ كملف نصي</button>
-  </div>
-  <div class="out" id="oout"></div>
+  <section class="card">
+    <h2>OCR عربي داخل المتصفح</h2>
+    <div class="row">
+      <button data-ocr="image">امسح صورة</button>
+      <button data-ocr="pdf">امسح PDF (أول ١٠ صفحات)</button>
+    </div>
+    <p class="note">يعمل داخل المتصفح عبر Tesseract (نموذج عربي يُحمَّل مرة واحدة).</p>
+    <div class="row" id="oactions" style="display:none">
+      <button id="ocopy">نسخ النص</button>
+      <button id="osave">حفظ كملف نصي</button>
+    </div>
+    <div class="out" id="oout"></div>
+  </section>
 
-  <footer id="foot"></footer>
+  <footer>
+    <span id="foot"></span>
+    <a href="privacy.html">سياسة الخصوصية</a>
+  </footer>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

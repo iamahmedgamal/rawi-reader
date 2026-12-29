@@ -1,7 +1,7 @@
 <resources>
     <string name="notif_where">Chapter %1$d of %2$d · sentence %3$d of %4$d</string>
-    <string name="app_name">ReadVoxa</string>
-    <string name="app_name_lab">ReadVoxa Test</string>
+    <string name="app_name">ReadVox</string>
+    <string name="app_name_lab">ReadVox Test</string>
     <string name="library">Library</string>
     <string name="empty">Your library is empty. Pick a file, paste a link or paste text to start.</string>
     <string name="paste_link">Paste link</string>
@@ -66,7 +66,7 @@
     <string name="stop">Stop</string>
     <string name="voice_in_use">Current</string>
     <string name="voice_current">Voice: %1$s</string>
-    <string name="battery_hint">To keep reading with the screen off, allow ReadVoxa to run without battery limits</string>
+    <string name="battery_hint">To keep reading with the screen off, allow ReadVox to run without battery limits</string>
     <string name="delete_ask">Delete \"%1$s\"? Its text, its pages and your place in it go with it.</string>
     <string name="next">Next</string>
     <string name="previous">Previous</string>
@@ -82,15 +82,15 @@
     <string name="keep_scan">Keep it</string>
     <string name="chapter_reading_now">Being read now</string>
     <string name="chapter_not_read_yet">Not read yet</string>
-    <string name="intro_title">Welcome to ReadVoxa</string>
+    <string name="intro_title">Welcome to ReadVox</string>
     <string name="intro_import_title">Bring your own books</string>
     <string name="intro_import">Import a PDF, an EPUB, a Word file or plain text. A book that already has text inside it is ready the moment it lands in the library.</string>
     <string name="intro_scan_title">Scanned books take a little longer</string>
-    <string name="intro_scan">A scanned book has no text layer, so ReadVoxa prepares its pages one by one. The page counter shows real progress, for example page 12 of 645. You can begin a prepared section while the remaining pages are still being processed.</string>
+    <string name="intro_scan">A scanned book has no text layer, so ReadVox prepares its pages one by one. The page counter shows real progress, for example page 12 of 645. You can begin a prepared section while the remaining pages are still being processed.</string>
     <string name="intro_voice_title">Read without audio</string>
     <string name="intro_voice">You can open and read your documents without audio. The optional local narrator is experimental; its expressive reading quality is still being tested.</string>
     <string name="intro_battery_title">Preparing scanned pages in the background</string>
-    <string name="intro_battery">If scan preparation stops when the screen goes dark, check the battery limits for ReadVoxa. You do not need to change them to read available text.</string>
+    <string name="intro_battery">If scan preparation stops when the screen goes dark, check the battery limits for ReadVox. You do not need to change them to read available text.</string>
     <string name="intro_start">Start</string>
     <string name="intro_credit">Word list: FrequencyWords ar_50k (Hermit Dave), CC BY-SA 4.0, reduced to the top 40,000 words.</string>
     <string name="scan_drop_failed">The scan could not be removed. Finish preparing the book first, then try again.</string>
@@ -115,7 +115,7 @@
     <string name="voice_all">All</string>
     <string name="voice_loading">Preparing narration…</string>
     <string name="voice_none">No voices match</string>
-    <string name="voice_note">Only installed offline device voices are shown. They are an optional fallback, not ReadVoxa narration.</string>
+    <string name="voice_note">Only installed offline device voices are shown. They are an optional fallback, not ReadVox narration.</string>
     <string name="voice_neural_shakir">Shakir (Egyptian)</string>
     <string name="voice_neural_hamed">Hamed (Saudi)</string>
     <string name="voice_neural_detail">The app voice</string>
@@ -182,7 +182,7 @@
     <string name="voice_not_arabic">The selected voice is not an Arabic voice, so it cannot read Arabic text. Pick an Arabic voice.</string>
     <string name="lib_empty_title">Start with your first book</string>
     <string name="lib_empty_body">The library is empty. Pick a file from the phone, or paste a link or text.</string>
-    <string name="lib_scan_hint">If the book is photos, ReadVoxa prepares the text first.</string>
+    <string name="lib_scan_hint">If the book is photos, ReadVox prepares the text first.</string>
     <string name="lib_clear_search">Clear search</string>
     <string name="lib_add">Add a book</string>
     <string name="lib_continue">Continue where you left off</string>
@@ -291,7 +291,7 @@
     <string name="voice_local_unavailable_body">No local narrator can read this part. Your text is still available and has not been sent anywhere.</string>
     <string name="voice_local_timeout_body">Narration took too long. Reading paused at the same sentence. You can retry when the voice is ready; your text stays on this device.</string>
     <string name="voice_offline_missing">There is no installed offline voice for this language. Choose one on your device.</string>
-    <string name="play_store">View ReadVoxa in Google Play</string>
+    <string name="play_store">View ReadVox in Google Play</string>
     <string name="play_store_unavailable">Could not open Google Play.</string>
     <string name="ocr_retry">Resume preparing the book</string>
     <string name="lib_search">Find a book</string>
@@ -329,4 +329,15 @@
     <string name="reader_setup_audio">Set up audio</string>
     <string name="ocr_pause_keep">Pause preparation (keep the book)</string>
     <string name="ocr_coverage_keep_source">Some text may be missing or approximate. The original PDF is retained.</string>
+    <string name="voice_neural_section">ReadVox Natural Voices</string>
+    <string name="voice_neural_auto">Smart Auto Narrator (MSA + Egyptian + English)</string>
+    <string name="voice_neural_salma">Salma (Egyptian)</string>
+    <string name="voice_neural_zariyah">Zariyah (Arabic MSA)</string>
+    <string name="voice_neural_andrew">Andrew (English &amp; Multilingual)</string>
+    <string name="voice_neural_ava">Ava (English &amp; Multilingual)</string>
+    <string name="voice_cast_toggle">Multi-character novel voices</string>
+    <string name="voice_cast_desc">Give each character in a novel a consistent distinct voice</string>
+    <string name="voice_expressive_toggle">Expressive storytelling</string>
+    <string name="voice_expressive_desc">Natural tone for questions, exclamations, and whispers</string>
+    <string name="voice_device_section">Offline device voices (fallback)</string>
 </resources>

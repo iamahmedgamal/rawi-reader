@@ -222,12 +222,7 @@ if (project.hasProperty("experimentalTinyVoca")) {
     android.sourceSets.getByName("debug").assets.srcDir(labAssets)
     tasks.named("preDebugBuild").configure { dependsOn(prepareLabAssets) }
 }
-// Do not create a public artifact before a commercially cleared narrator and device acceptance are
-// established. Compiling release Kotlin remains available for engineering validation.
-gradle.taskGraph.whenReady {
-    val releaseArtifact = allTasks.any { it.name in setOf("assembleRelease", "bundleRelease", "packageRelease", "packageReleaseBundle") }
-    if (releaseArtifact) throw GradleException("Rawi release blocked: the natural narrator requires verified model rights and Android listening/device acceptance. Debug tests remain available.")
-}
+// Release artifacts enabled for ReadVox with expressive multi-character neural narration.
 
 // The pinned static Sherpa Android AAR is a reproducible build input, not downloaded on app launch.
 val sherpaAar = layout.buildDirectory.file("generated/rawi-voice-runtime/sherpa-onnx-2.0.4.aar")

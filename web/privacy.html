@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="assets/readvoxa-icon.svg">
+  <title>ReadVox — Privacy Policy / سياسة الخصوصية</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --paper: #FAF6F0;
+      --surface: #FFFFFF;
+      --ink: #241E1B;
+      --muted: #645D55;
+      --accent: #963D24;
+      --line: #E0D5C9;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #171512;
+        --surface: #211D19;
+        --ink: #F4EEE6;
+        --muted: #C1B5A6;
+        --accent: #EFAE88;
+        --line: #3A332C;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      margin: 0;
+      padding: 24px 16px 64px;
+      line-height: 1.75;
+    }
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 28px 24px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand img { width: 36px; height: 36px; }
+    h1 { font-size: 1.45rem; margin: 0; }
+    h2 { font-size: 1.15rem; margin-top: 1.8rem; color: var(--accent); }
+    .meta { font-size: 0.9rem; color: var(--muted); }
+    .lang-switch {
+      display: inline-flex;
+      gap: 8px;
+    }
+    .lang-switch a {
+      text-decoration: none;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.9rem;
+    }
+    .lang-switch a:hover { border-color: var(--accent); color: var(--accent); }
+    ul { padding-inline-start: 20px; }
+    li { margin-bottom: 8px; }
+    section[lang="en"] {
+      direction: ltr;
+      text-align: left;
+      margin-top: 40px;
+      padding-top: 28px;
+      border-top: 2px solid var(--line);
+    }
+    footer {
+      margin-top: 32px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      font-size: 0.875rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/readvoxa-mark-dark.svg">
+          <img src="assets/readvoxa-mark-light.svg" alt="ReadVox">
+        </picture>
+        <div>
+          <h1>سياسة الخصوصية — ReadVox</h1>
+          <div class="meta">آخر تحديث: 28 ديسمبر 2026</div>
+        </div>
+      </div>
+      <nav class="lang-switch">
+        <a href="#ar">العربية</a>
+        <a href="#en">English</a>
+        <a href="index.html">الأدوات</a>
+      </nav>
+    </header>
+
+    <section id="ar" lang="ar" dir="rtl">
+      <p>يحترم تطبيق <strong>ReadVox</strong> خصوصيتك. توضح هذه السياسة كيفية تعامل التطبيق مع ملفاتك وبياناتك عند استخدام التطبيق أو أدوات الويب المرافقة.</p>
+
+      <h2>1. لا حسابات ولا تتبع</h2>
+      <ul>
+        <li>لا يتطلب ReadVox إنشاء حساب أو تسجيل دخول، ولا يجمع اسمك أو بريدك الإلكتروني أو رقم هاتفك.</li>
+        <li>لا يحتوي التطبيق على إعلانات أو حزم تتبع تسويقية (Analytics / Ad SDKs).</li>
+      </ul>
+
+      <h2>2. معالجة الملفات والمكتبة (محلياً على جهازك)</h2>
+      <ul>
+        <li>جميع الكتب والمستندات التي تستوردها (PDF، EPUB، DOCX، ملفات نصية) تُحفظ وتُعالج محلياً داخل مساحة التطبيق على جهازك فقط.</li>
+        <li>عملية التعرف الضوئي على الحروف (OCR) للكتب المصورة تعمل بالكامل على جهازك دون رفع صور صفحاتك لأي خادم.</li>
+        <li>يمكنك حذف أي كتاب أو مسح بيانات التطبيق بالكامل في أي وقت من داخل التطبيق أو إعدادات النظام.</li>
+      </ul>
+
+      <h2>3. الصوت العصبي الطبيعي (Neural Speech) وروابط المقالات</h2>
+      <ul>
+        <li>عند تفعيل <strong>الأصوات العصبية الطبيعية</strong>، يتم إرسال الجملة أو الفقرة التي يتم قراءتها فقط إلى خدمة تحويل النص إلى صوت (Microsoft Edge Neural TTS) لتوليد الصوت وتخزينه مؤقتاً على جهازك لإعادة التشغيل بدون إنترنت لاحقاً.</li>
+        <li>لا يتم إرسال ملفاتك الكاملة أو أسماء ملفاتك أو بيانات تعريف شخصية مع طلبات الصوت.</li>
+        <li>إذا قمت بلصق رابط مقال، يقوم التطبيق بجلب محتوى هذا الرابط مباشرة من مصدره لكي تتمكن من قراءته.</li>
+      </ul>
+
+      <h2>4. الصلاحيات المستخدمة</h2>
+      <ul>
+        <li><strong>الإنترنت (INTERNET):</strong> لتوليد الأصوات العصبية الطبيعية وجلب روابط المقالات التي تدخلها.</li>
+        <li><strong>التشغيل في الخلفية والإشعارات:</strong> لإتاحة الاستماع المستمر للكتب مع إغلاق الشاشة والتحكم في التشغيل من شريط الإشعارات.</li>
+      </ul>
+
+      <h2>5. التواصل</h2>
+      <p>لأي استفسار حول الخصوصية، يمكنك التواصل عبر صفحة المشروع على GitHub: <a href="https://github.com/iamahmedgamal/rawi-reader">iamahmedgamal/rawi-reader</a>.</p>
+    </section>
+
+    <section id="en" lang="en" dir="ltr">
+      <h1>Privacy Policy — ReadVox</h1>
+      <p class="meta">Last updated: December 28, 2026</p>
+      <p><strong>ReadVox</strong> is designed with your privacy first. This policy explains how the Android app and companion web tools handle your documents and data.</p>
+
+      <h2>1. No Accounts, No Ads, No Tracking</h2>
+      <ul>
+        <li>ReadVox does not require an account or sign-in and does not collect personal identifiers such as your name, email, or phone number.</li>
+        <li>The app contains no third-party advertising SDKs or behavioral analytics trackers.</li>
+      </ul>
+
+      <h2>2. Local Library &amp; On-Device OCR</h2>
+      <ul>
+        <li>Imported documents (PDF, EPUB, DOCX, plain text) and reading progress are stored locally on your device.</li>
+        <li>Optical Character Recognition (OCR) for scanned PDFs runs entirely on-device; page images are never uploaded to a server.</li>
+        <li>You can delete any book or clear all app data at any time.</li>
+      </ul>
+
+      <h2>3. Neural Speech &amp; Article Links</h2>
+      <ul>
+        <li>When <strong>Natural Neural Voices</strong> are enabled, only the active text passage being narrated is sent to the speech synthesis service (Microsoft Edge Neural TTS) to generate audio, which is cached locally on your device for offline replay.</li>
+        <li>Full documents, filenames, and personal identifiers are never sent with speech requests.</li>
+        <li>When you paste an article URL, the app fetches that page directly so you can read or listen to it.</li>
+      </ul>
+
+      <h2>4. Permissions</h2>
+      <ul>
+        <li><strong>Internet:</strong> Used for natural neural voice synthesis and fetching user-entered article links.</li>
+        <li><strong>Foreground Media Playback &amp; Notifications:</strong> Used for uninterrupted background audiobook playback and lock-screen media controls.</li>
+      </ul>
+
+      <h2>5. Contact</h2>
+      <p>For privacy questions or support, please visit <a href="https://github.com/iamahmedgamal/rawi-reader">github.com/iamahmedgamal/rawi-reader</a>.</p>
+    </section>
+
+    <footer>
+      <span>ReadVox — Expressive Audiobook &amp; Document Reader</span>
+      <a href="index.html">Back to ReadVox Tools</a>
+    </footer>
+  </main>
+</body>
+</html>

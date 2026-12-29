@@ -439,15 +439,26 @@ class Store(private val ctx: Context) {
     var voice: String?
         get() = prefs.getString("voice", null)
         set(v) { prefs.edit().apply { if (v == null) remove("voice") else putString("voice", v) }.apply() }
-    /** The neural voice the reading uses: an Edge voice id. Empty only if someone clears it. */
+    /** The neural voice the reading uses: "auto" (MSA/EGY/EN smart narrator) or a specific Edge voice id. */
     var neuralVoice: String
-        get() = prefs.getString("neural_voice", "ar-EG-ShakirNeural") ?: "ar-EG-ShakirNeural"
+        get() = prefs.getString("neural_voice", com.iamahmedgamal.reader.player.CharacterCast.Voices.AUTO)
+            ?: com.iamahmedgamal.reader.player.CharacterCast.Voices.AUTO
         set(v) { prefs.edit().putString("neural_voice", v).apply() }
 
-    /** Whether reading goes through the neural voice. On unless it was turned off. */
+    /** Whether reading goes through ReadVox's natural neural voices. On by default. */
     var neuralOn: Boolean
-        get() = com.iamahmedgamal.reader.player.VoicePrivacy.ONLINE_BOOK_SPEECH && prefs.getBoolean("neural_on", false)
+        get() = com.iamahmedgamal.reader.player.VoicePrivacy.ONLINE_BOOK_SPEECH && prefs.getBoolean("neural_on", true)
         set(v) { prefs.edit().putBoolean("neural_on", v && com.iamahmedgamal.reader.player.VoicePrivacy.ONLINE_BOOK_SPEECH).apply() }
+
+    /** Whether novels and dialogues assign a consistent distinct neural voice to each named character. */
+    var multiCharacterCast: Boolean
+        get() = prefs.getBoolean("multi_char_cast", true)
+        set(v) { prefs.edit().putBoolean("multi_char_cast", v).apply() }
+
+    /** Whether expressive prosody (questions, exclamations, whispers, storytelling rhythm) is active. */
+    var expressiveMode: Boolean
+        get() = prefs.getBoolean("expressive_mode", true)
+        set(v) { prefs.edit().putBoolean("expressive_mode", v).apply() }
 
     /**
      * Whether the person pressed the button that reads with the phone's own voice. Off by default: that

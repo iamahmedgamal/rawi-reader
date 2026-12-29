@@ -19,9 +19,9 @@ class BrandCheck {
     @Config(qualifiers = "en-rUS")
     fun englishDisplayIdentity() {
         val context: Context = ApplicationProvider.getApplicationContext()
-        assertEquals("ReadVoxa", context.getString(R.string.app_name))
+        assertEquals("ReadVox", context.getString(R.string.app_name))
         assertEquals(AppIdentity.labelResource, context.applicationInfo.labelRes)
-        assertEquals(if (BuildConfig.ISOLATED_LAB) "ReadVoxa Test" else "ReadVoxa",
+        assertEquals(if (BuildConfig.ISOLATED_LAB) "ReadVox Test" else "ReadVox",
             context.getString(AppIdentity.labelResource))
         assertEquals(if (BuildConfig.ISOLATED_LAB) "com.iamahmedgamal.reader.lab" else "com.iamahmedgamal.reader", context.packageName)
     }
@@ -30,12 +30,12 @@ class BrandCheck {
     @Config(qualifiers = "ar-rEG")
     fun arabicDisplayIdentity() {
         val context: Context = ApplicationProvider.getApplicationContext()
-        assertEquals("ReadVoxa", context.getString(R.string.app_name))
+        assertEquals("ReadVox", context.getString(R.string.app_name))
         assertEquals(AppIdentity.labelResource, context.applicationInfo.labelRes)
-        assertEquals(if (BuildConfig.ISOLATED_LAB) "ReadVoxa Test" else "ReadVoxa",
+        assertEquals(if (BuildConfig.ISOLATED_LAB) "ReadVox Test" else "ReadVox",
             context.getString(AppIdentity.labelResource))
         assertEquals(if (BuildConfig.ISOLATED_LAB) "com.iamahmedgamal.reader.lab" else "com.iamahmedgamal.reader", context.packageName)
-        assertTrue(context.getString(R.string.intro_title).contains("\u2066ReadVoxa\u2069"))
+        assertTrue(context.getString(R.string.intro_title).contains("\u2066ReadVox\u2069"))
     }
     @Test
     fun semanticContrastAcrossAllThemes() {

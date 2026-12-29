@@ -1134,10 +1134,42 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
      * key, or a paragraph rendered by one would be replayed as the other.
      */
     private val model: String
-        get() = if (neuralReady()) "edge-" + store.neuralVoice else "inworld-tts-2"
+        get() = if (neuralReady()) {
+            "edge-${store.neuralVoice}-c${if (store.multiCharacterCast) 1 else 0}-e${if (store.expressiveMode) 1 else 0}"
+        } else "inworld-tts-2"
 
     /** Reads a paragraph through the Edge endpoint, on the device, with no server in between. */
     private val neural: EdgeTts by lazy { EdgeTts() }
+
+    private var bookCast: CharacterCast.BookCast? = null
+    private var bookCastKey: String = ""
+
+    /** Stable book-wide character voice registry, refreshed only when book or casting settings change. */
+    private fun activeBookCast(): CharacterCast.BookCast {
+        val d = doc
+        val key = "${d?.id.orEmpty()}|${store.neuralVoice}|${store.multiCharacterCast}|${store.expressiveMode}"
+        val existing = bookCast
+        if (existing != null && bookCastKey == key) return existing
+        val cast = CharacterCast.BookCast(
+            narratorVoice = store.neuralVoice,
+            multiCharacter = store.multiCharacterCast,
+            expressive = store.expressiveMode,
+        )
+        if (d != null && store.multiCharacterCast) {
+            val sample = ArrayList<String>(512)
+            for (ch in d.chapters) {
+                for (s in Text.sentences(ch.text)) {
+                    sample.add(s)
+                    if (sample.size >= 2000) break
+                }
+                if (sample.size >= 2000) break
+            }
+            cast.scan(sample)
+        }
+        bookCast = cast
+        bookCastKey = key
+        return cast
+    }
 
     private fun neuralReady(): Boolean = VoicePrivacy.ONLINE_BOOK_SPEECH && store.neuralOn && store.neuralVoice.isNotBlank()
 
@@ -1205,9 +1237,8 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
     }
 
     /**
-     * Renders the current paragraph and the next two with the neural voice and stores each one before it
-     * is ever needed. One request at a time with a short gap, and the run stops at the first refusal, so a
-     * rate limit or a rejected token costs one request instead of one per paragraph.
+     * Renders the current paragraph and the next two with ReadVox's expressive multi-character neural
+     * narrator and caches both MP3 audio and word-by-word timings locally.
      */
     private fun prefetchNeural(sentence: Int) {
         if (!VoicePrivacy.ONLINE_BOOK_SPEECH) return
@@ -1218,6 +1249,7 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
         if (batch.isEmpty()) return
         val settings = settingsFor(sentence)
         val voice = store.neuralVoice
+        val cast = activeBookCast()
         val root = cacheRoot()
         fetching = true
         Thread {
@@ -1230,7 +1262,9 @@ class ReadingService : Service(), TextToSpeech.OnInitListener {
                         NeuralSynth.Failed("gave up after two tries", false, "given-up")
                     } else {
                         paraAttempts[key] = tries + 1
-                        neural.synthesize(text, voice)
+                        val segments = cast.plan(text)
+                        if (segments.isEmpty()) neural.synthesize(text, EdgeTts.VOICE_SHAKIR)
+                        else neural.synthesizeCast(segments)
                     }
                 }).fill(batch.map { it.id to it.text }, voice, settings)
             }.getOrNull()

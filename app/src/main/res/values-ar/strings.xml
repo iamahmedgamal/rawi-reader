@@ -1,7 +1,7 @@
 <resources>
     <string name="notif_where">فصل %1$d من %2$d · جملة %3$d من %4$d</string>
-    <string name="app_name">ReadVoxa</string>
-    <string name="app_name_lab">ReadVoxa Test</string>
+    <string name="app_name">ReadVox</string>
+    <string name="app_name_lab">ReadVox Test</string>
     <string name="library">المكتبة</string>
     <string name="empty">مكتبتك لسه فاضية. اختار ملف، أو الصق لينك، أو الصق نص، وابدأ.</string>
     <string name="paste_link">لصق لينك</string>
@@ -82,15 +82,15 @@
     <string name="keep_scan">سيبها زي ما هي</string>
     <string name="chapter_reading_now">بيتقرا دلوقتي</string>
     <string name="chapter_not_read_yet">لسه ما اتقراش</string>
-    <string name="intro_title">أهلا بيك في \u2066ReadVoxa\u2069</string>
+    <string name="intro_title">أهلا بيك في \u2066ReadVox\u2069</string>
     <string name="intro_import_title">هات كتبك</string>
     <string name="intro_import">استورد PDF أو EPUB أو ملف وورد أو نص عادي. الكتاب اللي جواه نص بيبقى جاهز أول ما يدخل المكتبة.</string>
     <string name="intro_scan_title">الكتب الممسوحة بتاخد شوية وقت</string>
-    <string name="intro_scan">الكتاب الممسوح مفيش جواه نص قابل للقراية. تطبيق \u2066ReadVoxa\u2069 بيجهز صفحاته واحدة واحدة. عداد الصفحات بيبين التقدم، مثلا صفحة 12 من 645. تقدر تبدأ الجزء اللي خلص والباقي بيتجهز.</string>
+    <string name="intro_scan">الكتاب الممسوح مفيش جواه نص قابل للقراية. تطبيق \u2066ReadVox\u2069 بيجهز صفحاته واحدة واحدة. عداد الصفحات بيبين التقدم، مثلا صفحة 12 من 645. تقدر تبدأ الجزء اللي خلص والباقي بيتجهز.</string>
     <string name="intro_voice_title">اقرا من غير صوت</string>
     <string name="intro_voice">تقدر تفتح مستنداتك وتقراها من غير صوت. الراوي المحلي اختياري وتجريبي، وجودة القراية المعبرة لسه تحت الاختبار.</string>
     <string name="intro_battery_title">تجهيز الصفحات في الخلفية</string>
-    <string name="intro_battery">لو تجهيز الصفحات وقف لما الشاشة قفلت، راجع حدود البطارية لتطبيق \u2066ReadVoxa\u2069. مش لازم تغيرها علشان تقرا النص المتاح.</string>
+    <string name="intro_battery">لو تجهيز الصفحات وقف لما الشاشة قفلت، راجع حدود البطارية لتطبيق \u2066ReadVox\u2069. مش لازم تغيرها علشان تقرا النص المتاح.</string>
     <string name="intro_start">يلا بينا</string>
     <string name="intro_credit">قائمة الكلمات: FrequencyWords ar_50k (Hermit Dave)، CC BY-SA 4.0، مختصرة إلى أعلى ٤٠٬٠٠٠ كلمة.</string>
     <string name="scan_drop_failed">مقدرناش نمسح النسخة. استنى لحد ما تجهيز الكتاب يخلص وجرب تاني.</string>
@@ -115,7 +115,7 @@
     <string name="voice_all">الكل</string>
     <string name="voice_loading">الصوت بيتجهز…</string>
     <string name="voice_none">لا يوجد صوت مطابق</string>
-    <string name="voice_note">دي الأصوات المتثبتة على جهازك اللي بتشتغل من غير نت. ده اختيار إضافي، مش صوت \u2066ReadVoxa\u2069.</string>
+    <string name="voice_note">دي الأصوات المتثبتة على جهازك اللي بتشتغل من غير نت. ده اختيار إضافي، مش صوت \u2066ReadVox\u2069.</string>
     <string name="voice_neural_shakir">شاكر (مصري)</string>
     <string name="voice_neural_hamed">حامد (سعودي)</string>
     <string name="voice_neural_detail">صوت التطبيق</string>
@@ -182,7 +182,7 @@
     <string name="voice_not_arabic">الصوت المختار ليس صوتا عربيا، فلا ينطق النص العربي. اختر صوتا عربيا.</string>
     <string name="lib_empty_title">ابدأ بأول كتاب</string>
     <string name="lib_empty_body">المكتبة فاضية. اختار ملف من الموبايل، أو الصق لينك أو نص.</string>
-    <string name="lib_scan_hint">لو الكتاب صور، \u2066ReadVoxa\u2069 هيجهز النص الأول.</string>
+    <string name="lib_scan_hint">لو الكتاب صور، \u2066ReadVox\u2069 هيجهز النص الأول.</string>
     <string name="lib_clear_search">امسح البحث</string>
     <string name="lib_add">أضف كتاب</string>
     <string name="lib_continue">كمل من مكانك</string>
@@ -302,7 +302,7 @@
     <string name="voice_local_unavailable_body">مفيش صوت محلي يقدر يقرا الجزء ده. النص لسه عندك ومتبعتش لأي مكان.</string>
     <string name="voice_local_timeout_body">الصوت أخد وقت طويل. القراءة وقفت عند نفس الجملة. جرب تاني لما الصوت يبقى جاهز؛ النص لسه على جهازك.</string>
     <string name="voice_offline_missing">مفيش صوت متثبت للغة دي من غير نت. اختار صوت من جهازك.</string>
-    <string name="play_store">افتح \u2066ReadVoxa\u2069 على جوجل بلاي</string>
+    <string name="play_store">افتح \u2066ReadVox\u2069 على جوجل بلاي</string>
     <string name="play_store_unavailable">مقدرناش نفتح جوجل بلاي.</string>
     <string name="ocr_retry">كمل تجهيز الكتاب</string>
     <string name="lib_search">دور على كتاب</string>
@@ -340,4 +340,15 @@
     <string name="reader_setup_audio">إعداد الصوت</string>
     <string name="ocr_pause_keep">وقف تجهيز الكتاب مؤقتا (احتفظ بيه)</string>
     <string name="ocr_coverage_keep_source">ممكن يكون في نص ناقص أو تقريبي. اتحفظ ملف PDF الأصلي.</string>
+    <string name="voice_neural_section">أصوات \u2066ReadVox\u2069 الطبيعية</string>
+    <string name="voice_neural_auto">راوي ذكي تلقائي (فصحى + مصري + إنجليزي)</string>
+    <string name="voice_neural_salma">سلمى (مصري)</string>
+    <string name="voice_neural_zariyah">زارية (فصحى)</string>
+    <string name="voice_neural_andrew">أندرو (إنجليزي ومتعدد اللغات)</string>
+    <string name="voice_neural_ava">آفا (إنجليزي ومتعدد اللغات)</string>
+    <string name="voice_cast_toggle">أصوات متعددة للشخصيات</string>
+    <string name="voice_cast_desc">كل شخصية في الرواية تاخد صوت ثابت ومميز</string>
+    <string name="voice_expressive_toggle">قراءة تعبيرية تفاعلية</string>
+    <string name="voice_expressive_desc">تفاعل طبيعي مع الأسئلة والتعجب والهمس والحوار</string>
+    <string name="voice_device_section">أصوات الجهاز من غير نت (احتياطي)</string>
 </resources>

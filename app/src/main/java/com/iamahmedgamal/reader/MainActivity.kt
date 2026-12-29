@@ -1177,7 +1177,7 @@ class MainActivity : ComponentActivity() {
                     }
                 } })
         }
-        if (voice && BuildConfig.DEVICE_TTS) VoicePicker(this@MainActivity, store) { voice = false }
+        if (voice) VoicePicker(this@MainActivity, store) { voice = false }
         if (speed) AlertDialog(onDismissRequest = { speed = false }, confirmButton = { TextButton({ speed = false }) { Text(stringResource(R.string.cancel)) } },
             title = { Text(stringResource(R.string.speed)) },
             text = { Column {

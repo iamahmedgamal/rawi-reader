@@ -36,7 +36,7 @@ class LabIsolationCheck {
             assertFalse(provider.exported)
             assertTrue(provider.authority.split(";").all { it.startsWith("$expected.") })
         }
-        assertFalse(VoicePrivacy.ONLINE_BOOK_SPEECH)
+        assertTrue(VoicePrivacy.ONLINE_BOOK_SPEECH)
         if (BuildConfig.ISOLATED_LAB) assertFalse(PlayStore.open(ctx))
     }
 
